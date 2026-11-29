@@ -59,6 +59,7 @@ g_LocalizationExtraText = {
     ["hextech.rune.los_strike.name"] = { zh = "视距打击", en = "Standoff Strike" },
     ["hextech.rune.los_strike.desc"] = { zh = "获得伊尔信标部署次数，冷却为 3 回合。", en = "Gain an Il Beacon deployment charge. 3-round cooldown." },
     ["hextech.il_beacon.hotkey_hint"] = { zh = "按'K'键部署伊尔攻击机", en = "Press 'K' to deploy Il attack aircraft" },
+    ["hextech.il_beacon.broadcast"] = { zh = "%s方$p%dName释放了信标伊尔进行视距打击！", en = "The %s side's $p%dName deployed an Il beacon for a standoff strike!" },
     -- 工厂维护（银·K 键技能）：金额随经济倍率变档，卡面与 K 键提示都用 %d 填当前档位。
     ["hextech.rune.factory_maintenance.name"] = { zh = "工厂维护", en = "Factory Maintenance" },
     ["hextech.rune.factory_maintenance.desc"] = { zh = "获得工厂维护技能：立即获得%d资金且无法进行任何生产操作90秒。", en = "Gain the Factory Maintenance skill：instantly gain %d credits and lose all production for 90 seconds." },
@@ -119,10 +120,10 @@ g_LocalizationExtraText = {
     ["hextech.rune.cash_reward.desc"] = { zh = "获得现金奖励协议。", en = "Gain the Cash Bounty protocol." },
     ["hextech.rune.cryo_satellite.name"] = { zh = "冷冻卫星", en = "Cryo Satellite" },
     ["hextech.rune.cryo_satellite.desc"] = { zh = "获得冷冻卫星协议。", en = "Gain the Cryo Satellite protocol." },
-    -- 霜冻地带 = 冷冻卫星协议的黄金档（2 级），沿用上面「冷冻卫星」那套协议授予链路。
+    -- 霜冻地带 = 冷冻卫星协议的黄金档（3 级），沿用上面「冷冻卫星」那套协议授予链路。
     ["hextech.rune.frost_zone.name"] = { zh = "霜冻地带", en = "Frost Zone" },
     ["hextech.rune.frost_zone.desc"] =
-        { zh = "获得二级冷冻卫星协议。", en = "Gain the Rank-2 Cryo Satellite protocol." },
+        { zh = "获得三级冷冻卫星协议。", en = "Gain the Rank-3 Cryo Satellite protocol." },
     -- 日本的两条协议符文。科技名是 EmperorsRage / BalloonAttack，技能名见 16_cryo_satellite.lua。
     ["hextech.rune.emperors_rage.name"] = { zh = "天皇之怒", en = "Emperor's Rage" },
     ["hextech.rune.emperors_rage.desc"] =
@@ -130,6 +131,13 @@ g_LocalizationExtraText = {
     ["hextech.rune.balloon_bomb.name"] = { zh = "崩崩炸弹", en = "Balloon Bomb" },
     ["hextech.rune.balloon_bomb.desc"] =
         { zh = "获得三级气球炸弹协议。", en = "Gain the Rank-3 Balloon Attack protocol." },
+    -- 神州的两条协议符文（技能名见 16_cryo_satellite.lua，神州协议没有 Purchase_PlayerTech_ 科技锁）。
+    ["hextech.rune.em_suppress.name"] = { zh = "八门金锁", en = "Eight Gates Golden Lock" },
+    ["hextech.rune.em_suppress.desc"] =
+        { zh = "获得三级八门金锁协议。", en = "Gain the Rank-3 Eight Gates Golden Lock protocol." },
+    ["hextech.rune.solar_laser_sweep.name"] = { zh = "羲和阳炎", en = "Xihe Solar Blaze" },
+    ["hextech.rune.solar_laser_sweep.desc"] =
+        { zh = "获得二级羲和阳炎协议。", en = "Gain the Rank-2 Xihe Solar Blaze protocol." },
     ["hextech.rune.chicken_soup.name"] = { zh = "鸡汤来咯", en = "Here Comes the Chicken Soup" },
     ["hextech.rune.chicken_soup.desc"] = { zh = "回合开始时，敌方随机 %d 个载具或海军获得毒质腐蚀。", en = "At the start of each round, %d random enemy vehicles or naval units gain Toxic Corrosion." },
     ["hextech.rune.divine_might.name"] = { zh = "神威", en = "Divine Might" },
@@ -138,6 +146,10 @@ g_LocalizationExtraText = {
     ["hextech.rune.radiant_bliss.desc"] = { zh = "获得三级投毒协议。", en = "Gain the tier-3 Desolator Bomb protocol." },
     ["hextech.rune.myriad_pull.name"] = { zh = "万象天引", en = "Myriad Pull" },
     ["hextech.rune.myriad_pull.desc"] = { zh = "获得磁力奇点协议。", en = "Gain the Magnetic Singularity protocol." },
+    -- 太空电梯 = 磁力卫星协议的棱彩档（3 级），技能名 SpecialPowerMagneticSatelliteLvl3。
+    ["hextech.rune.space_elevator.name"] = { zh = "太空电梯", en = "Space Elevator" },
+    ["hextech.rune.space_elevator.desc"] =
+        { zh = "获得三级磁力卫星协议。", en = "Gain the Rank-3 Magnetic Satellite protocol." },
     ["hextech.rune.icathia_surprise.name"] = { zh = "艾卡西亚的惊喜", en = "Icathia's Surprise" },
     ["hextech.rune.icathia_surprise.desc"] = { zh = "获得三级时空炸弹协议。", en = "Gain the tier-3 Time Bomb protocol." },
     ["hextech.rune.mass_production.name"] = { zh = "大生产", en = "Mass Production" },

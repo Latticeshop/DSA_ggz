@@ -211,6 +211,10 @@ end
 
 function HextechRune:GrantBonusRune(playerIndex, rarity, sourceName, sourceEffect,
     silentBroadcast)
+    -- 奖励链不额外吃预算：面板可见符文已满额时不再发（赌怪发 2 张、质变发 1 张都走这里）。
+    if self:HasVisibleRuneBudget(playerIndex) ~= true then
+        return nil
+    end
     local rune = self:PickBonusRune(playerIndex, rarity, sourceEffect)
     if rune == nil or not self:AddOwnedRune(playerIndex, rune) then
         return nil
@@ -258,6 +262,67 @@ function HextechRune:ApplyGamblingAddict(playerIndex)
         exAddTextToPublicBoard(Localization.get("hextech.bonus.broadcast",
             playerIndex, sourceName, self:GetRuneDisplayName(granted[1])), 10)
     end
+end
+
+-- 「潘多拉魔盒」：把**面板展示的符文 + 自身**换成随机棱彩（见附录 A.89.5）。
+HextechRune.PandoraBoxMaxRolls = 64
+
+-- 从棱彩池里随机抽一张给魔盒用：排除魔盒自己，其余照正式筛池口径。
+function HextechRune:PickPandoraBoxRune(playerIndex)
+    local pool = self:BuildFilteredPool(playerIndex, 1)
+    local candidates = {}
+    local count = 0
+    for i = 1, getn(pool), 1 do
+        if pool[i].Effect ~= "pandora_box" then
+            count = count + 1
+            candidates[count] = pool[i]
+        end
+    end
+    if count < 1 then
+        return nil
+    end
+    return candidates[self:RandomIndex(count)]
+end
+
+function HextechRune:ApplyPandoraBox(playerIndex, rune, slotIndex)
+    if self.RemoveVisibleSlotOwnedRunes == nil then
+        return
+    end
+    if slotIndex == nil then
+        slotIndex = self.CurrentGrantSlot[playerIndex] or playerIndex
+    end
+    self:EnsureRuneSlotState(slotIndex)
+    -- 只换「面板展示的符文 + 自身」
+    local convertCount = 0
+    local slotRunes = self.PlayerSlotOwnedRunes[slotIndex]
+    for i = 1, getn(slotRunes), 1 do
+        if not self:IsPanelHiddenRune(slotRunes[i]) then
+            convertCount = convertCount + 1
+        end
+    end
+    if convertCount < 1 then
+        return
+    end
+    -- 先作废面板可见的那几张，再按张数换出随机棱彩。
+    self:RemoveVisibleSlotOwnedRunes(playerIndex, slotIndex)
+    self.PlayerOwnedRuneIds[playerIndex][self:GetRuneOwnershipId(rune)] = true
+    local granted = 0
+    local rolls = 0
+    while granted < convertCount and rolls < self.PandoraBoxMaxRolls do
+        rolls = rolls + 1
+        local candidate = self:PickPandoraBoxRune(playerIndex)
+        if candidate == nil then
+            break
+        end
+        -- 换出来的符文要走完整入池 + 生效链路：赠送单位/建筑、协议、一次性技能都照常触发。
+        if self:AddOwnedRune(playerIndex, candidate, slotIndex) then
+            granted = granted + 1
+            self:OnRuneChosen(playerIndex, candidate)
+        end
+    end
+    -- 全图播报一句，双方都看得见「谁开出了什么」。
+    exAddTextToPublicBoard(Localization.get("hextech.rune.pandora_box.broadcast",
+        playerIndex, granted), 10)
 end
 
 function HextechRune:GetPlayerSideIndex(playerIndex)
@@ -1147,8 +1212,10 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     -- 同样不逐单位挂载；旧键名 grant_irradiate 留着是为了兼容老存档里的符文实例。
     irradiate_enemy_vehicle = true,
     grant_magnetic_singularity = true, grant_time_bomb = true,
+    grant_magnetic_satellite = true,
+    grant_celestial_em_suppress = true, grant_celestial_laser_sweep = true,
     ultimate_refresh = true, quality_transformation = true, gambling_addict = true,
-    -- 替换型符文（花来！/ 先进坦克 ……）不再逐张列在这里：18_basics_exchange.lua 载入时会按
+    -- 替换型符文（花来！/ 先进坦克 ……）不再逐张列在这里：18_basics_exchange.lua 载入时会按表自动补登记。
     prepare_backpack = true,
     easy_does_it = true,
     -- 精挑细选：只在「摆候选」那一刻起作用（多摆一张），不逐单位挂载。

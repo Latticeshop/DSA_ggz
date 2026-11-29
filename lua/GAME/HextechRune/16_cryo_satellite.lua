@@ -6,10 +6,10 @@ HextechRune = HextechRune or {}
 -- 新增一张协议符文：这里加一行 + 01_rune_pool.lua 加条目 + 03_text.lua 加文案，派发无需改动。
 -- 表里的 Faction 同时是抽卡过滤依据（不给本阵营协议），讲解见文档 8.1。
 HextechRune.ProtocolGrants = {
-    -- 金·霜冻地带：盟军「冷冻卫星2级」。（冷冻卫星1/2/3 级 ↔ Lvl1/Lvl2/Lvl3）。
+    -- 金·霜冻地带：盟军「冷冻卫星3级」。（冷冻卫星1/2/3 级 ↔ Lvl1/Lvl2/Lvl3）。
     grant_cryo_satellite = {
-        PlayerTech = "PlayerTech_Allied_CryoSatellite_Rank2",
-        SpecialPower = "SpecialPowerCryoSatelliteLvl2",
+        PlayerTech = "PlayerTech_Allied_CryoSatellite_Rank3",
+        SpecialPower = "SpecialPowerCryoSatelliteLvl3",
         Faction = 1, YardType = "AlliedConstructionYard" },
     -- 银·神威：2026-10-14 由「时空裂缝3级」降为「时空裂缝2级」（原 gold_divine_might）；
     -- 科技名取地编选项去掉 Purchase_ 前缀，技能名按 ProtocolEnum 的 Lvl2 档对齐。
@@ -31,6 +31,11 @@ HextechRune.ProtocolGrants = {
         PlayerTech = "PlayerTech_Soviet_MagneticSingularity",
         SpecialPower = "SpecialPowerMagneticSingularity",
         Faction = 2, YardType = "SovietConstructionYard" },
+    -- 棱彩·太空电梯：苏联「磁力卫星3级」。科技名取地编选项去掉 Purchase_ 前缀
+    grant_magnetic_satellite = {
+        PlayerTech = "PlayerTech_Soviet_MagneticSatellite_Rank_3",
+        SpecialPower = "SpecialPowerMagneticSatelliteLvl3",
+        Faction = 2, YardType = "SovietConstructionYard" },
     -- 金·艾卡西亚的惊喜：盟军三级时空炸弹。苏联玩家靠地图外钥匙基地解锁，盟军玩家本机即通。
     grant_time_bomb = {
         PlayerTech = "PlayerTech_Allied_TimeBomb_Rank3",
@@ -46,6 +51,14 @@ HextechRune.ProtocolGrants = {
         PlayerTech = "PlayerTech_Japan_BalloonAttack_Rank3",
         SpecialPower = "SpecialPowerJapanBalloonAttack_L3",
         Faction = 3, YardType = "JapanConstructionYard" },
+    -- 金·八门金锁：神州「八门金锁3级」。
+    grant_celestial_em_suppress = {
+        SpecialPower = "SpecialPower_Celestial_EMSuppressField_Lv3",
+        Faction = 4, YardType = "CelestialConstructionYard" },
+    -- 银·羲和阳炎：神州「羲和阳炎2级」。
+    grant_celestial_laser_sweep = {
+        SpecialPower = "SpecialPowerCelestialSatelliteLaserSweep_Lv2",
+        Faction = 4, YardType = "CelestialConstructionYard" },
 }
 
 -- 钥匙基地的停泊点，实测确认在地图外。
@@ -53,7 +66,7 @@ HextechRune.ProtocolYardOffmapX = 3324.27
 HextechRune.ProtocolYardOffmapY = 8979.87
 
 -- 钥匙基地的名字按「阵营 + 持有者」：同一方的多张协议卡共用一把钥匙（盟军神威 / 冷冻卫星 /
--- 时空炸弹，苏联现金奖励 / 投毒 / 磁力奇点），已经有就不再生成第二栋。
+-- 时空炸弹，苏联现金奖励 / 投毒 / 磁力奇点，神州八门金锁 / 羲和阳炎），已经有就不再生成第二栋。
 function GetHextechProtocolYardName(playerName, faction)
     return "HextechProtocolYard_" .. faction .. "_" .. playerName
 end
@@ -98,7 +111,8 @@ function HextechRune:EnsureProtocolYard(playerName, grant, playerIndex, keepUsab
     SchedulerModule.delay_call(HextechRune.DisableProtocolYard, 53, { name })
 end
 
--- 赋予手法与 04_buff.lua 的 GrantCashRewardProtocol 相同：先解掉科技显式锁，否则授予后图标仍置灰。
+-- 赋予手法与 04_buff.lua 的 GrantCashRewardProtocol 相同：先解掉科技显式锁，否则授予后图标仍置灰
+-- （神州协议没有科技锁，PlayerTech 缺省时跳过这一步）。
 -- 授予对象既可以是玩家（Player_N），也可以是场地中间的 AI 阵营（PlyrCivilian/PlyrCreeps）。
 function HextechRune:GrantProtocolToPlayer(playerName, grantKey, playerIndex, skipYard)
     local grant = self.ProtocolGrants[grantKey]
@@ -110,7 +124,9 @@ function HextechRune:GrantProtocolToPlayer(playerName, grantKey, playerIndex, sk
     if not skipYard then
         self:EnsureProtocolYard(playerName, grant, playerIndex)
     end
-    ExecuteAction("PLAYER_LOCK_PLAYER_TECH", playerName, grant.PlayerTech, 0)
+    if grant.PlayerTech ~= nil then
+        ExecuteAction("PLAYER_LOCK_PLAYER_TECH", playerName, grant.PlayerTech, 0)
+    end
     ExecuteAction("PLAYER_GRANT_SPECIAL_POWER", grant.SpecialPower, playerName)
     ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
         grant.SpecialPower, "Available")
@@ -118,8 +134,13 @@ function HextechRune:GrantProtocolToPlayer(playerName, grantKey, playerIndex, sk
         grant.SpecialPower, 0)
     SetWorldBuilderThisPlayer(previous)
     -- 技能实例由 GRANT 延迟创建，同帧的 Available 可能只改到全局禁用记录，下一帧再解禁一次。
-    SchedulerModule.delay_call(HextechRune.ReunlockProtocol, 1,
-        {playerName, grant.PlayerTech, grant.SpecialPower})
+    if grant.PlayerTech == nil then
+        SchedulerModule.delay_call(HextechRune.ReunlockSpecialPower, 1,
+            {playerName, grant.SpecialPower})
+    else
+        SchedulerModule.delay_call(HextechRune.ReunlockProtocol, 1,
+            {playerName, grant.PlayerTech, grant.SpecialPower})
+    end
 end
 
 function HextechRune:GrantProtocol(playerIndex, grantKey)
@@ -158,6 +179,14 @@ end
 function HextechRune.ReunlockProtocol(playerName, playerTech, specialPower)
     local previous = SetWorldBuilderThisPlayer(1)
     ExecuteAction("PLAYER_LOCK_PLAYER_TECH", playerName, playerTech, 0)
+    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName, specialPower, "Available")
+    ExecuteAction("PLAYER_SET_SPECIAL_POWER_COUNTDOWN", playerName, specialPower, 0)
+    SetWorldBuilderThisPlayer(previous)
+end
+
+-- 只补技能那两项的延迟解禁：神州协议没有科技锁（PlayerTech 缺省）。
+function HextechRune.ReunlockSpecialPower(playerName, specialPower)
+    local previous = SetWorldBuilderThisPlayer(1)
     ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName, specialPower, "Available")
     ExecuteAction("PLAYER_SET_SPECIAL_POWER_COUNTDOWN", playerName, specialPower, 0)
     SetWorldBuilderThisPlayer(previous)

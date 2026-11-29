@@ -341,6 +341,7 @@ Localization._text_sources = {
     -- Round cleanup notices
     ["env_kill_all_unit.warning_next_round"] = { zh = "下一回合开始将会清除场上双方单位，请做好准备", en = "Units from both sides will be cleared at the start of next round. Please prepare." },
     ["env_kill_all_unit.execute"] = { zh = "清除场上双方单位", en = "Clear units from both sides" },
+    ["alert.rear_push.start"] = { zh = "已过%d秒，开始空投后排单位！", en = "%d seconds in: rear units are being airdropped to the front!" },
     ["celestial_centurion.unlock"] = { zh = "$p%dName解锁千夫长/万夫长!", en = "$p%dName unlocked Centurion promotion to Chiliarch!" },
 
     -- Unit button events

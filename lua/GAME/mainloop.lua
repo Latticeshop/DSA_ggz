@@ -7,4 +7,8 @@ function mainloop()
     if g_SellShipTick ~= nil then
         g_SellShipTick()
     end
+    -- 后排→前线的自动搬运：内部自己按 lvc 翻页与帧号判定，这里是每帧的廉价入口
+    if g_RearPushTick ~= nil then
+        g_RearPushTick()
+    end
 end

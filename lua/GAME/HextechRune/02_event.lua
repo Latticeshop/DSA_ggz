@@ -1065,19 +1065,19 @@ function HextechRune:ShowFormalEvent(round)
     self:ShowRuneEvent(round)
 end
 
--- 开发测试：第 1 回合固定三选一，展示 testRuneIds 指定的符文。
+-- 开发测试：第 1 回合固定**四选一**，展示 OpeningTestRuneIds 指定的符文。候选直接由符文模板
+-- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
+-- 潘多拉被选中时槽里只有它自己 → 按 A.89.5 只换出 1 张棱彩。
+-- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
+HextechRune.OpeningTestRuneIds = {
+    "silver_prepare_backpack",   -- 准备背包：下一次选择升一阶
+    "silver_easy_does_it",       -- 顺手的事：下一次选择多拿一张
+    "silver_careful_selection",  -- 精挑细选：候选摆 4 张
+    "prismatic_pandora_box",     -- 潘多拉魔盒：只换自身 → 1 张棱彩
+}
+
 function HextechRune:ShowOpeningTestEvent()
-    local testRuneIds = {
-        "prismatic_five_thunder",
-        "prismatic_sea_overlord",
-        "gold_cloudbreaker",
-    }
-    -- 兵种卡一次摆两张时按顺序指派兵种，其余兵种卡仍走随机。
-    local testUnitTypeByIndex = { "infantry", "vehicle", "navy" }
-    -- 测试局固定目标：命中这里的符文不走随机目标，直接把 Target 换成指定的那只单位。
-    local testTargetOverrides = {
-    }
-    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位发同一组三张卡；
+    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位摆同一组卡；
     -- 没有建筑的座席自动跳过。旧版 3v3 备份里这里是 `for playerIndex = 1, 6, 1`。
     for playerIndex = 1, 8, 1 do
         local playerName = "Player_" .. playerIndex
@@ -1086,34 +1086,14 @@ function HextechRune:ShowOpeningTestEvent()
         SetWorldBuilderThisPlayer(previous)
         if structureCount > 0 then
             local options = {}
-            for i = 1, getn(testRuneIds), 1 do
-                local template = self:FindRuneById(testRuneIds[i])
-                local unitType = testUnitTypeByIndex[i]
-                -- 不需要兵种的符文（如落墨 / 一言九鼎）不能塞兵种：
-                -- 候选会把 UnitType 一起带上，判重键就变成「Id:兵种」，面板也会多出一段兵种名。
-                if template ~= nil and not template.NeedsUnitType then
-                    unitType = nil
-                end
-                if unitType == nil and template ~= nil and template.NeedsUnitType then
-                    local availableTypes = self:GetRuneCandidateUnitTypes(playerIndex, template)
-                    if getn(availableTypes) > 0 then
-                        unitType = availableTypes[self:RandomIndex(getn(availableTypes))]
-                    end
-                end
-                -- 一律走正式入口：等价交换这类要在候选里随机抽定兵种，直接复制模板会带着空兵种被点选。
-                -- 测试局跳过阵营判定（第 4 个参数）：非神州座席也能拿到榴弹凌波，用来验替换链路。
+            for i = 1, getn(self.OpeningTestRuneIds), 1 do
+                local template = self:FindRuneById(self.OpeningTestRuneIds[i])
+                -- 第 4 个参数跳过阵营判定：非对应阵营座席也能拿到这张卡。
                 local candidate = nil
                 if template ~= nil then
-                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template,
-                        unitType, true)
+                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, nil, true)
                 end
                 if candidate ~= nil then
-                    local overrideType = testTargetOverrides[candidate.Id]
-                    if overrideType ~= nil then
-                        candidate.TargetUnitType = overrideType
-                        candidate.TargetUnitIndex = self:LookupUnitPoolIndex(overrideType)
-                        candidate.TargetUnitName = self:GetReplacementTargetName(playerIndex, overrideType)
-                    end
                     tinsert(options, candidate)
                 end
             end
@@ -1547,10 +1527,8 @@ function HextechRune:CreatePanelRuneRow(viewerIndex, targetIndex, areaX, y)
     -- 质变和赌怪属于即时奖励入口，面板只展示它们实际产出的符文。
     local displayRunes = {}
     for ownedIndex = 1, getn(owned), 1 do
-        local ownedRune = owned[ownedIndex]
-        if ownedRune.Effect ~= "quality_transformation"
-            and ownedRune.Effect ~= "gambling_addict" then
-            tinsert(displayRunes, ownedRune)
+        if not self:IsPanelHiddenRune(owned[ownedIndex]) then
+            tinsert(displayRunes, owned[ownedIndex])
         end
     end
     local count = getn(displayRunes)
@@ -1787,86 +1765,68 @@ HextechRune:RegisterCustomBtnHandler()
 -- 注册回合开始回调（RoundLuaManager 就绪后自动注册，无需轮询）
 HextechRune:RegisterRoundBegin()
 
---  「潘多拉魔盒」：把本槽位的全部符文换成随机棱彩 
-HextechRune.PandoraBoxMaxRolls = 64
+-- 摘掉一条符文：聚合表（按玩家）、判重表一起处理，并撤回它还没兑现的挂起效果。
+function HextechRune:DetachOwnedRune(playerIndex, rune)
+    self:EnsurePlayerRuneState(playerIndex)
+    local ownershipId = self:GetRuneOwnershipId(rune)
+    -- 聚合层（每人一份计数）：同名多份减 1，减到 0 就把计数删掉。
+    local ownedCount = (self.PlayerOwnedRuneCounts[playerIndex][ownershipId] or 0) - 1
+    if ownedCount > 0 then
+        self.PlayerOwnedRuneCounts[playerIndex][ownershipId] = ownedCount
+    else
+        self.PlayerOwnedRuneCounts[playerIndex][ownershipId] = nil
+        -- 只有可重复符文才清标记（它们本来就允许再抽到）。
+        if not self:IsRuneNonRepeatable(rune) then
+            self.PlayerOwnedRuneIds[playerIndex][ownershipId] = nil
+        end
+    end
+    -- 面板展示 = 存在即生效：准备背包（升阶次数）和顺手的事（多拿一张）都是挂起计数，
+    if rune.Effect == "prepare_backpack" then
+        local pending = (self.PendingRuneAscend[playerIndex] or 0) - 1
+        if pending > 0 then
+            self.PendingRuneAscend[playerIndex] = pending
+        else
+            self.PendingRuneAscend[playerIndex] = nil
+        end
+    elseif rune.Effect == "easy_does_it" then
+        local pending = (self.PendingExtraRunePick[playerIndex] or 0) - 1
+        if pending > 0 then
+            self.PendingExtraRunePick[playerIndex] = pending
+        else
+            self.PendingExtraRunePick[playerIndex] = nil
+        end
+    end
+    -- 聚合层（实例条目）：同一个 rune 表对象可能出现多份，按对象身份摘掉一条。
+    local owned = self.PlayerOwnedRunes[playerIndex]
+    local removeIndex = 1
+    while removeIndex <= getn(owned) do
+        if owned[removeIndex] == rune then
+            tremove(owned, removeIndex)
+            return
+        end
+        removeIndex = removeIndex + 1
+    end
+end
 
--- 作废某个槽位的全部符文：聚合表（按玩家）、判重表、槽位表一起清。
-function HextechRune:RemoveSlotOwnedRunes(playerIndex, slotIndex)
+-- 作废某个槽位里**面板看得见**的符文：质变/赌怪这类不上面板的即时奖励入口原地留着，返回真正被摘掉的张数。
+function HextechRune:RemoveVisibleSlotOwnedRunes(playerIndex, slotIndex)
     self:EnsurePlayerRuneState(playerIndex)
     self:EnsureRuneSlotState(slotIndex)
     local slotRunes = self.PlayerSlotOwnedRunes[slotIndex]
+    local kept = {}
+    local keptIds = {}
     for i = 1, getn(slotRunes), 1 do
-        local rune = slotRunes[i]
-        local ownershipId = self:GetRuneOwnershipId(rune)
-        -- 聚合层（每人一份计数）：同名多份减 1，减到 0 就连判重标记一起删。
-        local ownedCount = (self.PlayerOwnedRuneCounts[playerIndex][ownershipId] or 0) - 1
-        if ownedCount > 0 then
-            self.PlayerOwnedRuneCounts[playerIndex][ownershipId] = ownedCount
+        local slotRune = slotRunes[i]
+        if self:IsPanelHiddenRune(slotRune) then
+            tinsert(kept, slotRune)
+            keptIds[self:GetRuneOwnershipId(slotRune)] = true
         else
-            self.PlayerOwnedRuneCounts[playerIndex][ownershipId] = nil
-            self.PlayerOwnedRuneIds[playerIndex][ownershipId] = nil
-        end
-        -- 聚合层（实例条目）：同一个 rune 表对象可能出现多份，按对象身份摘掉一条。
-        local owned = self.PlayerOwnedRunes[playerIndex]
-        local removeIndex = 1
-        while removeIndex <= getn(owned) do
-            if owned[removeIndex] == rune then
-                tremove(owned, removeIndex)
-                break
-            end
-            removeIndex = removeIndex + 1
+            self:DetachOwnedRune(playerIndex, slotRune)
         end
     end
-    self.PlayerSlotOwnedRunes[slotIndex] = {}
-    self.PlayerSlotOwnedRuneIds[slotIndex] = {}
+    self.PlayerSlotOwnedRunes[slotIndex] = kept
+    self.PlayerSlotOwnedRuneIds[slotIndex] = keptIds
 end
 
--- 从棱彩池里随机抽一张给魔盒用：排除魔盒自己，其余照正式筛池口径。
-function HextechRune:PickPandoraBoxRune(playerIndex)
-    local pool = self:BuildFilteredPool(playerIndex, 1)
-    local candidates = {}
-    local count = 0
-    for i = 1, getn(pool), 1 do
-        if pool[i].Effect ~= "pandora_box" then
-            count = count + 1
-            candidates[count] = pool[i]
-        end
-    end
-    if count < 1 then
-        return nil
-    end
-    return candidates[self:RandomIndex(count)]
-end
+-- 潘多拉魔盒的换符文逻辑（PickPandoraBoxRune / ApplyPandoraBox）归效果层，见 04_buff.lua。
 
-function HextechRune:ApplyPandoraBox(playerIndex, rune, slotIndex)
-    if self.RemoveSlotOwnedRunes == nil then
-        return
-    end
-    if slotIndex == nil then
-        slotIndex = self.CurrentGrantSlot[playerIndex] or playerIndex
-    end
-    self:EnsureRuneSlotState(slotIndex)
-    local convertCount = getn(self.PlayerSlotOwnedRunes[slotIndex])
-    if convertCount < 1 then
-        return
-    end
-    -- 先整体作废本槽位的符文，再按张数换出随机棱彩。
-    self:RemoveSlotOwnedRunes(playerIndex, slotIndex)
-    local granted = 0
-    local rolls = 0
-    while granted < convertCount and rolls < self.PandoraBoxMaxRolls do
-        rolls = rolls + 1
-        local candidate = self:PickPandoraBoxRune(playerIndex)
-        if candidate == nil then
-            break
-        end
-        -- 换出来的符文要走完整入池 + 生效链路：赠送单位/建筑、协议、一次性技能都照常触发。
-        if self:AddOwnedRune(playerIndex, candidate, slotIndex) then
-            granted = granted + 1
-            self:OnRuneChosen(playerIndex, candidate)
-        end
-    end
-    -- 全图播报一句，双方都看得见「谁开出了什么」。
-    exAddTextToPublicBoard(Localization.get("hextech.rune.pandora_box.broadcast",
-        playerIndex, granted), 10)
-end

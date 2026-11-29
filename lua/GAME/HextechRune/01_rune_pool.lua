@@ -140,6 +140,11 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.balloon_bomb.name",
         DescKey = "hextech.rune.balloon_bomb.desc", Effect = "grant_balloon_bomb",
         Icon = "Button_PlayerPower_BalloonAttack3" },
+    -- 协议授予·银·羲和阳炎：神州「羲和阳炎2级」。
+    { Id = "silver_solar_laser_sweep", Rarity = 3,
+        NameKey = "hextech.rune.solar_laser_sweep.name",
+        DescKey = "hextech.rune.solar_laser_sweep.desc", Effect = "grant_celestial_laser_sweep",
+        Icon = "CelestialSatelliteLaserSweep_Lv2" },
     { Id = "silver_chicken_soup", Rarity = 2,
         NameKey = "hextech.rune.chicken_soup.name",
         DescKey = "hextech.rune.chicken_soup.desc", Effect = "irradiate_enemy_vehicle",
@@ -245,11 +250,16 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.big_sakura_well.name",
         DescKey = "hextech.rune.big_sakura_well.desc", Effect = "grant_sakura_well",
         Icon = "Button_JapanKamikazeCommandTower" },
-    -- 协议授予·金·霜冻地带：盟军「冷冻卫星2级」。
+    -- 协议授予·金·霜冻地带：盟军「冷冻卫星3级」。
     { Id = "gold_frost_zone", Rarity = 2,
         NameKey = "hextech.rune.frost_zone.name",
         DescKey = "hextech.rune.frost_zone.desc", Effect = "grant_cryo_satellite",
-        Icon = "Button_PlayerPower_CryoSatellite2" },
+        Icon = "Button_PlayerPower_CryoSatellite3" },
+    -- 协议授予·金·八门金锁：神州「八门金锁3级」。
+    { Id = "gold_em_suppress", Rarity = 2,
+        NameKey = "hextech.rune.em_suppress.name",
+        DescKey = "hextech.rune.em_suppress.desc", Effect = "grant_celestial_em_suppress",
+        Icon = "CelestialEMSuppressField_Lv3" },
     { Id = "gold_fortified", Rarity = 2, NameKey = "hextech.rune.fortified.name",
         DescKey = "hextech.rune.fortified.desc", Effect = "fortified",
         Icon = "Button_CelestialAntiVehicleInfantry_Skill" },
@@ -363,6 +373,12 @@ HextechRune.RunePool = {
         ExcludeOnFirstFormalSelection = true,
         ExcludeFromFormalSelectionCount = 3,
         Icon = "CelestialMinerUnpack" },
+    -- 太空电梯：苏联「磁力卫星3级」协议（协议分档，技能名按 ProtocolEnum 的 Lvl3 档）。
+    { Id = "prismatic_space_elevator", Rarity = 1,
+        NameKey = "hextech.rune.space_elevator.name",
+        DescKey = "hextech.rune.space_elevator.desc",
+        Effect = "grant_magnetic_satellite",
+        Icon = "Button_PlayerPower_MagneticSatellite3" },
     { Id = "prismatic_divine_intervention", Rarity = 1,
         NameKey = "hextech.rune.divine_intervention.name",
         DescKey = "hextech.rune.divine_intervention.desc", Effect = "divine_intervention",
@@ -571,11 +587,19 @@ HextechRune.NonRepeatableRuneIds = {
     prismatic_shrink_ray = true,
     -- 狩猎律动：每个兵种各限一份（带兵种，判重键是 Id:兵种；同一兵种重复等于每次死亡多治一只）。
     silver_hunt_rhythm = true,
-    -- 享辐 / 万象天引 / 艾卡西亚的惊喜：协议授予类，重复授予只会互相重置冷却。
+    -- 享辐 / 万象天引 / 艾卡西亚的惊喜 / 自由贸易：协议授予类，重复授予只会互相重置冷却。
     prismatic_radiant_bliss = true,
     prismatic_myriad_pull = true,
+    -- 太空电梯：同为协议授予类，第二份只会把磁力卫星的冷却重置回 0。
+    prismatic_space_elevator = true,
     gold_icathia_surprise = true,
     gold_free_trade = true,
+    -- 其余协议符文同口径：第二份不产生新能力，只会把同一个技能冷却清零。
+    gold_frost_zone = true,
+    silver_emperors_rage = true,
+    silver_balloon_bomb = true,
+    gold_em_suppress = true,
+    silver_solar_laser_sweep = true,
     -- AT立场：兵种版按 OwnershipId 判重（Id:UnitType），载具与舰船各自独立占位。
     gold_at_field = true,
     -- 一言九鼎：+9 协议点、开 5 层协议，多份等于把协议树直接买空，故唯一。
@@ -1036,6 +1060,33 @@ end
 
 function HextechRune:IsRuneNonRepeatable(rune)
     return rune ~= nil and self.NonRepeatableRuneIds[rune.Id] == true
+end
+
+-- 不上面板的即时奖励入口：质变 / 赌怪。它们的效果在拿到的那一刻就兑现了，面板只展示
+-- 它们产出的符文（口径见 02_event.lua 的 CreatePanelRuneRow）。潘多拉换符文时这类也不算、也不会被换掉。
+function HextechRune:IsPanelHiddenRune(rune)
+    return rune ~= nil
+        and (rune.Effect == "quality_transformation" or rune.Effect == "gambling_addict")
+end
+
+-- 面板可见的「生效符文」张数：质变 / 赌怪是即时奖励入口，本身不进面板
+-- （与 02_event.lua 的 CreatePanelRuneRow 展示口径一致），只算它们产出的符文。
+function HextechRune:CountVisibleOwnedRunes(playerIndex)
+    self:EnsurePlayerRuneState(playerIndex)
+    local owned = self.PlayerOwnedRunes[playerIndex]
+    local count = 0
+    for i = 1, getn(owned), 1 do
+        if not self:IsPanelHiddenRune(owned[i]) then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+-- 奖励链（赌怪 / 质变）发牌前先看预算：面板可见张数不许超过 PanelMaxRuneCount。
+function HextechRune:HasVisibleRuneBudget(playerIndex)
+    local limit = self.PanelMaxRuneCount or 5
+    return self:CountVisibleOwnedRunes(playerIndex) < limit
 end
 
 function HextechRune:IsRuneCandidateAvailable(playerIndex, rune)

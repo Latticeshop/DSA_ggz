@@ -1691,6 +1691,14 @@ function HextechRune:DeployIlBeacon(playerIndex)
     for i = 1, copyCount, 1 do
         self:SummonIlBeaconAircraft(playerIndex)
     end
+    if exMessageAppendToMessageArea ~= nil then
+        local sideName = Localization.get("side.devil")
+        if self:GetIlBeaconSideIndex(playerIndex) == 8 then
+            sideName = Localization.get("side.angel")
+        end
+        exMessageAppendToMessageArea(
+            Localization.get("hextech.il_beacon.broadcast", sideName, playerIndex))
+    end
     -- 走完召唤逻辑就把 K 键提示（按钮）强制摘掉，下回合发次数时再长出来。
     self:HideIlBeaconHint(playerIndex)
     return true

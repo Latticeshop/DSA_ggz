@@ -790,13 +790,12 @@ function g_BuildingNoCollisionsTick()
 end
 
 -- === 卖船区（地编脚本树 GAME/SHIPMONEY 的 GETSHIP__7 / GETSHIP__8）===
---   · 排除 AIRBORNE_TARGET —— 海翼 / 超级要塞的飞行形态模板是船，但在天上不该被卖；
 --   · 一次只扫一遍「全图舰船」（Include=SHIP，物量很小），按脚本名认归属，
 g_SellShipZones = {
     -- 天使侧（side 8 = PlyrCreeps）的卖船区，卖掉的船给天使侧各座席发钱
-    { Owner = "PlyrCreeps", Area = "GETSHIP7", Side = 8 },
+    { Owner = "PlyrCreeps", Area = "BRsea7", Side = 8 },
     -- 恶魔侧（side 7 = PlyrCivilian）的卖船区
-    { Owner = "PlyrCivilian", Area = "GETSHIP8", Side = 7 },
+    { Owner = "PlyrCivilian", Area = "BRsea8", Side = 7 },
 }
 g_SellShipMoney = 300
 g_SellShipScanIntervalFrames = 30
@@ -946,4 +945,338 @@ function g_SellShipTick()
     end
     g_SellShipRegistered = 1
     SchedulerModule.call_every_x_frame(g_SellShipSweep, g_SellShipScanIntervalFrames, nil)
+end
+
+-- === 停用「最前方的苏霍伊把后方载具空投到前线」（早期防堵车手段）===
+function g_DisableLegacySukhoiAirdrop()
+    if g_LegacySukhoiAirdropDisabled == 1 then
+        return
+    end
+    g_LegacySukhoiAirdropDisabled = 1
+    exDisableWBScript("AIRDROP__7")
+    exDisableWBScript("AIRDROP__8")
+end
+
+-- === 回合内「后排 → 前线」自动搬运 ===
+-- 讲解见 analysis/地图注释说明文档.md 附录 A.86（额度公式、回合末保证、摊帧、各字段含义）。
+g_RearPush = g_RearPush or {}
+g_RearPush.Enable = 1                 -- 总开关：0 = 整体关闭
+g_RearPush.StartDelaySeconds = 60     -- 回合开始后多少秒开始搬
+g_RearPush.TickFrames = 15            -- 每秒额度多少帧内摊完（15 帧 = 1 秒 @15fps）
+g_RearPush.DefaultRoundSeconds = 60   -- 还没量到上一回合时长时先按这个估（只影响第 1、2 回合）
+g_RearPush.MinPerTick = 1             -- 每秒额度下限（区内非空时）
+g_RearPush.MaxPerTick = 0             -- 每秒额度上限；0 = 不限
+g_RearPush.LandingTries = 4           -- 随机落点重试次数
+g_RearPush.LandingMargin = 12         -- 落点内缩（四块区的顶点有几格抖动，内缩后必定在区内）
+g_RearPush.MinTowerDist = 90          -- 落点离自家一塔的最小距离
+g_RearPush.DisableLegacySukhoiAirdrop = 0  -- 1 = 额外从 lua 侧强制停掉旧的苏霍伊空投（默认靠地编 IsActive=false）
+g_LegacySukhoiAirdropDisabled = g_LegacySukhoiAirdropDisabled or 0
+g_RearPushRound = nil
+g_RearPushNextFrame = nil
+g_RearPushScanFrame = nil             -- 本次扫描所在帧（算「本秒还剩几帧」用）
+g_RearPushQueue = {}                  -- [配对序号] = { units = {...}, next = 1, front, rect }
+g_RearPushRoundStartFrame = nil       -- 本回合开始（lvc 翻页）那一帧
+g_RearPushLastRoundFrames = nil       -- 上一回合实测时长（帧），用来预测本回合何时结束
+g_RearPushAnnounceDone = nil          -- 本回合的开窗公告是否已播
+
+-- 四组配对。Back / Front 与地编区域同名；BackBox 是后排区的外接矩形，
+-- 只用来做便宜预筛（真正判定仍走 NAMED_INSIDE_AREA，区域形状随便改都跟得上）。
+g_RearPushPairs = {
+    { Owner = "PlyrCivilian", Back = "BRland7", Front = "Fland7",
+      BackBox = { X1 = 959, Y1 = 1783, X2 = 2549, Y2 = 3874 } },
+    { Owner = "PlyrCivilian", Back = "BRsea7", Front = "Fsea7",
+      BackBox = { X1 = -78, Y1 = 3860, X2 = 2095, Y2 = 5658 } },
+    { Owner = "PlyrCreeps", Back = "BRland8", Front = "Fland8",
+      BackBox = { X1 = 4501, Y1 = 1775, X2 = 6071, Y2 = 3857 } },
+    { Owner = "PlyrCreeps", Back = "BRsea8", Front = "Fsea8",
+      BackBox = { X1 = 4999, Y1 = 3855, X2 = 7183, Y2 = 5639 } },
+}
+
+-- 前排落点区的外接矩形（与地编里那 4 块区同坐标；改了区域要同步改这里）。
+-- TX/TY = 自家一塔（或海塔）的位置，落点要避开它；FX/FY = 兜底落点（一定在区域里）。
+g_RearPushRect = {
+    Fland7 = { X1 = 2891, Y1 = 2052, X2 = 3226, Y2 = 3569, TX = 2906, TY = 2814, FX = 3010, FY = 2814 },
+    Fland8 = { X1 = 3806, Y1 = 2042, X2 = 4171, Y2 = 3563, TX = 4159, TY = 2814, FX = 4050, FY = 2814 },
+    Fsea7  = { X1 = 2494, Y1 = 4011, X2 = 2984, Y2 = 5508, TX = 2692, TY = 4796, FX = 2760, FY = 4796 },
+    Fsea8  = { X1 = 4101, Y1 = 4014, X2 = 4625, Y2 = 5495, TX = 4410, TY = 4789, FX = 4340, FY = 4789 },
+}
+
+g_RearPushFilter = g_RearPushFilter or nil
+
+-- 只搬单位：排除建筑；AI 锚点 MCV / 运输机 / 夜莺不碰（与清场脚本同一套排除）。
+function g_GetRearPushFilter()
+    if g_RearPushFilter == nil then
+        g_RearPushFilter = CreateObjectFilter({
+            Rule = "ANY",
+            ExcludeThing = g_CollectTargetNames({ "Transport", "Nightingale", "AIAnchorMCV" }),
+            Include = "SELECTABLE",
+            Exclude = "STRUCTURE",
+        })
+    end
+    return g_RearPushFilter
+end
+
+-- [a, b] 闭区间随机整数
+function g_RearPushRandInt(a, b)
+    if b <= a then
+        return a
+    end
+    return a + floor(GetRandomNumber() * (b - a + 1))
+end
+
+function g_RearPushInBox(box, x, y)
+    return x >= box.X1 and x <= box.X2 and y >= box.Y1 and y <= box.Y2
+end
+
+-- 每秒额度 = ceil(存量 / 距回合结束还剩几秒)：剩余 1 秒时就是「剩下的全搬」。
+-- 回合长度优先取上一回合实测值（只增不减 ⇒ 截止线偏早，只会提前搬完），量不到时按 DefaultRoundSeconds。
+function g_RearPushBatchSize(available)
+    if available <= 0 then
+        return 0
+    end
+    local left = 1
+    if g_RearPushRoundStartFrame ~= nil then
+        local roundFrames = g_RearPushLastRoundFrames
+        if roundFrames == nil then
+            roundFrames = g_RearPush.DefaultRoundSeconds * g_RearPush.TickFrames
+        end
+        left = floor((g_RearPushRoundStartFrame + roundFrames - GetFrame())
+            / g_RearPush.TickFrames)
+        if left < 1 then
+            left = 1
+        end
+    end
+    local n = floor((available + left - 1) / left)   -- 等价于 ceil(available / left)
+    if n < g_RearPush.MinPerTick then
+        n = g_RearPush.MinPerTick
+    end
+    if g_RearPush.MaxPerTick > 0 and n > g_RearPush.MaxPerTick then
+        n = g_RearPush.MaxPerTick
+    end
+    if n > available then
+        n = available
+    end
+    return n
+end
+
+-- 把一只单位搬到前排落点区。**只写 x/y，不写高度**：引擎自己会把单位贴到地形高度
+function g_RearPushMoveOne(unit, frontArea, rect)
+    local x, y = ObjectGetPosition(unit)
+    if x == nil then
+        return false
+    end
+    local m = g_RearPush.LandingMargin
+    local loX, hiX = rect.X1 + m, rect.X2 - m
+    local loY, hiY = rect.Y1 + m, rect.Y2 - m
+    for i = 1, g_RearPush.LandingTries, 1 do
+        local nx = g_RearPushRandInt(loX, hiX)
+        local ny = g_RearPushRandInt(loY, hiY)
+        local dx = nx - rect.TX
+        local dy = ny - rect.TY
+        if (dx * dx + dy * dy) >= (g_RearPush.MinTowerDist * g_RearPush.MinTowerDist) then
+            ObjectSetPosition(unit, nx, ny)
+            -- 顶点有几格抖动，这里再问一句区域兜底；不合格就再抽一次
+            if EvaluateCondition("NAMED_INSIDE_AREA", unit, frontArea) then
+                return true
+            end
+        end
+    end
+    -- 兜底：贴到自家一塔前方（这个位置一定在区域内）。
+    ObjectSetPosition(unit, rect.FX, rect.FY)
+    return false
+end
+
+-- 需要返航换弹的空军：**一律不搬运**（不看弹量，只按模板名认人）。
+-- 判定走引擎侧过滤器（IncludeThing），所以派生形态必须逐字写全 —— 本图其它过滤器同规矩，
+-- Evacuate 命令，但**不是弹药机**，实测不该拦，故意不收。
+g_RearPushRearmVariants = {
+    "AlliedAntiGroundAircraft",
+    "AlliedAntiStructureBomberAircraft",
+    "AlliedAntiStructureBomberAircraft_Enhanced",
+    "AlliedAvengerAttackAircraft",
+    "AlliedBomberAircraft",
+    "AlliedFighterAircraft",
+    "AlliedFighterAircraft_Enhanced",
+    "AlliedFighterAircraft_WithTrailSomke",
+    "AlliedInterceptorAircraft",
+    "AlliedInterceptorAircraft_Enhanced",
+    "AlliedInterceptorAircraftTech3",
+    "CelestialBomberAircraft",
+    "CelestialBomberAircraft_Enhanced",
+    "CelestialBomberAircraft_ChangeMode",
+    "CelestialBomberAircraft_RandomChangeMode",
+    "CelestialFighterAircraft",
+    "CelestialFighterAircraft_WithBlueTrailSomke",
+    "CelestialFighterAircraft_WithRedTrailSomke",
+    "CelestialFighterAircraft_WithTrailSomke",
+    "CelestialFighterAircraft_WithWhiteTrailSomke",
+    "CelestialInterceptorAircraft",
+    "CelestialInterceptorAircraft_Enhanced",
+    "SovietAntiGroundAttacker",
+    "SovietAntiGroundAttacker_Enhanced",
+    "SovietFighterAircraft",
+    "SovietFighterAircraft_Enhanced",
+    "SovietInterceptorAircraft",
+    "SovietInterceptorAircraft_Enhanced",
+}
+
+g_RearPushRearmFilter = g_RearPushRearmFilter or nil
+function g_GetRearPushRearmFilter()
+    if g_RearPushRearmFilter == nil then
+        g_RearPushRearmFilter = CreateObjectFilter({
+            Rule = "ANY",
+            IncludeThing = g_RearPushRearmVariants,
+        })
+    end
+    return g_RearPushRearmFilter
+end
+
+-- 每秒扫一次全图建 4 条待搬队列（搬运由 g_RearPushPumpQueue 摊到帧里）。
+function g_RearPushBuildQueue()
+    -- 先摆满 4 条空队列：某组这一秒为 0 只时也不能把数组挖空，否则 getn 会截断后续组。
+    g_RearPushQueue = {}
+    for p = 1, getn(g_RearPushPairs), 1 do
+        g_RearPushQueue[p] = { units = {}, next = 1 }
+    end
+    local list, total = ObjectFindObjects(nil, nil, g_GetRearPushFilter())
+    if list == nil or total == nil or total <= 0 then
+        return
+    end
+    -- 换弹机名单：按模板名精确匹配（含全部衍生形态），命中的一律不搬。
+    local rearmIds = {}
+    local rearmList, rearmCount = ObjectFindObjects(nil, nil, g_GetRearPushRearmFilter())
+    if rearmList ~= nil and rearmCount ~= nil then
+        for i = 1, rearmCount, 1 do
+            if rearmList[i] ~= nil then
+                rearmIds[ObjectGetId(rearmList[i])] = true
+            end
+        end
+    end
+    -- 一次全图扫描，顺手按四组后排区分桶
+    local buckets = {}
+    for i = 1, getn(g_RearPushPairs), 1 do
+        buckets[i] = {}
+    end
+    for i = 1, total, 1 do
+        local unit = list[i]
+        if unit ~= nil and ObjectIsAlive(unit)
+                and (g_IsPresetGuardianUnit == nil or not g_IsPresetGuardianUnit(unit)) then
+            local x, y = ObjectGetPosition(unit)
+            if x ~= nil then
+                for p = 1, getn(g_RearPushPairs), 1 do
+                    local pair = g_RearPushPairs[p]
+                    if g_RearPushInBox(pair.BackBox, x, y)
+                            and EvaluateCondition("NAMED_INSIDE_AREA", unit, pair.Back) then
+                        -- 摸进后排的敌对单位、玩家 Player_x 的单位一律不动；换弹机（含衍生形态）一律不搬。
+                        if ObjectPlayerScriptName(unit) == pair.Owner
+                                and rearmIds[ObjectGetId(unit)] == nil then
+                            tinsert(buckets[p], unit)
+                        end
+                        break
+                    end
+                end
+            end
+        end
+    end
+    -- 逐组抽本秒额度，部分洗牌后入队
+    for p = 1, getn(g_RearPushPairs), 1 do
+        local pair = g_RearPushPairs[p]
+        local rect = g_RearPushRect[pair.Front]
+        local bucket = buckets[p]
+        if rect ~= nil and bucket ~= nil then
+            local n = g_RearPushBatchSize(getn(bucket))
+            local picked = {}
+            for k = 1, n, 1 do
+                local j = k + g_RearPushRandInt(0, getn(bucket) - k)
+                local tmp = bucket[k]
+                bucket[k] = bucket[j]
+                bucket[j] = tmp
+                tinsert(picked, bucket[k])
+            end
+            if getn(picked) > 0 then
+                g_RearPushQueue[p] = { units = picked, next = 1,
+                                       front = pair.Front, rect = rect }
+            end
+        end
+    end
+end
+
+-- 把队列摊到「本秒剩下的帧」里：每帧只搬 ceil(队列剩余 / 剩余帧数)。
+function g_RearPushPumpQueue(frame)
+    if g_RearPushScanFrame == nil then
+        return
+    end
+    local framesLeft = g_RearPush.TickFrames - (frame - g_RearPushScanFrame) + 1
+    if framesLeft < 1 then
+        framesLeft = 1
+    end
+    for p = 1, getn(g_RearPushQueue), 1 do
+        local q = g_RearPushQueue[p]
+        if q ~= nil then
+            local count = getn(q.units) - q.next + 1
+            if count > 0 then
+                local n = floor((count + framesLeft - 1) / framesLeft)
+                for k = 1, n, 1 do
+                    local unit = q.units[q.next]
+                    q.next = q.next + 1
+                    -- 扫描到搬运之间隔了最多 1 秒，中途死掉的跳过。
+                    if unit ~= nil and ObjectIsAlive(unit) then
+                        g_RearPushMoveOne(unit, q.front, q.rect)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- mainloop 每帧调用：lvc 翻页就重置窗口起点；到点扫一次建队列，其余帧把队列摊完。
+function g_RearPushTick()
+    if g_RearPush == nil then
+        return
+    end
+    -- 备用开关，默认 0（真正的停用在 ScriptsData.json 的 AIRDROP__7/__8 → FINDSIN IsActive=false）
+    if g_RearPush.DisableLegacySukhoiAirdrop == 1 and g_DisableLegacySukhoiAirdrop ~= nil then
+        g_DisableLegacySukhoiAirdrop()
+    end
+    if g_RearPush.Enable ~= 1 then
+        return
+    end
+    local round = exCounterGetByName("lvc")
+    if round == nil or round < 1 then
+        return
+    end
+    local frame = GetFrame()
+    if g_RearPushRound ~= round then
+        -- 新回合：StartDelaySeconds 秒后才开始搬（截止线由 g_RearPushBatchSize 按回合剩余时间反算）
+        if g_RearPushRoundStartFrame ~= nil and g_RearPushRound ~= nil
+                and g_RearPushRound >= 2 then
+            g_RearPushLastRoundFrames = frame - g_RearPushRoundStartFrame
+        end
+        g_RearPushRoundStartFrame = frame
+        g_RearPushRound = round
+        g_RearPushNextFrame = frame + g_RearPush.StartDelaySeconds * 15
+        g_RearPushScanFrame = nil
+        g_RearPushQueue = {}
+        g_RearPushAnnounceDone = nil
+        return
+    end
+    if g_RearPushNextFrame == nil then
+        return
+    end
+    if frame < g_RearPushNextFrame then
+        -- 本秒内：继续把上一步建的队列摊完
+        g_RearPushPumpQueue(frame)
+        return
+    end
+    -- 开窗那一帧全屏播一条公告（每回合一次）
+    if g_RearPushAnnounceDone ~= 1 then
+        g_RearPushAnnounceDone = 1
+        exAddTextToPublicBoard(
+            Localization.get("alert.rear_push.start", g_RearPush.StartDelaySeconds), 8)
+    end
+    -- 到点：扫一次建队列，当帧就搬掉 1/剩余帧数
+    g_RearPushNextFrame = frame + g_RearPush.TickFrames
+    g_RearPushScanFrame = frame
+    g_RearPushBuildQueue()
+    g_RearPushPumpQueue(frame)
 end
