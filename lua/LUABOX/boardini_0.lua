@@ -28,6 +28,123 @@ function IsBoardSeatInPlay(seatIndex)
     return P[seatIndex] ~= nil
 end
 
+-- ===== 第八名玩家（席位 8 = 恶魔3号）的常显行（讲解见 analysis/地图注释说明文档.md 附录 A.91）=====
+g_BoardEighthLineEnable = 1
+g_BoardEighthLineIndex = 8108           -- 「恶魔3号:」
+g_BoardEighthLineCountIndex = 8109      -- 数量
+g_BoardEighthLineNameIndex = 8110       -- 玩家名字
+g_BoardEighthLineY = 28
+g_BoardEighthLineRoleX = 671          -- 「恶魔3号:」
+g_BoardEighthLineCountX = 788         -- 数量
+g_BoardEighthLineNameX = 851          -- 玩家名字
+g_BoardEighthLineSize = 13
+g_BoardEighthLineColor = 16777215             -- 0xFFFFFF（不依赖 HexToInt32 是否已加载）
+g_BoardEighthLineUseNickname = 1              -- 让引擎替换 PLYNAME[8] 里的 $p8Name；若屏幕上出现字面量就改 0
+g_BoardEighthLineCreated = 0
+g_BoardEighthLineShow = 0
+g_BoardEighthLineLastRole = nil
+g_BoardEighthLineLastCount = nil
+g_BoardEighthLineLastName = nil
+
+-- PLYNAME[8] 是 "$p8Name:"，引擎替换名字后会把末位冒号原样打出来；补行的名字段不要冒号。
+function g_BoardEighthLineNickname()
+    local name = PLYNAME[8]
+    if strsub ~= nil and strsub(name, -1) == ":" then
+        return strsub(name, 1, -2)
+    end
+    return name
+end
+
+function g_BoardEighthLineRoleText()
+    return Localization.get(g_BoardRoleKeys[8]) .. ":"
+end
+
+function g_BoardEighthLineCountText()
+    local count = 0
+    if ANYUNITCOUNT ~= nil then
+        count = tonumber(ANYUNITCOUNT[8]) or 0
+    end
+    return "" .. count
+end
+
+function g_BoardEighthLineNameText()
+    if g_BoardEighthLineUseNickname ~= 1 then
+        return ""
+    end
+    return g_BoardEighthLineNickname()
+end
+
+function g_BoardEighthLineCreateOne(index, x)
+    exCreateCustomText({
+        Index = index,
+        Content = "",
+        X = x,
+        Y = g_BoardEighthLineY,
+        Color = g_BoardEighthLineColor,
+        Size = g_BoardEighthLineSize,
+        AlignX = "left",
+        AlignY = "top",
+    })
+end
+
+function g_BoardEighthLineInit()
+    if g_BoardEighthLineEnable ~= 1 or g_BoardEighthLineCreated == 1 then
+        return
+    end
+    if exCreateCustomText == nil or exCustomTextUpdateText == nil then
+        return
+    end
+    g_BoardEighthLineCreated = 1
+    g_BoardEighthLineCreateOne(g_BoardEighthLineIndex, g_BoardEighthLineRoleX)
+    g_BoardEighthLineCreateOne(g_BoardEighthLineCountIndex, g_BoardEighthLineCountX)
+    g_BoardEighthLineCreateOne(g_BoardEighthLineNameIndex, g_BoardEighthLineNameX)
+    if exCustomTextUpdateVisibility ~= nil then
+        exCustomTextUpdateVisibility(g_BoardEighthLineIndex, 0)
+        exCustomTextUpdateVisibility(g_BoardEighthLineCountIndex, 0)
+        exCustomTextUpdateVisibility(g_BoardEighthLineNameIndex, 0)
+    end
+end
+
+-- 只在内容变化时才下发，避免每帧三次 UI 调用。
+function g_BoardEighthLinePush(index, text, lastText)
+    if text == lastText then
+        return lastText
+    end
+    exCustomTextUpdateText(index, text)
+    return text
+end
+
+function g_BoardEighthLineSetVisible(visible)
+    if g_BoardEighthLineShow == visible then
+        return
+    end
+    g_BoardEighthLineShow = visible
+    if exCustomTextUpdateVisibility == nil then
+        return
+    end
+    exCustomTextUpdateVisibility(g_BoardEighthLineIndex, visible)
+    exCustomTextUpdateVisibility(g_BoardEighthLineCountIndex, visible)
+    exCustomTextUpdateVisibility(g_BoardEighthLineNameIndex, visible)
+end
+
+-- 每帧跟着 boardact() 刷。
+function g_BoardEighthLineRefresh()
+    if g_BoardEighthLineEnable ~= 1 or g_BoardEighthLineCreated ~= 1 then
+        return
+    end
+    if not IsBoardSeatInPlay(8) then
+        g_BoardEighthLineSetVisible(0)
+        return
+    end
+    g_BoardEighthLineSetVisible(1)
+    g_BoardEighthLineLastRole = g_BoardEighthLinePush(g_BoardEighthLineIndex,
+        g_BoardEighthLineRoleText(), g_BoardEighthLineLastRole)
+    g_BoardEighthLineLastCount = g_BoardEighthLinePush(g_BoardEighthLineCountIndex,
+        g_BoardEighthLineCountText(), g_BoardEighthLineLastCount)
+    g_BoardEighthLineLastName = g_BoardEighthLinePush(g_BoardEighthLineNameIndex,
+        g_BoardEighthLineNameText(), g_BoardEighthLineLastName)
+end
+
 exScoreBoardSetVisibility(1)
 -- 设置标题文字
 exScoreBoardSetTitle(Localization.get("board.title.troop_count"))
@@ -65,4 +182,8 @@ function boardact ()
     end
     exScoreBoardSetTitle(Localization.get("board.title.troop_count") .. "   " ..
         Localization.get("board.title.unit_cap") .. capText)
+    -- 第 8 人补的那条常显文本（原生板没有第 8 行，见上方 g_BoardEighthLine* 与附录 A.91）
+    g_BoardEighthLineRefresh()
 end
+
+g_BoardEighthLineInit()

@@ -58,13 +58,12 @@ function UNITSPAIRST_left (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH
                 ------------------------------------
                 for i = 1 , spiunitcount , 1 do
                     --------------------------------
-                    if  spindex < 6 then
-                        local x, y, z = ObjectGetPosition(UNITSP[7][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",g_GetAirSpawnUnitType(unitindex),UNITTEAM[7][spindex],{X=x,Y=y,Z=z},"0")
+                    -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+                    g_SpawnUnitAtPoint(UNITSP, 7, UNITTEAM, spindex,
+                        g_GetAirSpawnUnitType(unitindex), "0")
+                    if spindex < 6 then
                         spindex = spindex + 1 ;
-                    elseif  spindex >= 6 then
-                        local x, y, z = ObjectGetPosition(UNITSP[7][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",g_GetAirSpawnUnitType(unitindex),UNITTEAM[7][spindex],{X=x,Y=y,Z=z},"0")
+                    else
                         spindex =  1 ;
                     end
                     ----------------------------------------------
@@ -102,13 +101,12 @@ function UNITSPAIRST_right (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITC
                 ------------------------------------
                 for i = 1 , spiunitcount , 1 do
                     --------------------------------
-                    if  spindex < 6 then
-                        local x, y, z = ObjectGetPosition(UNITSP[8][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",g_GetAirSpawnUnitType(unitindex),UNITTEAM[8][spindex],{X=x,Y=y,Z=z},"180")
+                    -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+                    g_SpawnUnitAtPoint(UNITSP, 8, UNITTEAM, spindex,
+                        g_GetAirSpawnUnitType(unitindex), "180")
+                    if spindex < 6 then
                         spindex = spindex + 1 ;
-                    elseif  spindex >= 6 then
-                        local x, y, z = ObjectGetPosition(UNITSP[8][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",g_GetAirSpawnUnitType(unitindex),UNITTEAM[8][spindex],{X=x,Y=y,Z=z},"180")
+                    else
                         spindex =  1 ;
                     end
                     ----------------------------------------------

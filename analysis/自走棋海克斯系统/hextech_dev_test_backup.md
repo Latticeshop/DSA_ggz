@@ -1,7 +1,19 @@
-# 海克斯符文：开局测试三选一（开发用，发版前删除）
+# 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
-> **当前状态（2026-11 本轮三，测试态——这段代码已经贴回源码，正在用）**：
-> 本轮测三张**协议授予符文**（同一套「地图外钥匙基地 + 授予协议技能」链路）：
+> **最新状态：已删除（本次发版）。** 最后验证通过的版本是**四选一**，四张候选是
+> `silver_prepare_backpack`（准备背包）/ `silver_easy_does_it`（顺手的事）/
+> `silver_careful_selection`（精挑细选）/ `prismatic_pandora_box`（潘多拉魔盒），
+> 实测正常（潘多拉被选中时槽里只有它自己 → 只换出 1 张棱彩）。
+> 源码里四处已全部删净：`EnableOpeningRealTest` / `OpeningTestRounds` / `OpeningTestTriggered`、
+> `OpeningTestRuneIds` + `ShowOpeningTestEvent`、`OnRoundBegin` 里的触发分支、
+> `19_extra.lua` 的 `FindRuneById`。判据：
+> `grep -n "OpeningTest\|EnableOpeningRealTest\|ShowOpeningTestEvent\|FindRuneById" lua/GAME/HextechRune/*.lua`
+> 无输出。**要恢复就直接照抄 §1，四处一起贴回。**
+>
+> 相关的规则改动见《地图注释说明文档》**A.89**（潘多拉只换面板可见符文、赌怪/潘多拉整局一次、
+> 奖励链预算、四选一测试事件、5 张上限的穷举结论）。
+
+> **历史（上一轮，测试态）：本轮测三张协议授予符文** —— 同一套「地图外钥匙基地 + 授予协议技能」链路：
 > `testRuneIds = { "silver_emperors_rage", "silver_balloon_bomb", "gold_frost_zone" }`，
 > `testUnitTypeByIndex` 仍留着（三张都不带 `NeedsUnitType`，会被自动清成 nil），
 > `testTargetOverrides` 空着（没有随机指向单位的卡），`OpeningTestRounds = 1`。
@@ -12,6 +24,7 @@
 >   `SpecialPowerJapanBalloonAttack_L3`。
 > - **金·霜冻地带**（盟军「冷冻卫星2级」）：`PlayerTech_Allied_CryoSatellite_Rank2` +
 >   `SpecialPowerCryoSatelliteLvl2`。就是原来注释掉没上线的「冷冻卫星」，降为 2 级后改名上线。
+
 >
 > 三张的验收点一致：①地图外多出/复用一把该阵营的钥匙基地（`HextechProtocolYard_<阵营>_<玩家名>`，
 > 落在 `3324.27, 8979.87`，53 帧后被 HELD 禁用、造不出兵）；②技能按钮出现且**不是置灰**；
@@ -55,24 +68,22 @@ HextechRune.OpeningTestTriggered = {}
 > ⚠ `OpeningTestRounds` 默认写 **1**：发 2 次等于连着两回合各弹一次三选一，实测会觉得"开局选了两次"。
 > 真要连着看两回合，再临时改成 2。
 
-- 事件本体（放在 `ShowFormalEvent` 之后）：
+- 事件本体（放在 `ShowFormalEvent` 之后）。**这是最后验证通过的四选一版本，原样贴回即可**：
 
 ```lua
--- 开发测试：第 1 回合固定三选一，展示 testRuneIds 指定的符文。
--- 本轮测「银·榴弹凌波」（凌波护卫战车→凌波火力支援战车）+「银·战斗要塞」（卡池里 4 辆守护者坦克
--- 合成 1 座特洛伊突击要塞）+「彩·火箭飞行兵」（敌方空军→火箭天使）：
+-- 开发测试：第 1 回合固定**四选一**，展示 OpeningTestRuneIds 指定的符文。候选直接由符文模板
+-- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
+-- 潘多拉被选中时槽里只有它自己 → 按 A.89.5 只换出 1 张棱彩。
+-- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
+HextechRune.OpeningTestRuneIds = {
+    "silver_prepare_backpack",   -- 准备背包：下一次选择升一阶
+    "silver_easy_does_it",       -- 顺手的事：下一次选择多拿一张
+    "silver_careful_selection",  -- 精挑细选：候选摆 4 张
+    "prismatic_pandora_box",     -- 潘多拉魔盒：只换自身 → 1 张棱彩
+}
+
 function HextechRune:ShowOpeningTestEvent()
-    local testRuneIds = {
-        "silver_dragon_breathe",
-        "silver_battle_fortress",
-        "prismatic_sit_tight",
-    }
-    -- 兵种卡一次摆两张时按顺序指派兵种，其余兵种卡仍走随机。
-    local testUnitTypeByIndex = { "infantry", "vehicle", "navy" }
-    -- 测试局固定目标：命中这里的符文不走随机目标，直接把 Target 换成指定的那只单位。
-    local testTargetOverrides = {
-    }
-    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位发同一组三张卡；
+    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位摆同一组卡；
     -- 没有建筑的座席自动跳过。旧版 3v3 备份里这里是 `for playerIndex = 1, 6, 1`。
     for playerIndex = 1, 8, 1 do
         local playerName = "Player_" .. playerIndex
@@ -81,34 +92,14 @@ function HextechRune:ShowOpeningTestEvent()
         SetWorldBuilderThisPlayer(previous)
         if structureCount > 0 then
             local options = {}
-            for i = 1, getn(testRuneIds), 1 do
-                local template = self:FindRuneById(testRuneIds[i])
-                local unitType = testUnitTypeByIndex[i]
-                -- 不需要兵种的符文（如落墨 / 一言九鼎）不能塞兵种：
-                -- 候选会把 UnitType 一起带上，判重键就变成「Id:兵种」，面板也会多出一段兵种名。
-                if template ~= nil and not template.NeedsUnitType then
-                    unitType = nil
-                end
-                if unitType == nil and template ~= nil and template.NeedsUnitType then
-                    local availableTypes = self:GetRuneCandidateUnitTypes(playerIndex, template)
-                    if getn(availableTypes) > 0 then
-                        unitType = availableTypes[self:RandomIndex(getn(availableTypes))]
-                    end
-                end
-                -- 一律走正式入口：等价交换这类要在候选里随机抽定兵种，直接复制模板会带着空兵种被点选。
-                -- 测试局跳过阵营判定（第 4 个参数）：苏联座席也能拿到大生产，用来验协议栏是否被选。
+            for i = 1, getn(self.OpeningTestRuneIds), 1 do
+                local template = self:FindRuneById(self.OpeningTestRuneIds[i])
+                -- 第 4 个参数跳过阵营判定：非对应阵营座席也能拿到这张卡。
                 local candidate = nil
                 if template ~= nil then
-                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template,
-                        unitType, true)
+                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, nil, true)
                 end
                 if candidate ~= nil then
-                    local overrideType = testTargetOverrides[candidate.Id]
-                    if overrideType ~= nil then
-                        candidate.TargetUnitType = overrideType
-                        candidate.TargetUnitIndex = self:LookupUnitPoolIndex(overrideType)
-                        candidate.TargetUnitName = self:GetReplacementTargetName(playerIndex, overrideType)
-                    end
                     tinsert(options, candidate)
                 end
             end
@@ -132,6 +123,17 @@ function HextechRune:ShowOpeningTestEvent()
 end
 ```
 
+> 四张卡的排布不用改任何东西：`GetOptionTotalWidth` 读 `PlayerOptionCount`，按实际张数居中。
+> 重随按钮也安全：`PickRerollReplacement` 按**候选自己的 `Rarity`** 回池抽，不依赖
+> `PlayerOptionRarity`，所以测试事件不设它也没问题。
+
+> **早期版本（三选一，带兵种/目标指派，供需要指定兵种或目标单位的符文复测时参考）**：
+> `testRuneIds` + `testUnitTypeByIndex = { "infantry", "vehicle", "navy" }`（按格子顺序给兵种）
+> + `testTargetOverrides`（`符文Id = "单位模板名"`，固定登神/买二送一/究极生物的目标单位）。
+> 现在这四张都不带 `NeedsUnitType`，所以这两张表整段省掉了；要测带兵种的符文（元神互锁、
+> 以战养战等）就把老版本贴回来。注意「不需要兵种的符文不能塞兵种」：候选会把 `UnitType`
+> 一起带上，判重键变成「Id:兵种」，面板也会多出一段兵种名。
+
 - `OnRoundBegin` 里的触发分支（**必须**放在正式事件判断之前）：
 
 ```lua
@@ -145,7 +147,7 @@ end
     end
 ```
 
-- `FindRuneById`（放在 `lua/GAME/HextechRune/01_rune_pool.lua` 末尾，`ShowOpeningTestEvent` 依赖它按 Id 直取模板）：
+- `FindRuneById`（放在 `lua/GAME/HextechRune/19_extra.lua` **末尾**，`ShowOpeningTestEvent` 依赖它按 Id 直取模板；早前在 `01_rune_pool.lua`，已随 payload 搬迁挪到 19_extra）：
 
 ```lua
 -- 开发测试用：按 Id 直接取符文池里的原始模板，绕过筛池（发版前与 02_event.lua 的
@@ -214,12 +216,12 @@ end
 > **鸡汤来咯**（2026-10-31 十一测）：投毒在敌方随机载具/舰船上生效，`IRRADIATED` 是正确的中毒状态名，
 > 预设守护神（`Overlordtank` 等六个）与技能召唤单位已排除出候选；调试日志已删。
 
-## 3. 发版前清理（2026-10-31 已执行两次，最后一次为 MCV 收工）
+## 3. 发版前清理（已执行多次；**本次发版又执行了一遍**）
 
 1. 删掉上面四处代码（开关 `EnableOpeningRealTest` / `OpeningTestRounds` / `OpeningTestTriggered`、
-   `ShowOpeningTestEvent`、`OnRoundBegin` 分支、`FindRuneById`）。**2026-11-20 这轮又贴回来了（测试态），
-   发版前要再删一次**；上一次删净的判据是 `01_rune_pool.lua` 去注释 **60352 B**、`02_event.lua` 去注释
-   **56991 B**（当前值见 `sync_scriptsdata.py` 输出，贴回后自然会更大）
+   `OpeningTestRuneIds` + `ShowOpeningTestEvent`、`OnRoundBegin` 分支、`19_extra.lua` 的 `FindRuneById`）。
+   ✔ 本次已删净。删除后的去注释体积：`01_rune_pool.lua` **57361 B**、`02_event.lua` **59161 B**、
+   `19_extra.lua` **11946 B**（当前值以 `sync_scriptsdata.py` 输出为准）。
 2. 删掉两类调试日志：鸡汤来咯的 `HextechRune.IrradiateDebug` / `IrradiateLog`（含 8 处调用）、
    电脑补兵的 `AICOMP.Debug` / `AICOMP.Log`（含 3 处调用与只为日志服务的 `AICOMP.BandNames` /
    `WasPoolFallback` / `PoolFallback`）。✔ 已删

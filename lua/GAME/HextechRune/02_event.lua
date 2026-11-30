@@ -18,14 +18,6 @@ HextechRune.RarityFrameImageIds = {
     [3] = g_HextechFrameSilverId,
 }
 
--- 开发测试开关：开局前几回合固定显示指定的三张符文（发版前整段删除）。
--- OpeningTestRounds = 1 表示只在第 1 回合发一次同一组三张卡（实测发 2 次会连着弹两轮，只测一次就够了）。
-HextechRune.EnableOpeningRealTest = true
-HextechRune.OpeningTestRounds = 1
-HextechRune.OpeningTestTriggered = {}
-
-
-
 -- PlayerOptions / PlayerOwnedRunes / PlayerOwnedRuneIds 由 01_rune_pool.lua 初始化。
 
 -- 正式事件已触发的回合（防止重复触发）
@@ -92,9 +84,9 @@ HextechRune.PanelRuneHeight = 50
 HextechRune.PanelRuneGap = 10
 HextechRune.PanelRuneIconSize = 14
 HextechRune.PanelRuneTitleOffsetX = 5
--- 显示上限（设计口径）：一格最多 5 张。正式事件按 g_HextechCount 最多 3 次、每次该座位 1 张，
--- 加上「顺手的事」多拿的 1 张，「赌怪/质变」的奖励也落在这 5 张里 —— 玩家自己说的设计上限就是 5。
+-- 注意这只是**展示上限**，不是发放上限：奖励链一律发满（见 04_buff.lua 的 GrantBonusRune）。
 HextechRune.PanelMaxRuneCount = 5
+HextechRune.PanelMaxDisplayRuneCount = 6
 -- 这一格**只是缓冲**，正常战局不会出现第 6 张；留出来的目的是保证 index 段
 HextechRune.PanelIndexSlotCount = 6
 -- 面板自定义元素 index 基础（避开已用 index）
@@ -1065,57 +1057,6 @@ function HextechRune:ShowFormalEvent(round)
     self:ShowRuneEvent(round)
 end
 
--- 开发测试：第 1 回合固定**四选一**，展示 OpeningTestRuneIds 指定的符文。候选直接由符文模板
--- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
--- 潘多拉被选中时槽里只有它自己 → 按 A.89.5 只换出 1 张棱彩。
--- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
-HextechRune.OpeningTestRuneIds = {
-    "silver_prepare_backpack",   -- 准备背包：下一次选择升一阶
-    "silver_easy_does_it",       -- 顺手的事：下一次选择多拿一张
-    "silver_careful_selection",  -- 精挑细选：候选摆 4 张
-    "prismatic_pandora_box",     -- 潘多拉魔盒：只换自身 → 1 张棱彩
-}
-
-function HextechRune:ShowOpeningTestEvent()
-    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位摆同一组卡；
-    -- 没有建筑的座席自动跳过。旧版 3v3 备份里这里是 `for playerIndex = 1, 6, 1`。
-    for playerIndex = 1, 8, 1 do
-        local playerName = "Player_" .. playerIndex
-        local previous = SetWorldBuilderThisPlayer(1)
-        local structures, structureCount = CopyPlayerRegisteredObjectSet(playerName, "STRUCTURES")
-        SetWorldBuilderThisPlayer(previous)
-        if structureCount > 0 then
-            local options = {}
-            for i = 1, getn(self.OpeningTestRuneIds), 1 do
-                local template = self:FindRuneById(self.OpeningTestRuneIds[i])
-                -- 第 4 个参数跳过阵营判定：非对应阵营座席也能拿到这张卡。
-                local candidate = nil
-                if template ~= nil then
-                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, nil, true)
-                end
-                if candidate ~= nil then
-                    tinsert(options, candidate)
-                end
-            end
-            if getn(options) > 0 then
-                self.PlayerOptionCount[playerIndex] = getn(options)
-                self.PlayerOptions[playerIndex] = options
-                self:ResetRerollState(playerIndex, options)
-                for i = 1, getn(options), 1 do
-                    self:CreateOptionBox(playerIndex, i, options[i].Rarity,
-                        self.RarityFrameImageIds[options[i].Rarity], options[i])
-                    self:CreateRerollButton(playerIndex, i)
-                end
-                self.PlayerSelectionVisible[playerIndex] = true
-                self:HideSelectionHint(playerIndex)
-            else
-                exAddTextToPublicBoardForPlayer(playerName,
-                    Localization.get("hextech.error.not_enough_candidates"), 10)
-            end
-        end
-    end
-end
-
 -- 退出继承：退出者名下的全部符文（含之前继承来的）并进继承者的效果聚合；
 -- 各槽位的展示列表保持原样，只把槽位归属名字改成继承者。
 function HextechRune:TransferPlayerSlotRunes(fromIndex, toIndex)
@@ -1130,7 +1071,16 @@ function HextechRune:TransferPlayerSlotRunes(fromIndex, toIndex)
         local rune = owned[i]
         local ownershipId = self:GetRuneOwnershipId(rune)
         local alreadyOwned = self.PlayerOwnedRuneIds[toIndex][ownershipId] == true
+        -- 「已生效」标记必须跟着符文走：转移会把实例号重排成继承者名下的一串，
+        local wasConsumed = self:IsRuneEffectConsumed(fromIndex, rune)
+        local oldConsumedKey = self:GetConsumedRuneKey(fromIndex, rune)
         self:TransferOwnedRuneToPlayer(toIndex, rune)
+        if oldConsumedKey ~= nil then
+            self.ConsumedRuneInstanceIds[oldConsumedKey] = nil
+        end
+        if wasConsumed then
+            self:MarkRuneEffectConsumedByRune(toIndex, rune)
+        end
         if self.ProtocolPointRunes[rune.Effect] ~= nil then
             -- 落墨 / 一言九鼎：协议点溢出在游戏里没有副作用，所以**每继承一份就补发一份**，
             -- 不按 Effect 去重、也不看继承者是否已经持有同款。
@@ -1532,8 +1482,8 @@ function HextechRune:CreatePanelRuneRow(viewerIndex, targetIndex, areaX, y)
         end
     end
     local count = getn(displayRunes)
-    if count > self.PanelMaxRuneCount then
-        count = self.PanelMaxRuneCount
+    if count > self.PanelMaxDisplayRuneCount then
+        count = self.PanelMaxDisplayRuneCount
     end
     if count == 0 then
         return
@@ -1722,14 +1672,6 @@ function HextechRune:OnRoundBegin(round)
     self:OnIlBeaconRoundBegin(round)
     -- 单人遭遇战：开局评估一次并播报（消息区小字），此后重随不限次数；多人局不播也不放开。
     self:InitSoloUnlimitedReroll()
-    -- 开发测试：开局前几回合的固定三选一必须先于正式事件判断。
-    if g_EnableHextechRune == 1 and self.EnableOpeningRealTest
-        and round <= self.OpeningTestRounds
-        and not self.OpeningTestTriggered[round] then
-        self.OpeningTestTriggered[round] = true
-        self:ShowOpeningTestEvent()
-        return
-    end
     -- 正式海克斯事件：按配置次数截取的回合触发（全场统一稀有度）
     if g_EnableHextechRune == 1 and not self.FormalTriggered[round] and self:IsFormalRound(round) then
         self.FormalTriggered[round] = true
@@ -1780,20 +1722,22 @@ function HextechRune:DetachOwnedRune(playerIndex, rune)
             self.PlayerOwnedRuneIds[playerIndex][ownershipId] = nil
         end
     end
-    -- 面板展示 = 存在即生效：准备背包（升阶次数）和顺手的事（多拿一张）都是挂起计数，
-    if rune.Effect == "prepare_backpack" then
-        local pending = (self.PendingRuneAscend[playerIndex] or 0) - 1
-        if pending > 0 then
-            self.PendingRuneAscend[playerIndex] = pending
-        else
-            self.PendingRuneAscend[playerIndex] = nil
-        end
-    elseif rune.Effect == "easy_does_it" then
-        local pending = (self.PendingExtraRunePick[playerIndex] or 0) - 1
-        if pending > 0 then
-            self.PendingExtraRunePick[playerIndex] = pending
-        else
-            self.PendingExtraRunePick[playerIndex] = nil
+    -- 面板展示 = 存在即生效：准备背包（升阶次数）和顺手的事（多拿一张）都是挂起计数。
+    if not self:IsRuneEffectConsumed(playerIndex, rune) then
+        if rune.Effect == "prepare_backpack" then
+            local pending = (self.PendingRuneAscend[playerIndex] or 0) - 1
+            if pending > 0 then
+                self.PendingRuneAscend[playerIndex] = pending
+            else
+                self.PendingRuneAscend[playerIndex] = nil
+            end
+        elseif rune.Effect == "easy_does_it" then
+            local pending = (self.PendingExtraRunePick[playerIndex] or 0) - 1
+            if pending > 0 then
+                self.PendingExtraRunePick[playerIndex] = pending
+            else
+                self.PendingExtraRunePick[playerIndex] = nil
+            end
         end
     end
     -- 聚合层（实例条目）：同一个 rune 表对象可能出现多份，按对象身份摘掉一条。

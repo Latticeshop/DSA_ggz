@@ -25,8 +25,9 @@ for _si = 1, 4 do
                 suffix = 6;
             end
 
-            local x, y, z = ObjectGetPosition(LIGHTVEHSP[teamIndex][suffix]) ;
-            ExecuteAction("CREATE_OBJECT", "AlliedAntiInfantryVehicle_Ground", LIGHTVEHTEAM[teamIndex][suffix], {X=x,Y=y,Z=z}, 0)
+            -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+            g_SpawnUnitAtPoint(LIGHTVEHSP, teamIndex, LIGHTVEHTEAM, suffix,
+                "AlliedAntiInfantryVehicle_Ground", 0)
 
         end
     end
@@ -62,8 +63,9 @@ for _si = 1, 4 do
             if suffix == 0 then
                 suffix = 6;
             end
-            local x, y, z = ObjectGetPosition(LIGHTVEHSP[teamIndex][suffix]) ;
-            ExecuteAction("CREATE_OBJECT", "AlliedAntiInfantryVehicle_Ground", LIGHTVEHTEAM[teamIndex][suffix], {X=x,Y=y,Z=z}, 180)
+            -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+            g_SpawnUnitAtPoint(LIGHTVEHSP, teamIndex, LIGHTVEHTEAM, suffix,
+                "AlliedAntiInfantryVehicle_Ground", 180)
 
         end
     end

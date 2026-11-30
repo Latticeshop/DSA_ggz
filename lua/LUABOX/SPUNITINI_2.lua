@@ -17,24 +17,22 @@ function UNITSPSHIP (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
                 ------------------------------------
                 for i = 1 , spiunitcount , 1 do
                     --------------------------------
-                    if  spindex < 6 then
-                        if g_IsDevilSeat(playindex) then
-                            local x, y, z = ObjectGetPosition(UNITSP[7][spindex]) ;
-                            ExecuteAction("CREATE_OBJECT",UNITLIST[unitindex],UNITTEAM[7],{X=x,Y=y,Z=z},"0")
+                    local spawnSide = nil
+                    local spawnAngle = nil
+                    if g_IsDevilSeat(playindex) then
+                        spawnSide = 7
+                        spawnAngle = "0"
+                    elseif g_IsAngelSeat(playindex) then
+                        spawnSide = 8
+                        spawnAngle = "180"
+                    end
+                    if spawnSide ~= nil then
+                        -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+                        g_SpawnUnitAtPoint(UNITSP, spawnSide, UNITTEAM, spindex,
+                            UNITLIST[unitindex], spawnAngle)
+                        if spindex < 6 then
                             spindex = spindex + 1 ;
-                        elseif  g_IsAngelSeat(playindex) then
-                            local x, y, z = ObjectGetPosition(UNITSP[8][spindex]) ;
-                            ExecuteAction("CREATE_OBJECT",UNITLIST[unitindex],UNITTEAM[8],{X=x,Y=y,Z=z},"180")
-                            spindex = spindex + 1 ;
-                        end
-                    elseif  spindex >= 6 then
-                        if g_IsDevilSeat(playindex) then
-                            local x, y, z = ObjectGetPosition(UNITSP[7][spindex]) ;
-                            ExecuteAction("CREATE_OBJECT",UNITLIST[unitindex],UNITTEAM[7],{X=x,Y=y,Z=z},"0")
-                            spindex =  1 ;
-                        elseif  g_IsAngelSeat(playindex) then
-                            local x, y, z = ObjectGetPosition(UNITSP[8][spindex]) ;
-                            ExecuteAction("CREATE_OBJECT",UNITLIST[unitindex],UNITTEAM[8],{X=x,Y=y,Z=z},"180")
+                        else
                             spindex =  1 ;
                         end
                     end
@@ -99,8 +97,9 @@ function UNITSPSHIP_SIDE(unitmin, unitmax, UNITSP, UNITTEAM, UNITATTACKTEAM, pla
             local playindex = seats[seatPos]
             local unitCount = UNITCOUNT[playindex][unitindex]
             for i = 1, unitCount, 1 do
-                local x, y, z = ObjectGetPosition(UNITSP[teamIndex][spindex])
-                ExecuteAction("CREATE_OBJECT", UNITLIST[unitindex], UNITTEAM[teamIndex], {X=x,Y=y,Z=z}, angle)
+                -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+                g_SpawnUnitAtPoint(UNITSP, teamIndex, UNITTEAM, spindex,
+                    UNITLIST[unitindex], angle)
                 spindex = spindex + 1
                 if spindex > 6 then
                     spindex = 1

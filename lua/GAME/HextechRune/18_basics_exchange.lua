@@ -1380,7 +1380,8 @@ function HextechRune:GetIlBeaconSpawnPosition(sideIndex)
         local point = GetObjectByScriptName(prefix .. pointIndex)
         if point ~= nil then
             local x, y, z = ObjectGetPosition(point)
-            if x ~= nil then
+            -- 出生点守卫：引擎可能把这个点弄丢，坐标不可用就走下面的兜底（见附录 A.90）。
+            if g_SpawnPointPosOk ~= nil and g_SpawnPointPosOk(x, y) == 1 then
                 return { X = x, Y = y, Z = z }
             end
         end
@@ -1390,7 +1391,7 @@ function HextechRune:GetIlBeaconSpawnPosition(sideIndex)
     if AIRRESP ~= nil and AIRRESP[sideIndex] ~= nil
         and AIRRESP[sideIndex][fallbackIndex] ~= nil then
         local x, y, z = ObjectGetPosition(AIRRESP[sideIndex][fallbackIndex])
-        if x ~= nil then
+        if g_SpawnPointPosOk ~= nil and g_SpawnPointPosOk(x, y) == 1 then
             return { X = x, Y = y, Z = z }
         end
     end
@@ -1402,7 +1403,7 @@ function HextechRune:GetIlBeaconSpawnPosition(sideIndex)
         local point = GetObjectByScriptName(prefix .. fallbackIndex)
         if point ~= nil then
             local x, y, z = ObjectGetPosition(point)
-            if x ~= nil then
+            if g_SpawnPointPosOk ~= nil and g_SpawnPointPosOk(x, y) == 1 then
                 return { X = x, Y = y, Z = z }
             end
         end

@@ -32,9 +32,10 @@ ExecuteAction("UNIT_CHANGE_OBJECT_STATUS", object,"IN_SHIELD_SPHERE", 1)
 object = GetObjectByScriptName("T83F")
 ExecuteAction("UNIT_CHANGE_OBJECT_STATUS", object,"IN_SHIELD_SPHERE", 1)
 
--- 七类 × 两边：陆地 T71~T74 / T81~T84，海上 T71F~T73F / T81F~T83F（模板见 GAME/TowerUnfreeze.lua）。
 --   一塔（陆地 T71/T81、海上 T71F/T81F）伤害 ×2.0（+100%），其余各座伤害 ×3.0（+200%）；
-g_TowerStrengthenLandDamageNames = { "T72", "T73", "T74", "T82", "T83", "T84" }
+--   陆地三塔 T73/T83 单独一档 ×5.0（+400%）：这两座是 CelestialEnergyGatlingTower（加特林），高频低伤
+g_TowerStrengthenLandDamageNames = { "T72", "T74", "T82", "T84" }
+g_TowerStrengthenLandGatlingDamageNames = { "T73", "T83" }
 g_TowerStrengthenSeaDamageNames = { "T72F", "T73F", "T82F", "T83F" }
 -- 一塔（最前排那四座）单独一档，伤害比后面几座低一档。
 g_TowerStrengthenFrontTowerNames = { "T71", "T81", "T71F", "T81F" }
@@ -46,6 +47,10 @@ if g_TowerStrengthenDamageModifier == nil then
 end
 if g_TowerStrengthenFirstTowerDamageModifier == nil then
     g_TowerStrengthenFirstTowerDamageModifier = exAttributeModifierCreate({ DAMAGE_MULT = 2.0 }, 1)
+end
+-- 陆地三塔（加特林）：高频低伤，单独 5 倍。
+if g_TowerStrengthenGatlingDamageModifier == nil then
+    g_TowerStrengthenGatlingDamageModifier = exAttributeModifierCreate({ DAMAGE_MULT = 5.0 }, 1)
 end
 if g_TowerStrengthenRateOfFireModifier == nil then
     g_TowerStrengthenRateOfFireModifier = exAttributeModifierCreate({ RATE_OF_FIRE = 1.5 }, 1)
@@ -69,6 +74,8 @@ function g_TowerStrengthenApply()
     local tower
     g_TowerStrengthenApplyList(g_TowerStrengthenLandDamageNames,
         g_TowerStrengthenDamageModifier)
+    g_TowerStrengthenApplyList(g_TowerStrengthenLandGatlingDamageNames,
+        g_TowerStrengthenGatlingDamageModifier)
     g_TowerStrengthenApplyList(g_TowerStrengthenSeaDamageNames,
         g_TowerStrengthenDamageModifier)
     g_TowerStrengthenApplyList(g_TowerStrengthenFrontTowerNames,

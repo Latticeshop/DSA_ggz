@@ -24,8 +24,9 @@ for _si = 1, 4 do
                 suffix = 6;
             end
 
-            local x, y, z = ObjectGetPosition(AIRSP[teamIndex][suffix]) ;
-            ExecuteAction("CREATE_OBJECT", "AlliedAntiInfantryVehicle", SHIPTEAM[teamIndex], {X=x,Y=y,Z=z}, 0)
+            -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+            g_SpawnUnitAtPoint(AIRSP, teamIndex, SHIPTEAM, suffix,
+                "AlliedAntiInfantryVehicle", 0)
 
         end
     end
@@ -57,8 +58,9 @@ for _si = 1, 4 do
                 suffix = 6;
             end
 
-            local x, y, z = ObjectGetPosition(AIRSP[teamIndex][suffix]) ;
-            ExecuteAction("CREATE_OBJECT", "AlliedAntiInfantryVehicle", SHIPTEAM[teamIndex], {X=x,Y=y,Z=z}, 180)
+            -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+            g_SpawnUnitAtPoint(AIRSP, teamIndex, SHIPTEAM, suffix,
+                "AlliedAntiInfantryVehicle", 180)
 
 
         end

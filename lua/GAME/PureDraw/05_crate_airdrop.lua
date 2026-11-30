@@ -190,15 +190,37 @@ function PureDrawSpawnAirdropCrate(serial, i, ownerTeam,
     return false
 end
 
+-- 各侧陆地防御塔脚本名，编号越小越靠前（T71 / T81 是最前线，T74 / T84 是最后排）。
+g_PureDrawAirdropLandTowers = {
+    [7] = { "T71", "T72", "T73", "T74" }, -- 恶魔（左）
+    [8] = { "T81", "T82", "T83", "T84" }, -- 天使（右）
+}
+
+-- 取某侧当前最前线的存活陆地塔（与 BtnChoiceDialogEventFunc_GetFrontDefenseTower 同口径）。
+function PureDrawGetFrontLandTower(sideIndex)
+    local towerNames = g_PureDrawAirdropLandTowers[sideIndex]
+    if towerNames == nil then
+        return nil
+    end
+    for i = 1, getn(towerNames), 1 do
+        local tower = GetObjectByScriptName(towerNames[i])
+        if tower ~= nil and ObjectIsAlive(tower) then
+            return tower
+        end
+    end
+    return nil
+end
+
 function PureDrawSpawnAirdrop()
-    local leftTower = GetObjectByScriptName("T74")
-    local rightTower = GetObjectByScriptName("T84")
-    if not ObjectIsAlive(leftTower) or not ObjectIsAlive(rightTower) then
+    -- 圆心 = 双方「当前最前线」陆地塔的中点，保证落点始终压在两条对线之间。
+    local leftTower = PureDrawGetFrontLandTower(7)
+    local rightTower = PureDrawGetFrontLandTower(8)
+    if leftTower == nil or rightTower == nil then
         return
     end
     local lx, ly, lz = ObjectGetPosition(leftTower)
     local rx, ry, rz = ObjectGetPosition(rightTower)
-    -- 战场中心 = 左右前排塔的中点。地图整体下移后写死坐标会落偏，改成实时取塔位置。
+    -- 地图整体下移后写死坐标会落偏，所以实时取塔位置；Z 取两塔平均（地面高度）。
     local centerX = (lx + rx) / 2
     local centerY = (ly + ry) / 2
     local centerZ = (lz + rz) / 2

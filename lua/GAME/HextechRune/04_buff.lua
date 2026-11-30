@@ -211,10 +211,6 @@ end
 
 function HextechRune:GrantBonusRune(playerIndex, rarity, sourceName, sourceEffect,
     silentBroadcast)
-    -- 奖励链不额外吃预算：面板可见符文已满额时不再发（赌怪发 2 张、质变发 1 张都走这里）。
-    if self:HasVisibleRuneBudget(playerIndex) ~= true then
-        return nil
-    end
     local rune = self:PickBonusRune(playerIndex, rarity, sourceEffect)
     if rune == nil or not self:AddOwnedRune(playerIndex, rune) then
         return nil
@@ -289,7 +285,11 @@ function HextechRune:ApplyPandoraBox(playerIndex, rune, slotIndex)
         return
     end
     if slotIndex == nil then
-        slotIndex = self.CurrentGrantSlot[playerIndex] or playerIndex
+        slotIndex = self.CurrentGrantSlot[playerIndex]
+    end
+    -- 槽位不明就什么都不换（口径：潘多拉只替换它所属的那一条槽位里的符文）。
+    if slotIndex == nil then
+        return
     end
     self:EnsureRuneSlotState(slotIndex)
     -- 只换「面板展示的符文 + 自身」

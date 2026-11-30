@@ -61,39 +61,35 @@ function PLANEREBORN (UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
     local spindex = 1
     for playindex = 7 , 8 ,1 do
         local x0, y0, z0 = ObjectGetPosition(AIRFIELD[playindex]) ;
+        -- 机场锚点同样可能被引擎 bug 丢掉：坐标不可用就跳过这一侧的重生，
+        -- 绝不拿 nil 坐标去扫半径 500（那会把无关的飞机误删）。
+        local anchorOk = g_SpawnPointPosOk(x0, y0)
         for unitindex = 1 , PLANEcountmax , 1 do
-            local TAR, count = g_SideFindObjects(playindex,  {
-                X=x0, Y=y0, Z=z0, Radius=500, DistType="CENTER_2D"
-            }, FilterPLANELIST[unitindex])
-            -- exMessageAppendToMessageArea("count:"..count)
+            local TAR, count = nil, 0
+            if anchorOk == 1 then
+                TAR, count = g_SideFindObjects(playindex,  {
+                    X=x0, Y=y0, Z=z0, Radius=500, DistType="CENTER_2D"
+                }, FilterPLANELIST[unitindex])
+            end
+            if TAR == nil then
+                count = 0
+            end
             --------------------------------
             for j = 1 , count , 1 do
                 ExecuteAction("NAMED_DELETE",TAR[j])
-                if  spindex < 6 then
-                    if playindex <= 7 then
-                        --exMessageAppendToMessageArea("执行1")
-                        local x, y, z = ObjectGetPosition(UNITSP[7][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",PLANELIST[unitindex],UNITTEAM[7][spindex],{X=x,Y=y,Z=z},"0")
-                        --exMessageAppendToMessageArea("执行1完毕")
-                        spindex = spindex + 1 ;
-                    elseif  playindex >= 8 then
-                        --exMessageAppendToMessageArea("执行2")
-                        local x, y, z = ObjectGetPosition(UNITSP[8][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",PLANELIST[unitindex],UNITTEAM[8][spindex],{X=x,Y=y,Z=z},"180")
-                        spindex = spindex + 1 ;
-                    end
-                elseif  spindex >= 6 then
-                    if playindex <= 7 then
-                        --exMessageAppendToMessageArea("执行3")
-                        local x, y, z = ObjectGetPosition(UNITSP[7][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",PLANELIST[unitindex],UNITTEAM[7][spindex],{X=x,Y=y,Z=z},"0")
-                        spindex =  1 ;
-                    elseif  playindex >= 8 then
-                        --exMessageAppendToMessageArea("执行4")
-                        local x, y, z = ObjectGetPosition(UNITSP[8][spindex]) ;
-                        ExecuteAction("CREATE_OBJECT",PLANELIST[unitindex],UNITTEAM[8][spindex],{X=x,Y=y,Z=z},"180")
-                        spindex =  1 ;
-                    end
+                local spawnSide = 7
+                local spawnAngle = "0"
+                if playindex >= 8 then
+                    spawnSide = 8
+                    spawnAngle = "180"
+                end
+                -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+                g_SpawnUnitAtPoint(UNITSP, spawnSide, UNITTEAM, spindex,
+                    PLANELIST[unitindex], spawnAngle)
+                if spindex < 6 then
+                    spindex = spindex + 1 ;
+                else
+                    spindex =  1 ;
                 end
             end
             ---------------------------------------

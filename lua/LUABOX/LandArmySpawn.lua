@@ -26,9 +26,10 @@ function SpawnNoNavyAssaultDestroyerLandForSide(seats, teamIndex, angle)
         local playindex = seats[_si]
         local unitCount = UNITCOUNT[playindex][unitIndex]
         for i = 1, unitCount, 1 do
-            local x, y, z = ObjectGetPosition(HEAVYVEHSP[teamIndex][spindex])
             -- 使用鬼王/联盟重型坦克的出生坐标和陆军编队，但不强制驻入出口建筑。
-            ExecuteAction("CREATE_OBJECT", "AlliedAntiNavyShipTech3", HEAVYVEHTEAM[teamIndex][spindex], {X=x,Y=y,Z=z}, angle)
+            -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
+            g_SpawnUnitAtPoint(HEAVYVEHSP, teamIndex, HEAVYVEHTEAM, spindex,
+                "AlliedAntiNavyShipTech3", angle)
             spindex = spindex + 1
             if spindex > 6 then
                 spindex = 1
@@ -88,8 +89,8 @@ function SpawnSeaWingFromSeaForSide(seats, teamIndex, angle)
         local playindex = seats[_si]
         local unitCount = UNITCOUNT[playindex][unitIndex]
         for i = 1, unitCount, 1 do
-            local x, y, z = ObjectGetPosition(AIRSP[teamIndex][spindex])
-            ExecuteAction("CREATE_OBJECT", "JapanAntiAirShip", SHIPTEAM[teamIndex], {X=x,Y=y,Z=z}, angle)
+            g_SpawnUnitAtPoint(AIRSP, teamIndex, SHIPTEAM, spindex,
+                "JapanAntiAirShip", angle)
             spindex = spindex + 1
             if spindex > 6 then
                 spindex = 1

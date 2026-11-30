@@ -1069,25 +1069,7 @@ function HextechRune:IsPanelHiddenRune(rune)
         and (rune.Effect == "quality_transformation" or rune.Effect == "gambling_addict")
 end
 
--- 面板可见的「生效符文」张数：质变 / 赌怪是即时奖励入口，本身不进面板
--- （与 02_event.lua 的 CreatePanelRuneRow 展示口径一致），只算它们产出的符文。
-function HextechRune:CountVisibleOwnedRunes(playerIndex)
-    self:EnsurePlayerRuneState(playerIndex)
-    local owned = self.PlayerOwnedRunes[playerIndex]
-    local count = 0
-    for i = 1, getn(owned), 1 do
-        if not self:IsPanelHiddenRune(owned[i]) then
-            count = count + 1
-        end
-    end
-    return count
-end
-
--- 奖励链（赌怪 / 质变）发牌前先看预算：面板可见张数不许超过 PanelMaxRuneCount。
-function HextechRune:HasVisibleRuneBudget(playerIndex)
-    local limit = self.PanelMaxRuneCount or 5
-    return self:CountVisibleOwnedRunes(playerIndex) < limit
-end
+-- 面板张数只是**展示口径**（一格 5 张，见 02_event.lua 的 PanelMaxRuneCount）：
 
 function HextechRune:IsRuneCandidateAvailable(playerIndex, rune)
     if not self:IsRuneNonRepeatable(rune) then
@@ -1357,6 +1339,22 @@ function HextechRune:MarkRuneEffectConsumed(playerIndex, effect)
         end
     end
     return false
+end
+
+-- 直接把**指定这一份**标成已生效（不看顺序）。继承转移会重排实例号，
+function HextechRune:MarkRuneEffectConsumedByRune(playerIndex, rune)
+    if playerIndex == nil or rune == nil then
+        return false
+    end
+    if self.ConsumableRuneEffects[rune.Effect] == nil then
+        return false
+    end
+    local key = self:GetConsumedRuneKey(playerIndex, rune)
+    if key == nil then
+        return false
+    end
+    self.ConsumedRuneInstanceIds[key] = true
+    return true
 end
 
 -- 究极生物 / 登神 / 以战养战的累计数值：以前每回合走全图播报，现在只在符文详情末尾挂后缀

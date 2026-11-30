@@ -430,6 +430,8 @@ Localization._text_sources = {
     ["purchase_tech.celestial_plants"] = { zh = "己方神州电厂最大数量：%d", en = "Max Celestial power plants：%d" },
 
     ["alert.mine_cleared"] = { zh = "回合开始，清除场上地雷", en = "Round start：clearing mines on the field" },
+    -- 出生点容错：引擎 bug 弄丢一个地编出生点时会播这一条（见附录 A.90）
+    ["alert.spawn_point.lost"] = { zh = "检测到出生点丢失（id %s），已改用备用出生点", en = "Spawn point lost (id %s), using a backup spawn point" },
 
     -- === 记分牌 ===
     ["board.title.troop_count"] = { zh = "部队数量", en = "Unit Count" },
