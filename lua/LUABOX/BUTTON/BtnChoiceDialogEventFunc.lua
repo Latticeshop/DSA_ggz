@@ -1221,24 +1221,7 @@ function BtnChoiceDialogEventFunc_ShowHostChooseSkillForAllDialog(playerName)
     ButtonChoiceDialogManager:ShowDialog(dialogData)
 end
 
--- 经济倍率 → econ 计数器档位：0.5× / 1× / 1.5× / 2× = 1 / 2 / 3 / 4。
--- 由 huihe/start 与 cams/cam4 每回合 enable 一次，真正加时在脚本树里完成。
-g_RoundLengthEconLevel = {
-    [0.5] = 1,
-    [1] = 2,
-    [1.5] = 3,
-    [2] = 4,
-}
-g_RoundLengthEconLevelDefault = 2      -- 认不出的倍率按 1× 口径（不加时）
-
-function BtnChoiceDialogEventFunc_GetRoundLengthEconLevel()
-    local multiplier = exModeGetCheatMultiplier()
-    local level = g_RoundLengthEconLevel[multiplier]
-    if level == nil then
-        return g_RoundLengthEconLevelDefault
-    end
-    return level
-end
+-- 回合时长：已还原成旧版「全模式统一 60 秒」（见 analysis/地图注释说明文档.md）。
 
 function BtnChoiceDialogEventFunc_InvokeStartGame()
     -- 这里可以添加一些额外的逻辑，比如检查玩家是否准备好等
@@ -1331,7 +1314,6 @@ function BtnChoiceDialogEventFunc_InvokeStartGame()
         boardText = boardText .. "\n" .. beginLines[i]
     end
     exAddTextToPublicBoard(boardText, 15)
-    exCounterSetByName("econ", BtnChoiceDialogEventFunc_GetRoundLengthEconLevel())
     exEnableWBScript("readyForStartCam")
 end
 

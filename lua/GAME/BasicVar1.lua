@@ -961,7 +961,7 @@ end
 -- 讲解见 analysis/地图注释说明文档.md 附录 A.86（额度公式、回合末保证、摊帧、各字段含义）。
 g_RearPush = g_RearPush or {}
 g_RearPush.Enable = 1                 -- 总开关：0 = 整体关闭
-g_RearPush.StartDelaySeconds = 60     -- 回合开始后多少秒开始搬
+g_RearPush.StartDelaySeconds = 55     -- 回合开始后多少秒开始搬（窗口 = 回合长度 − 55 秒）
 g_RearPush.TickFrames = 15            -- 每秒额度多少帧内摊完（15 帧 = 1 秒 @15fps）
 g_RearPush.DefaultRoundSeconds = 60   -- 还没量到上一回合时长时先按这个估（只影响第 1、2 回合）
 g_RearPush.MinPerTick = 1             -- 每秒额度下限（区内非空时）
