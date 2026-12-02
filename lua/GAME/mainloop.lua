@@ -11,7 +11,7 @@ function mainloop()
     if g_RearPushTick ~= nil then
         g_RearPushTick()
     end
-    -- 侦查扫描协议奖励：监听原生玩家协议释放，每命中一次给该玩家单位池 +1 维护者轰炸机
+    -- 侦查扫描协议：第 3 回合解禁按钮 + 每次释放给该玩家兵表 +1 维护者轰炸机
     if g_SatelliteSweepTick ~= nil then
         g_SatelliteSweepTick()
     end

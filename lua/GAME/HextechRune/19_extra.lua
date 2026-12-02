@@ -268,7 +268,7 @@ function HextechRune:FindRuneById(runeId)
 end
 
 HextechRune.OpeningTestUnitTypes = {
-    prismatic_last_whisper = "vehicle",   -- 最后的轻语：削敌方载具的护甲值
+    -- 2026-12 这轮测试卡组是「万能瞄准镜 / 超时空突袭 / 一言九鼎」，只有瞄准镜带兵种；
     prismatic_scope = "vehicle",          -- 万能瞄准镜：己方载具射程 +50%
 }
 

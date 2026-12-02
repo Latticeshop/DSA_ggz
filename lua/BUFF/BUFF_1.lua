@@ -268,8 +268,8 @@ FilterJapanInterceptorAircraft=CreateObjectFilter({
     }
 })
 
---   磁爆部队：伤害 ×2    + 射程 ×1.25                    （FilterTeslaInfantry）
---   磁爆坦克：伤害 ×2    + 射程 ×1.25（与磁爆部队同口径）  （FilterTeslaTank）
+--   磁爆部队：伤害 ×1.75 + 射程 ×1.25                    （FilterTeslaInfantry）
+--   磁爆坦克：伤害 ×1.75 + 射程 ×1.25 + 生命 ×1.5（同犀牛） （FilterTeslaTank）
 --   磁暴快艇：伤害 ×1.25 + 攻速 ×1.25，**不给射程**        （FilterTeslaBoat）
 FilterTeslaInfantry=CreateObjectFilter({
     Rule="ANY",
@@ -293,11 +293,11 @@ FilterTeslaBoat=CreateObjectFilter({
     }
 })
 
--- 磁爆部队专用：伤害 ×2 + 射程 ×1.25
+-- 磁爆部队专用：伤害 ×1.75 + 射程 ×1.25
 function TESLABOOSTBUFF ()
     local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterTeslaInfantry)
     for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], "AttributeMod_AlliedTeslaBoost",9999)
+        ObjectLoadAttributeModifier(TAR[i], g_TeslaDamageX175Modifier,9999)
         ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxRangeUp",9999)
     end
 end
@@ -319,6 +319,9 @@ if not g_AlliedGunshipHealthX2Modifier then
 end
 if not g_TeslaDamageX125Modifier then
     g_TeslaDamageX125Modifier = exAttributeModifierCreate({ DAMAGE_MULT = 1.25 }, 1)
+end
+if not g_TeslaDamageX175Modifier then
+    g_TeslaDamageX175Modifier = exAttributeModifierCreate({ DAMAGE_MULT = 1.75 }, 1)
 end
 if not g_SovietTeslaBoatRateOfFireX125Modifier then
     g_SovietTeslaBoatRateOfFireX125Modifier = exAttributeModifierCreate({ RATE_OF_FIRE = 1.25 }, 1)
@@ -375,11 +378,12 @@ function LARGEENHANCEBUFF ()
         ObjectLoadAttributeModifier(SakuraMine[i], g_JapanInterceptorHealthX3Modifier)
     end
 
-    -- 磁爆坦克：与磁爆部队同口径 —— 伤害 ×2（AttributeMod_AlliedTeslaBoost）+ 射程 ×1.25。
+    -- 磁爆坦克：与磁爆部队同口径 —— 伤害 ×1.75（自建倍率）+ 射程 ×1.25 + 生命 x1.5。
     local TeslaTank , TeslaTankCount = ObjectFindObjects(nil, nil, FilterTeslaTank)
     for i = 1 , TeslaTankCount ,1 do
-        ObjectLoadAttributeModifier(TeslaTank[i], "AttributeMod_AlliedTeslaBoost",9999)
+        ObjectLoadAttributeModifier(TeslaTank[i], g_TeslaDamageX175Modifier,9999)
         ObjectLoadAttributeModifier(TeslaTank[i], "AttributeModifier_BoxRangeUp",9999)
+        ObjectLoadAttributeModifier(TeslaTank[i], "AttributeMod_GunshipBOSSAIUnitCheat",9999)
     end
 
     -- 磁暴快艇：伤害 ×1.25 + 攻速 ×1.25；水面与禁海模式下的陆地形态同一模板。

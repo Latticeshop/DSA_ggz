@@ -81,11 +81,26 @@ function TryEnableLuckyCrateIfAllowed()
     SetWorldBuilderThisPlayer(previous)
 end
 
--- 箱子里开出来的要塞也和要塞核心一起计算
+-- 箱子里开出来的要塞也和要塞核心一起计算。
 exObjectRegisterCreateEvent("JapanFortressShip")
 exObjectRegisterCreateEvent("JapanGigaFortress_Land")
 function CountAsFortressShipEgg(createdObjId, createdObjInstanceId, ownerPlayerName)
-    return UnitCountFunc(createdObjId, FastHash("JapanGigaFortressShipEgg"), ownerPlayerName)
+    SchedulerModule.delay_call(function(id, playerName)
+        if g_GigaFortressPoolSpawnIds ~= nil and g_GigaFortressPoolSpawnIds[id] ~= nil then
+            g_GigaFortressPoolSpawnIds[id] = nil
+            return
+        end
+        local playerIndex = nil
+        if g_PlayerNameToIndex ~= nil then
+            playerIndex = g_PlayerNameToIndex[playerName]
+        end
+        if playerIndex == nil then
+            return
+        end
+        if CountGigaFortressCore ~= nil then
+            CountGigaFortressCore(playerIndex)
+        end
+    end, 1, {createdObjId, ownerPlayerName})
 end
 g_UnitCreateEventFunc[FastHash("JapanFortressShip")] = CountAsFortressShipEgg
 g_UnitCreateEventFunc[FastHash("JapanGigaFortress_Land")] = CountAsFortressShipEgg

@@ -33,6 +33,9 @@ end
 
 CELESTIAL_BATTERY_DIE_MONEY = 700
 function CelestialBatteryDie(dyingObjId, attackerId, dyingObjInstanceId, attackerInstanceId, ownerPlayerName)
+    if g_CelestialBatteryIds ~= nil then
+        g_CelestialBatteryIds[dyingObjId] = nil
+    end
     if not EvaluateCondition("UNIT_HAS_OBJECT_STATUS", GetObjectById(dyingObjId), "UNPACKING") then
         local x, y, z = ObjectGetPosition(GetObjectById(dyingObjId))
         SchedulerModule.delay_call(function(playerName, nx,ny,nz)

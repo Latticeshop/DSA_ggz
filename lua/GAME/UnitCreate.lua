@@ -217,8 +217,15 @@ function limitCelestialBattery(createdObjId, createdObjInstanceId, ownerPlayerNa
 end
 
 function CelestialBatteryBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    local x, y, z = ObjectGetPosition(createdObjId)
-    ShowTimedHelp(ownerPlayerName, "CelestialBatteryHelp", "SCRIPT:CelestialBatteryHelp", x, y, z)
+    -- 蓄元鼎要能被「缓慢掉血」打死：登记 id，让 BasicVar1.lua 的建筑无敌扫描跳过它
+    g_CelestialBatteryIds = g_CelestialBatteryIds or {}
+    g_CelestialBatteryIds[createdObjId] = true
+    SchedulerModule.delay_call(function(id)
+        if ObjectIsAlive(id) then
+            TextDoActionLocalizedOnce("NAMED_SHOW_INFOBOX", GetObjectById(id),
+                "SCRIPT:CelestialBatteryHelp", 12, "")
+        end
+    end, 1, {createdObjId})
 end
 
 -- 2026-12 测试项下再「删塔 + 送破甲铁卫」，还原为原生协议释放（塔放出来就留在场上）。
@@ -357,7 +364,17 @@ function JapanPointDefenseDroneBorn(createdObjId, createdObjInstanceId, ownerPla
     end, 1, {createdObjId})
 end
 
+-- 狂热帝国武士的基础强化：生命 ×1.5（2026-12 用户要求）。
+-- 所有获取途径都吃这一条（兵表出兵 / 箱子 / 符文替换），因为它挂在出生回调上；
+-- 符文的额外加成另算，两者会叠乘。
+-- 倍率在出生时才建，避免本节点的加载顺序早于 exAttributeModifierCreate 所在的 baselib。
 function JapanKamikazeInfantryBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if g_KamikazeHealthX15Modifier == nil and exAttributeModifierCreate ~= nil then
+        g_KamikazeHealthX15Modifier = exAttributeModifierCreate({ HEALTH_MULT = 1.5 }, 1)
+    end
+    if g_KamikazeHealthX15Modifier ~= nil then
+        ObjectLoadAttributeModifier(GetObjectById(createdObjId), g_KamikazeHealthX15Modifier)
+    end
     -- 电脑的狂热武士出生 5 秒后无条件开一次 F（开局板载冲锋）。
     if ownerPlayerName == "PlyrCreeps"
         or ownerPlayerName == "PlyrCivilian" then

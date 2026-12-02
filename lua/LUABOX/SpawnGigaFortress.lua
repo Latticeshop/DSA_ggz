@@ -15,6 +15,21 @@ function EnsureGigaFortressAirForm(objectName)
     end
 end
 
+-- 池子出兵生成的要塞 id 记在这里：PureDraw/01_crate_event.lua 的 create 计数钩子要跳过它们。
+-- 兵表（UNITCOUNT）里这一个要塞在「核心入池」时已经算过一次，生成实体再算一次就会越打越多
+g_GigaFortressPoolSpawnIds = g_GigaFortressPoolSpawnIds or {}
+
+function MarkGigaFortressPoolSpawn(objectName)
+    if g_GigaFortressPoolSpawnIds == nil or GetObjectByScriptName == nil then
+        return
+    end
+    local unit = GetObjectByScriptName(objectName)
+    if unit == nil then
+        return
+    end
+    g_GigaFortressPoolSpawnIds[ObjectGetId(unit)] = true
+end
+
 function SpawnRandomGigaFortress(name, team, spawnPos)
     if BanModeIsNameBanned ~= nil and BanModeIsNameBanned("JapanFortressShip") == 1 then
         return
@@ -24,6 +39,7 @@ function SpawnRandomGigaFortress(name, team, spawnPos)
         -- JapanGigaFortress_Land 才是大头轰炸形态，使用陆地载具出生点。
         ExecuteAction("UNIT_SPAWN_NAMED_OBJECT_ON_TEAM_AT_NAMED_OBJECT_LOCATION",
             name, "JapanGigaFortress_Land", team, spawnPos)
+        MarkGigaFortressPoolSpawn(name)
         return
     end
 
@@ -31,6 +47,7 @@ function SpawnRandomGigaFortress(name, team, spawnPos)
     -- 生成后立即变形，再在第 1、30 帧复查，避免首次指令丢失。
     ExecuteAction("UNIT_SPAWN_NAMED_OBJECT_ON_TEAM_AT_NAMED_OBJECT_LOCATION",
         name, "JapanFortressShip", team, spawnPos)
+    MarkGigaFortressPoolSpawn(name)
     EnsureGigaFortressAirForm(name)
     SchedulerModule.delay_call(EnsureGigaFortressAirForm, 1, {name})
     SchedulerModule.delay_call(EnsureGigaFortressAirForm, 30, {name})

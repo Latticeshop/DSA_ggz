@@ -1,6 +1,18 @@
 # 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
-> **最新状态：已删除（本次发版）。** 最后验证通过的版本是**四选一**，四张候选是
+> **最新状态：源码里又贴回来了（2026-12 本轮测试态，未发版）。**
+> 本轮卡组 = **万能瞄准镜 + 超时空突袭（K 键版） + 一言九鼎**
+> `OpeningTestRuneIds = { "prismatic_scope", "prismatic_chrono_raid", "prismatic_nine_words" }`
+> —— 即把上一轮的「最后的轻语」换成「一言九鼎」，用来一口气 +9 协议点 / 开 5 层协议，
+> 验证侦查扫描等协议流程（换回来只需把第三项改回 `prismatic_last_whisper`，
+> `19_extra.lua` 的 `OpeningTestUnitTypes` 里轻语那行一直留着）。
+> **发版前仍需整段删除**，判据同下（`grep` 无输出）；删除后 `02_event.lua` 体积约 59567 B。
+>
+> 本轮贴回后的实际体积：`02_event.lua` payload **63784 B**（`sync_scriptsdata.py` 自动去注释后，
+> 上限 65536 B，**余量仅 1752 B**）、`19_extra.lua` 18601 B（余 46935 B）。
+> 也就是说这轮测试态下 `02_event.lua` 几乎吃满预算，别往这个节点再加东西；删掉开局测试段即可回血。
+>
+> 上一版（发版态）记录：**已删除**，最后验证通过的版本是**四选一**，四张候选是
 > `silver_prepare_backpack`（准备背包）/ `silver_easy_does_it`（顺手的事）/
 > `silver_careful_selection`（精挑细选）/ `prismatic_pandora_box`（潘多拉魔盒），
 > 实测正常（潘多拉被选中时槽里只有它自己 → 只换出 1 张棱彩）。
@@ -10,7 +22,7 @@
 > `grep -n "OpeningTest\|EnableOpeningRealTest\|ShowOpeningTestEvent\|FindRuneById" lua/GAME/HextechRune/*.lua`
 > 无输出。**要恢复就直接照抄 §1，四处一起贴回。**
 >
-> **恢复记录（本次已贴回 · 三张）**：按"再测开局符文"的要求把 §1 四处重新贴入源码，候选改成 **3 张**：
+> **历史恢复记录（更早一次 · 三张）**：按"再测开局符文"的要求把 §1 四处重新贴入源码，候选改成 **3 张**：
 > `prismatic_nine_words`（一言九鼎：+9 协议点 / 开 5 层协议）/ `silver_prepare_backpack`（准备背包）/
 > `silver_easy_does_it`（顺手的事）。`ShowOpeningTestEvent` 函数体仍是 §1 的四选一版本，只是
 > `OpeningTestRuneIds` 少一条 —— 张数由表长决定，界面会按实际张数居中，重随按钮同样安全。

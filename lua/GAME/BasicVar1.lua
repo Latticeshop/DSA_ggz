@@ -794,7 +794,11 @@ function g_MakePlayerBuildingsInvincible()
             and g_IsBuildingNoCollisionsOwner(ObjectPlayerScriptName(structure)) then
             local objectId = ObjectGetId(structure)
             local maxHealth = exObjectGetMaxHealth(objectId)
-            if maxHealth ~= nil and maxHealth < g_BuildingInvincibleMaxHealth then
+            -- 蓄元鼎例外：它的机制就是「缓慢掉血 → 死亡返还资金」，顶成 1 亿血以后永远死不了、
+            local isBattery = g_CelestialBatteryIds ~= nil
+                and g_CelestialBatteryIds[objectId] ~= nil
+            if not isBattery
+                and maxHealth ~= nil and maxHealth < g_BuildingInvincibleMaxHealth then
                 -- 建筑大多是玩家造出来的，没有脚本名，只能用 SET_UNIT_REFERENCE 现设引用名
                 -- （同款写法见 HextechRune/04_buff.lua 的 ClampRagnarokUnitHealth）。
                 local reference = "building_invincible_" .. objectId

@@ -22,6 +22,9 @@ MagneticSingularityPurchaseTech = FastHash('Purchase_PlayerTech_Soviet_MagneticS
 ProductionBonusJapanPurchase = FastHash('Purchase_PlayerTech_ProductionBonus_Japan')
 JapanEmperorsRage3Tech = FastHash('PlayerTech_Japan_EmperorsRage_Rank3')
 JapanEmperorsRage3PurchaseTech = FastHash('Purchase_PlayerTech_Japan_EmperorsRage_Rank3')
+-- 盟军「侦查扫描」协议：，第 3 回合由 CenterTopBtnFuncExtra.lua 的 g_SatelliteSweepTick 解禁。
+SatelliteSweepTech = FastHash('PlayerTech_Allied_SatelliteSweep')
+SatelliteSweepPurchaseTech = FastHash('Purchase_PlayerTech_Allied_SatelliteSweep')
 -- 帝国全体坦克护盾技能（第三个按钮）的解锁标志，由天皇协议3级置位。
 g_JapanShieldGet = g_JapanShieldGet or {}
 -- 机械化组装：每回合开始给自己发一笔资金，判定用既有的 g_ProductionBonus_JapanGet（同一条协议的持有标志）。
@@ -124,6 +127,12 @@ function onPlayerGetTechEvent(playerName, techInstanceId)
                 end
             end, 30, nil, {playerName})
             exMessageAppendToMessageArea(Localization.get("upgrade.tech.power_seal_off_later", sideName, i))
+        end
+    elseif techInstanceId == SatelliteSweepTech
+        or techInstanceId == SatelliteSweepPurchaseTech then
+        -- 侦查扫描协议：拿到的那一刻播一次报 + 前 2 回合禁技能（实现在 CenterTopBtnFuncExtra.lua 尾部）。
+        if g_OnSatelliteSweepProtocolAcquired ~= nil then
+            g_OnSatelliteSweepProtocolAcquired(i)
         end
     elseif techInstanceId == ProductionBonus then
         ExecuteAction("CREATE_NAMED_ON_TEAM_AT_WAYPOINT", 'PlayerA_' .. i, 'AlliedWallPiece', computerPlayer .. '/team' .. computerPlayer, "jiaoyidian")

@@ -859,13 +859,38 @@ function HextechRune:GrantOlympusCarrier(playerIndex)
         self:GetPlayerHomeSpawnPosition(playerIndex, 120, 80), 0)
 end
 
--- ============ 侦查扫描协议奖励============
--- 每释放一次：给该玩家的单位池里永久 +1 只维护者轰炸机（此后每回合出兵都带上它），并个人播报一次。
+-- ============ 侦查扫描协议（Purchase_PlayerTech_Allied_SatelliteSweep）============
 g_SatelliteSweepPower = "SpecialPowerSatelliteSweep"
+g_SatelliteSweepProtocolTech = "Purchase_PlayerTech_Allied_SatelliteSweep"
+g_SatelliteSweepRawTech = "PlayerTech_Allied_SatelliteSweep"
 g_SatelliteSweepRewardUnit = "AlliedAntiGroundAircraft"
+g_SatelliteSweepUnlockRound = 3
 g_SatelliteSweepLatched = g_SatelliteSweepLatched or {}
+g_SatelliteSweepAnnounced = g_SatelliteSweepAnnounced or {}
+g_SatelliteSweepLocked = g_SatelliteSweepLocked or {}
 
--- 往单位池里加一只维护者：池子在下一回合出兵时生效，所以等于「后续所有回合都有」。
+-- 当前回合号（与 CelestialCenturionUpgradeCD.lua 同一口径）。
+function g_SatelliteSweepCurrentRound()
+    if exCounterGetByName == nil then
+        return 1
+    end
+    local round = tonumber(exCounterGetByName("lvc"))
+    if round == nil then
+        return 1
+    end
+    return round
+end
+
+-- 播报里的阵营名（恶魔/天使）：直接用 Upgrade.lua 的 PlayerSideName，与其它协议播报同源。
+function g_SatelliteSweepSideName(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    if PlayerSideName ~= nil and PlayerSideName[playerName] ~= nil then
+        return PlayerSideName[playerName]
+    end
+    return ""
+end
+
+-- 往兵表里加一只维护者：池子在下一回合出兵时生效，所以等于「后续所有回合都有」。
 function g_GrantSatelliteSweepReward(playerIndex)
     local unitIndex = nil
     if g_UnitNameToUnitIndex ~= nil then
@@ -878,37 +903,78 @@ function g_GrantSatelliteSweepReward(playerIndex)
     if ANYUNITCOUNT ~= nil and ANYUNITCOUNT[playerIndex] ~= nil then
         ANYUNITCOUNT[playerIndex] = (tonumber(ANYUNITCOUNT[playerIndex]) or 0) + 1
     end
-    -- 协议类统一播报：格式与升级系统一致（%s = 恶魔/天使，$p%dName = 玩家名宏）。
-    local sideName = Localization.get("side.devil")
-    if g_IsAngelSeat ~= nil and g_IsAngelSeat(playerIndex) then
-        sideName = Localization.get("side.angel")
-    end
-    if exMessageAppendToMessageArea ~= nil then
-        exMessageAppendToMessageArea(
-            Localization.get("upgrade.tech.satellite_sweep", sideName, playerIndex))
-    end
-    -- 只发给使用者本人：这条协议之后的规则说明。
+    return true
+end
+
+-- 每次释放：兵表 +1，并把规则说明发给本人（只有真的用了才播）。
+function g_SatelliteSweepOnCast(playerIndex)
+    g_GrantSatelliteSweepReward(playerIndex)
     if exAddTextToPublicBoardForPlayer ~= nil then
         exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
             Localization.get("satellite_sweep.reward"), 8)
     end
-    return true
 end
 
--- 每帧一次的状态轮询（由 mainloop.lua 调用）：只有 8 个座席各一条条件调用，成本可忽略。
+-- 取得协议（Upgrade.lua 的 onPlayerGetTechEvent 调）：播一次取得播报；前 2 回合拿到就顺手禁掉。
+function g_OnSatelliteSweepProtocolAcquired(playerIndex)
+    if playerIndex == nil then
+        return
+    end
+    local round = g_SatelliteSweepCurrentRound()
+    if g_SatelliteSweepAnnounced[playerIndex] == nil then
+        g_SatelliteSweepAnnounced[playerIndex] = true
+        local key = "upgrade.tech.satellite_sweep"
+        if round < g_SatelliteSweepUnlockRound then
+            key = "upgrade.tech.satellite_sweep_locked"
+        end
+        if exMessageAppendToMessageArea ~= nil then
+            exMessageAppendToMessageArea(
+                Localization.get(key, g_SatelliteSweepSideName(playerIndex), playerIndex))
+        end
+    end
+    if round < g_SatelliteSweepUnlockRound then
+        g_SatelliteSweepLocked[playerIndex] = true
+        ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", "Player_" .. playerIndex,
+            g_SatelliteSweepPower, "Disabled")
+    end
+end
+
+-- 每帧一次（由 mainloop.lua 调用）：到回合解禁 + 解锁后按次给轰炸机。
 function g_SatelliteSweepTick()
     if EvaluateCondition == nil then
         return
     end
+    local round = g_SatelliteSweepCurrentRound()
     for playerIndex = 1, 8, 1 do
         local playerName = "Player_" .. playerIndex
-        if g_PlayerNameToIndex == nil or g_PlayerNameToIndex[playerName] ~= nil then
+        -- 取得兜底：科技事件万一没触发（继承/复活等），锁定回合内再探一次（购买型与原生型两个名字都试）。
+        if g_SatelliteSweepAnnounced[playerIndex] == nil
+            and round < g_SatelliteSweepUnlockRound then
+            if EvaluateCondition("PLAYER_HAS_PLAYER_TECH",
+                playerName, g_SatelliteSweepProtocolTech)
+                or EvaluateCondition("PLAYER_HAS_PLAYER_TECH",
+                    playerName, g_SatelliteSweepRawTech) then
+                g_OnSatelliteSweepProtocolAcquired(playerIndex)
+            end
+        end
+        if g_SatelliteSweepLocked[playerIndex] ~= nil then
+            if round >= g_SatelliteSweepUnlockRound then
+                g_SatelliteSweepLocked[playerIndex] = nil
+                ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
+                    g_SatelliteSweepPower, "Available")
+                ExecuteAction("PLAYER_SET_SPECIAL_POWER_COUNTDOWN", playerName,
+                    g_SatelliteSweepPower, 0)
+            else
+                -- 锁着时把闩锁清掉，免得解锁那一帧把残留的按下状态误算成一次释放。
+                g_SatelliteSweepLatched[playerIndex] = nil
+            end
+        else
             local triggered = EvaluateCondition("PLAYER_TRIGGERED_SPECIAL_POWER",
                 playerName, g_SatelliteSweepPower)
             if triggered then
                 if g_SatelliteSweepLatched[playerIndex] == nil then
                     g_SatelliteSweepLatched[playerIndex] = true
-                    g_GrantSatelliteSweepReward(playerIndex)
+                    g_SatelliteSweepOnCast(playerIndex)
                 end
             elseif g_SatelliteSweepLatched[playerIndex] ~= nil then
                 -- 闩锁落下才能算「下一次释放」，否则一次释放会被连续计数。

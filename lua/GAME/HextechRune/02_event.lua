@@ -1061,7 +1061,7 @@ end
 HextechRune.OpeningTestRuneIds = {
     "prismatic_scope",              -- 万能瞄准镜：五字带兵种的两行标题，用来核对 14 档字号是否与轻语一致
     "prismatic_chrono_raid",        -- 超时空突袭：符文专属 K 键技能（19_extra.lua，与按钮独立）
-    "prismatic_last_whisper",       -- 最后的轻语：削敌方某个兵种的护甲值（兵种见 OpeningTestUnitTypes）
+    "prismatic_nine_words",         -- 一言九鼎：+9 协议点 + 解锁 5 层协议（快速解锁协议树做协议测试）
 }
 
 -- 测试用目标覆盖：符文 Id → 固定目标单位模板名。只作用于开局测试卡，正式流程不受影响。
