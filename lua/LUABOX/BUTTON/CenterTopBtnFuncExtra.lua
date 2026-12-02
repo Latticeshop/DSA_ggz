@@ -508,6 +508,19 @@ function g_ChronoSphereOnClick(button)
     return true
 end
 
+-- 苏联·信标伊尔（协议「磁力奇点」解锁的第三个按钮）
+function g_IlBeaconOnClick(button)
+    if HextechRune == nil or HextechRune.DeployIlBeaconByButton == nil then
+        return false
+    end
+    if not HextechRune:DeployIlBeaconByButton(button.PlayerIndex) then
+        return false
+    end
+    button.CooldownRoundsLeft = button.RoundCooldownRounds or 0
+    g_ApplyRoundCooldownButtonDescription(button)
+    return true
+end
+
 -- === 交易市场·自动转账（面板开关在 BtnChoiceDialogEventFunc_ShowMarketDialog）===
 -- 口径：面板里开启后，玩家**手动转账成功**一次就把那一次的对象记成自动目标；此后每 1 秒
 -- （15 帧 = 1 秒）重复一次完全相同的转账（扣款 + 到账 + 个人播报，和手动转账同一套流程）。
@@ -844,4 +857,63 @@ function HextechRune:GrantOlympusCarrier(playerIndex)
         "JapanYumiAircraftCarrier",
         format("Player_%d/teamPlayer_%d", playerIndex, playerIndex),
         self:GetPlayerHomeSpawnPosition(playerIndex, 120, 80), 0)
+end
+
+-- ============ 侦查卫星协议奖励============
+-- 每释放一次：给该玩家的单位池里永久 +1 只维护者轰炸机（此后每回合出兵都带上它），并个人播报一次。
+g_SatelliteSweepPower = "SpecialPowerSatelliteSweep"
+g_SatelliteSweepRewardUnit = "AlliedAntiGroundAircraft"
+g_SatelliteSweepLatched = g_SatelliteSweepLatched or {}
+
+-- 往单位池里加一只维护者：池子在下一回合出兵时生效，所以等于「后续所有回合都有」。
+function g_GrantSatelliteSweepReward(playerIndex)
+    local unitIndex = nil
+    if g_UnitNameToUnitIndex ~= nil then
+        unitIndex = g_UnitNameToUnitIndex[g_SatelliteSweepRewardUnit]
+    end
+    if unitIndex == nil or UNITCOUNT == nil or UNITCOUNT[playerIndex] == nil then
+        return false
+    end
+    UNITCOUNT[playerIndex][unitIndex] = (tonumber(UNITCOUNT[playerIndex][unitIndex]) or 0) + 1
+    if ANYUNITCOUNT ~= nil and ANYUNITCOUNT[playerIndex] ~= nil then
+        ANYUNITCOUNT[playerIndex] = (tonumber(ANYUNITCOUNT[playerIndex]) or 0) + 1
+    end
+    -- 协议类统一播报：格式与升级系统一致（%s = 恶魔/天使，$p%dName = 玩家名宏）。
+    local sideName = Localization.get("side.devil")
+    if g_IsAngelSeat ~= nil and g_IsAngelSeat(playerIndex) then
+        sideName = Localization.get("side.angel")
+    end
+    if exMessageAppendToMessageArea ~= nil then
+        exMessageAppendToMessageArea(
+            Localization.get("upgrade.tech.satellite_sweep", sideName, playerIndex))
+    end
+    -- 只发给使用者本人：这条协议之后的规则说明。
+    if exAddTextToPublicBoardForPlayer ~= nil then
+        exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
+            Localization.get("satellite_sweep.reward"), 8)
+    end
+    return true
+end
+
+-- 每帧一次的状态轮询（由 mainloop.lua 调用）：只有 8 个座席各一条条件调用，成本可忽略。
+function g_SatelliteSweepTick()
+    if EvaluateCondition == nil then
+        return
+    end
+    for playerIndex = 1, 8, 1 do
+        local playerName = "Player_" .. playerIndex
+        if g_PlayerNameToIndex == nil or g_PlayerNameToIndex[playerName] ~= nil then
+            local triggered = EvaluateCondition("PLAYER_TRIGGERED_SPECIAL_POWER",
+                playerName, g_SatelliteSweepPower)
+            if triggered then
+                if g_SatelliteSweepLatched[playerIndex] == nil then
+                    g_SatelliteSweepLatched[playerIndex] = true
+                    g_GrantSatelliteSweepReward(playerIndex)
+                end
+            elseif g_SatelliteSweepLatched[playerIndex] ~= nil then
+                -- 闩锁落下才能算「下一次释放」，否则一次释放会被连续计数。
+                g_SatelliteSweepLatched[playerIndex] = nil
+            end
+        end
+    end
 end

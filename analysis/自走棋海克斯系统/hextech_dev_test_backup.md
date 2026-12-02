@@ -10,10 +10,36 @@
 > `grep -n "OpeningTest\|EnableOpeningRealTest\|ShowOpeningTestEvent\|FindRuneById" lua/GAME/HextechRune/*.lua`
 > 无输出。**要恢复就直接照抄 §1，四处一起贴回。**
 >
+> **恢复记录（本次已贴回 · 三张）**：按"再测开局符文"的要求把 §1 四处重新贴入源码，候选改成 **3 张**：
+> `prismatic_nine_words`（一言九鼎：+9 协议点 / 开 5 层协议）/ `silver_prepare_backpack`（准备背包）/
+> `silver_easy_does_it`（顺手的事）。`ShowOpeningTestEvent` 函数体仍是 §1 的四选一版本，只是
+> `OpeningTestRuneIds` 少一条 —— 张数由表长决定，界面会按实际张数居中，重随按钮同样安全。
+> 贴回后去注释体积：`02_event.lua` **62021 B**（上限 65536 B，余 3515 B）、`19_extra.lua` 约 12 KB；
+> `python analysis/tools/sync_scriptsdata.py` 已回填 4v4 的 `ScriptsData.json`。
+>
 > 相关的规则改动见《地图注释说明文档》**A.89**（潘多拉只换面板可见符文、赌怪/潘多拉整局一次、
 > 奖励链预算、四选一测试事件、5 张上限的穷举结论）。
 
-> **历史（上一轮，测试态）：本轮测三张协议授予符文** —— 同一套「地图外钥匙基地 + 授予协议技能」链路：
+> **历史（2026-12 本轮，测试态）：一言九鼎 + 万象天引 + 炽燃利息**
+> `OpeningTestRuneIds = { "prismatic_nine_words", "prismatic_myriad_pull", "gold_combustion_interest" }`
+> （`02_event.lua`）。`OpeningTestTargetOverrides` 仍留着 `gold_ascension = "AlliedAntiInfantryVehicle"`，
+> 但名单里已经没有登神，这条对本次测试完全不生效（下次切回登神测目标时直接改名单即可）。
+>
+> - **一言九鼎** 留着不动（+9 协议点、解锁 5 层协议）。
+> - **万象天引**（`prismatic_myriad_pull`，金 · Effect `grant_magnetic_singularity`）：发苏联
+>   「磁力奇点」协议 —— 走 `16_cryo_satellite.lua` 的 `GrantProtocolToPlayer`（地图外钥匙基地 +
+>   `PLAYER_LOCK_PLAYER_TECH` 解科技锁 + `PLAYER_GRANT_SPECIAL_POWER`）。**这是符文侧的获取**，
+>   只给协议本体，不解锁第三个按钮「信标伊尔」（见《地图注释说明文档》A.99.7）。
+>   验收点：①卡面正常；②拿到后地图外出现苏联钥匙基地、磁力奇点技能可放；③**第三个按钮不出现**信标伊尔。
+> - **登神**（历史验收点，留档）：目标固定盟军 ACV 后，`RuneTargetFamilies` 把
+>   `AlliedAntiInfantryVehicle` 与 `AlliedAntiInfantryVehicle_Ground`（`_Transport`）算同一家族，
+>   陆军/海军哪个形态都能登神，层数也按家族合并计数（见《地图注释说明文档》A.95 与本文件 §5）。
+> - **炽燃利息**（`gold_combustion_interest`，金 · 不带兵种）：敌方每个战斗单位死亡时，
+>   给本方每名持有者各发一份钱、并在死亡位置飘一次字（`17_death_triggers.lua` 的
+>   `PayCombustionInterest`，金额取经济倍率的动态值）。验收点：战斗中打死对方单位能看到钱数跳字、
+>   自己的资金同步上涨；清场（9 回合起每 7 回合）杀的是 AI 单位，不在此列。
+>
+> **历史（再上一轮，测试态）：本轮测三张协议授予符文** —— 同一套「地图外钥匙基地 + 授予协议技能」链路：
 > `testRuneIds = { "silver_emperors_rage", "silver_balloon_bomb", "gold_frost_zone" }`，
 > `testUnitTypeByIndex` 仍留着（三张都不带 `NeedsUnitType`，会被自动清成 nil），
 > `testTargetOverrides` 空着（没有随机指向单位的卡），`OpeningTestRounds = 1`。

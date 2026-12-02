@@ -1667,6 +1667,33 @@ function HextechRune:SummonIlBeaconAircraft(playerIndex)
     return true
 end
 
+-- 一次部署的公共尾段：召唤 copyCount 架 + 全图播报。不碰次数 / 冷却 / K 键提示，
+function HextechRune:DeployIlBeaconCore(playerIndex, copyCount)
+    local deployed = false
+    for i = 1, copyCount, 1 do
+        if self:SummonIlBeaconAircraft(playerIndex) then
+            deployed = true
+        end
+    end
+    if not deployed then
+        return false
+    end
+    if exMessageAppendToMessageArea ~= nil then
+        local sideName = Localization.get("side.devil")
+        if self:GetIlBeaconSideIndex(playerIndex) == 8 then
+            sideName = Localization.get("side.angel")
+        end
+        exMessageAppendToMessageArea(
+            Localization.get("hextech.il_beacon.broadcast", sideName, playerIndex))
+    end
+    return true
+end
+
+-- 协议「磁力奇点」的第三个按钮入口：一次固定一架，冷却（3 回合）由按钮自己管。
+function HextechRune:DeployIlBeaconByButton(playerIndex)
+    return self:DeployIlBeaconCore(playerIndex, 1)
+end
+
 function HextechRune:DeployIlBeacon(playerIndex)
     -- 一回合只放一次：本回合已经走完召唤逻辑就直接拒绝，不再用帧窗口
     -- （帧窗口会造成“按钮按不动、但其实已经放出去了”的错觉）。
@@ -1681,25 +1708,14 @@ function HextechRune:DeployIlBeacon(playerIndex)
     if copyCount <= 0 then
         return false
     end
-    -- 禁空军时整张符文本来就不入池（RequiresType），这里再兜一次：中途被禁也不放出来。
-    if BanModeIsTypeEnabled ~= nil and BanModeIsTypeEnabled("aircraft") == 0 then
+    -- 召唤失败（没有可用的出生点）不扣次数。禁空军不管：这条技能不走正常刷兵流程。
+    if not self:DeployIlBeaconCore(playerIndex, copyCount) then
         return false
     end
     g_HextechIlBeaconCharges[playerIndex] = charges - 1
     g_HextechIlBeaconUsedThisRound[playerIndex] = true
     -- 使用之后才开始冷确：3 个回合之后（回合开始 -1）才补回下一次。
     g_HextechIlBeaconCooldown[playerIndex] = self.IlBeaconCooldownRounds
-    for i = 1, copyCount, 1 do
-        self:SummonIlBeaconAircraft(playerIndex)
-    end
-    if exMessageAppendToMessageArea ~= nil then
-        local sideName = Localization.get("side.devil")
-        if self:GetIlBeaconSideIndex(playerIndex) == 8 then
-            sideName = Localization.get("side.angel")
-        end
-        exMessageAppendToMessageArea(
-            Localization.get("hextech.il_beacon.broadcast", sideName, playerIndex))
-    end
     -- 走完召唤逻辑就把 K 键提示（按钮）强制摘掉，下回合发次数时再长出来。
     self:HideIlBeaconHint(playerIndex)
     return true

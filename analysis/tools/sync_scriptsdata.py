@@ -47,6 +47,9 @@ TARGETS = [  # fmt: skip
     ('lua/GAME/GiveFreeNavelYardAtBegin.lua', ['\nlocal freeNavalYard = {', 'freeNavelYard']),
     ('lua/GAME/GiveFreeStructure__2.lua', ['local freeAirField = {', 'freeAirField', 'TryEnableLuckyCrateIfAllowed()']),
     ('lua/GAME/ExtraCommand.lua', ['g_BanSeaFilter = CreateObjectFilter', 'function MsgCommand_BanInfantry', 'function onUserHotKeyEvent']),
+    # 升级/协议播报节点：以前没登记，改 lua 后会一直漂移（audit 的 DRIFT 会多一条）。
+    ('lua/Upgrade.lua', ['onPlayerGetTechEvent', 'function onPlayerUpgradeCompleteEvent',
+                         'PlayerTech_ProductionBonus_JapanId']),
     ('lua/LUABOX/BUTTON/devilASuper_0.lua', ['g_DevilChronosphereTransportIndex', 'devilChronosphereTransport']),
     ('lua/LUABOX/BUTTON/angelASuper_0.lua', ['g_AngelChronosphereTransportIndex', 'angelChronosphereTransport']),
     ('lua/LUABOX/BUTTON/unit_button_0.lua', ['BOMBID', 'function onUnitTopBtnClickEvent']),

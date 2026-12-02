@@ -184,7 +184,6 @@ HextechRune.RunePool = {
     { Id = "gold_los_strike", Rarity = 2,
         NameKey = "hextech.rune.los_strike.name",
         DescKey = "hextech.rune.los_strike.desc", Effect = "grant_il_beacon",
-        RequiresType = "aircraft",
         RequiredFaction = 2,
         ExclusiveRuneIds = { gold_oblivion_bomb = true,
             silver_factory_maintenance = true },
@@ -226,12 +225,6 @@ HextechRune.RunePool = {
     { Id = "gold_starting_funds", Rarity = 2, NameKey = "hextech.rune.starting_funds.name",
         DescKey = "hextech.rune.starting_funds.desc", Effect = "starting_funds",
         Icon = "AUA_Bribe" },
-    -- 协议授予·金·现金奖励：—— 多人局里协议放不出来、也不结算的
-    -- 问题还没定性，先不让它进池。恢复时取消这条注释，并同步取消 04_buff.lua 派发分支与本表
-    -- { Id = "gold_cash_reward", Rarity = 2,
-    --     NameKey = "hextech.rune.cash_reward.name",
-    --     DescKey = "hextech.rune.cash_reward.desc", Effect = "cash_reward",
-    --     Icon = "Button_PlayerPower_ProductionKickback" },
     { Id = "gold_safety", Rarity = 2,
         NameKey = "hextech.rune.safety.name",
         DescKey = "hextech.rune.safety.desc", Effect = "safety",
@@ -630,7 +623,70 @@ HextechRune.RuneTargetExcludedTypes = {
     AlliedAntiVehicleVehicleTech1_Enhanced = true,
     JapanInterceptorAircraft = true,                -- 樱花回天雷
     JapanSakuraAttackRocket = true,                 -- 鬼樱特攻机
+    AlliedAntiNavalScout = true,                    -- 海豚
 }
+
+-- 指定单位型符文的「同族」表：家族里的模板在玩家认知上是同一个单位。
+HextechRune.RuneTargetFamilies = {
+    AlliedAntiInfantryVehicle = "acv",
+    AlliedAntiInfantryVehicle_Ground = "acv",
+    AlliedAntiInfantryVehicle_Transport = "acv",
+}
+-- 家族卡面显示用的模板名（登神不区分形态，只显示本体名字，不带「陆军/海军」前缀）。
+HextechRune.RuneTargetFamilyDisplay = { acv = "AlliedAntiInfantryVehicle" }
+
+-- 该兵种槽所属的家族名；不在家族里返回 nil。
+function HextechRune:GetRuneTargetFamilyName(unitIndex)
+    if unitIndex == nil or UNITLIST == nil then
+        return nil
+    end
+    -- 本引擎对 nil 键查表会直接抛错，槽位越界。
+    local unitType = UNITLIST[unitIndex]
+    if unitType == nil then
+        return nil
+    end
+    local family = self.RuneTargetFamilies
+    if family == nil then
+        return nil
+    end
+    return family[unitType]
+end
+
+-- 「指定单位型」的比较口径：同一个槽、或同族不同槽，都算命中。
+function HextechRune:IsSameRuneTarget(unitIndex, targetUnitIndex)
+    if unitIndex == nil or targetUnitIndex == nil then
+        return false
+    end
+    if unitIndex == targetUnitIndex then
+        return true
+    end
+    local mine = self:GetRuneTargetFamilyName(unitIndex)
+    if mine == nil then
+        return false
+    end
+    return mine == self:GetRuneTargetFamilyName(targetUnitIndex)
+end
+
+-- 目标命中的全部兵种槽：单槽返回 1 个，家族返回家族内全部槽。
+function HextechRune:GetRuneTargetUnitIndexes(targetUnitIndex)
+    local result = {}
+    if targetUnitIndex == nil or UNITLIST == nil then
+        return result
+    end
+    tinsert(result, targetUnitIndex)
+    local family = self.RuneTargetFamilies
+    local familyName = self:GetRuneTargetFamilyName(targetUnitIndex)
+    if familyName == nil or family == nil then
+        return result
+    end
+    for unitIndex = 1, getn(UNITLIST), 1 do
+        if unitIndex ~= targetUnitIndex
+            and family[UNITLIST[unitIndex]] == familyName then
+            tinsert(result, unitIndex)
+        end
+    end
+    return result
+end
 
 HextechRune.PlayerOwnedRunes = HextechRune.PlayerOwnedRunes or {}
 HextechRune.PlayerOwnedRuneIds = HextechRune.PlayerOwnedRuneIds or {}
@@ -1044,6 +1100,20 @@ function HextechRune:CreateRuneCandidateForPlayer(playerIndex, rune, unitType,
         candidate.TargetUnitType = target.Type
         candidate.TargetUnitIndex = target.UnitIndex
         candidate.TargetUnitName = target.Name
+        -- 登神不区分同族形态（ACV 陆军/海军）：卡面只显示家族本体名字，不带形态前缀。
+        if candidate.Effect == "ascension" then
+            local familyName = self:GetRuneTargetFamilyName(target.UnitIndex)
+            local displayType = nil
+            if familyName ~= nil then
+                displayType = self.RuneTargetFamilyDisplay[familyName]
+            end
+            if displayType ~= nil then
+                local displayName = Localization.recycle("unit." .. displayType)
+                if displayName ~= nil then
+                    candidate.TargetUnitName = displayName
+                end
+            end
+        end
     end
     return candidate
 end

@@ -1047,7 +1047,8 @@ function HextechRune:GetPlayerBattleEffectQuota(playerIndex, unit, unitIndex,
     end
 
     local ascensionRune = self:GetAscensionRune(playerIndex)
-    if ascensionRune ~= nil and unitIndex == ascensionRune.TargetUnitIndex
+    if ascensionRune ~= nil
+        and self:IsSameRuneTarget(unitIndex, ascensionRune.TargetUnitIndex)
         and self:GetAscensionStacks(playerIndex) > 0 then
         if self:IsRoundSlotTaken(playerIndex, "ascension") then
             return 0

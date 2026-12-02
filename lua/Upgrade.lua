@@ -10,6 +10,14 @@ ProductionBonus = FastHash('PlayerTech_ProductionBonus_Allies')
 PlayerTech_Celestial_PowerSealOffId = FastHash('PlayerTech_Celestial_PowerSealOff')
 PlayerTech_ProductionBonus_SovietId = FastHash('PlayerTech_ProductionBonus_Soviet')
 PlayerTech_ProductionBonus_JapanId = FastHash('PlayerTech_ProductionBonus_Japan')
+-- 现金奖励协议（苏联）：原生 SpecialPower_ProductionKickbacks 已在 JSON 里对 8 名玩家全部禁用
+g_CashRewardProtocolOwners = g_CashRewardProtocolOwners or {}
+CashRewardTech = FastHash('PlayerTech_Soviet_ProductionKickbacks')
+CashRewardPurchaseTech = FastHash('Purchase_PlayerTech_Soviet_ProductionKickbacks')
+-- 苏联磁力奇点协议：解锁第三个按钮「信标伊尔」（见 CenterTopBtnFunc.lua 的 CreateIlBeaconButton）。
+-- 原生协议本身不动，这里只是多送一个协议技能；买协议与拿到科技都算一次获取，故两个 hash 都收。
+MagneticSingularityTech = FastHash('PlayerTech_Soviet_MagneticSingularity')
+MagneticSingularityPurchaseTech = FastHash('Purchase_PlayerTech_Soviet_MagneticSingularity')
 exTogglePlayerGetTechEvent(1)
 
 PlayerSideName = Localization.map("player_side_name")
@@ -94,6 +102,28 @@ function onPlayerGetTechEvent(playerName, techInstanceId)
     elseif techInstanceId == PlayerTech_ProductionBonus_SovietId then
         exMessageAppendToMessageArea(Localization.get("upgrade.tech.production_bonus_soviet", sideName, i));
         g_ProductionBonus_SovietGet[g_PlayerNameToIndex[playerName]] = 1
+    elseif techInstanceId == CashRewardTech or techInstanceId == CashRewardPurchaseTech then
+        if g_CashRewardProtocolOwners[i] ~= true then
+            g_CashRewardProtocolOwners[i] = true
+            exMessageAppendToMessageArea(Localization.get("upgrade.tech.cash_reward", sideName, i))
+        end
+    elseif techInstanceId == MagneticSingularityTech
+        or techInstanceId == MagneticSingularityPurchaseTech then
+        -- 符文那条由 16_cryo_satellite.lua 在授予前打上 g_MagneticSingularityViaRune，这里读到就整条跳过：
+        local viaRune = g_MagneticSingularityViaRune ~= nil
+            and g_MagneticSingularityViaRune[i] == true
+        if not viaRune then
+            g_SovietMagneticSingularityGet = g_SovietMagneticSingularityGet
+                or { 0, 0, 0, 0, 0, 0, 0, 0 }
+            if g_SovietMagneticSingularityGet[i] ~= 1 then
+                g_SovietMagneticSingularityGet[i] = 1
+                exMessageAppendToMessageArea(
+                    Localization.get("upgrade.tech.magnetic_singularity", sideName, i))
+                if CenterTopBtnFunc_UpdatePlayer3rdButton ~= nil then
+                    CenterTopBtnFunc_UpdatePlayer3rdButton(i)
+                end
+            end
+        end
     end
     SetWorldBuilderThisPlayer(previous)
 

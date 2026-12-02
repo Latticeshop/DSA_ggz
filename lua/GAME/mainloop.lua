@@ -11,4 +11,8 @@ function mainloop()
     if g_RearPushTick ~= nil then
         g_RearPushTick()
     end
+    -- 侦查卫星协议奖励：监听原生玩家协议释放，每命中一次给该玩家单位池 +1 维护者轰炸机
+    if g_SatelliteSweepTick ~= nil then
+        g_SatelliteSweepTick()
+    end
 end

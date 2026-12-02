@@ -119,6 +119,11 @@ function HextechRune:GrantProtocolToPlayer(playerName, grantKey, playerIndex, sk
     if grant == nil then
         return
     end
+    -- 符文侧给的协议（万象天引 → 苏联磁力奇点）：只给协议本体（科技 + 原生技能）
+    if playerIndex ~= nil and grantKey == "grant_magnetic_singularity" then
+        g_MagneticSingularityViaRune = g_MagneticSingularityViaRune or {}
+        g_MagneticSingularityViaRune[playerIndex] = true
+    end
     local previous = SetWorldBuilderThisPlayer(1)
     -- 继承时基地已经由引擎转交给新玩家，不再按新玩家名字生成第二栋。
     if not skipYard then

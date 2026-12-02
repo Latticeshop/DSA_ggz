@@ -308,7 +308,49 @@ function HextechRune:PayCombustionInterest(dyingObjId, sideSeats)
     end
 end
 
--- 敌方战斗单位死亡时的全部奖励结算。两条效果互相独立、并行触发；利息不看兵种，律动看。
+-- 现金奖励协议（苏联 Purchase_PlayerTech_Soviet_ProductionKickbacks）：
+-- 与炽燃利息**完全独立**：利息每次死亡必发；这里再按 10% 概率额外发一份「同额」资金并单独跳字
+-- 协议持有者由 Upgrade.lua 的 onPlayerGetTechEvent 记进全局表 g_CashRewardProtocolOwners。
+HextechRune.CashRewardChancePercent = 10
+
+-- 本方阵里持有现金奖励协议的座席列表。
+function HextechRune:GetCashRewardProtocolOwners(sideSeats)
+    local owners = {}
+    local ownersCount = 0
+    if g_CashRewardProtocolOwners == nil then
+        return owners, 0
+    end
+    for seatPos = 1, getn(sideSeats), 1 do
+        local playerIndex = sideSeats[seatPos]
+        if g_CashRewardProtocolOwners[playerIndex] then
+            ownersCount = ownersCount + 1
+            owners[ownersCount] = playerIndex
+        end
+    end
+    return owners, ownersCount
+end
+
+function HextechRune:TryPayCashReward(dyingObjId, sideSeats)
+    local owners, ownersCount = self:GetCashRewardProtocolOwners(sideSeats)
+    if ownersCount == 0 then
+        return
+    end
+    -- 10% 判中：GetRandomNumber() 返回 [0,1)，取 1~100 的整数与阈值比较（Lua 4 没有 % 运算符）。
+    if floor(GetRandomNumber() * 100) + 1 > self.CashRewardChancePercent then
+        return
+    end
+    -- 金额与炽燃利息同源：都走经济倍率的动态值。
+    local money = GetCombustionInterestMoney()
+    local previous = SetWorldBuilderThisPlayer(1)
+    for i = 1, ownersCount, 1 do
+        ExecuteAction("PLAYER_GIVE_MONEY", "Player_" .. owners[i], money)
+    end
+    SetWorldBuilderThisPlayer(previous)
+    -- 额外一跳字：与利息那次跳字各自独立，同一只敌人身上可能连着出现两个数字。
+    exShowFloatingIntAtObject(dyingObjId, money)
+end
+
+-- 敌方战斗单位死亡时的全部奖励结算。三条效果互相独立、并行触发；利息不看兵种，律动看。
 function HextechRune:OnDeathRewardUnitDie(dyingObjId, dyingObjInstanceId, ownerPlayerName)
     -- 死亡单位的归属登记当场清掉：句柄可能已被引擎回收复用。
     self.BattleUnitAssignments[dyingObjId] = nil
@@ -326,6 +368,7 @@ function HextechRune:OnDeathRewardUnitDie(dyingObjId, dyingObjInstanceId, ownerP
     end
     local sideSeats = self:GetSidePlayerRange(sideIndex)
     self:PayCombustionInterest(dyingObjId, sideSeats)
+    self:TryPayCashReward(dyingObjId, sideSeats)
 
     local deadTypes = self.BattleUnitTypeByInstance[dyingObjInstanceId]
     if deadTypes == nil and deadSideIndex ~= nil

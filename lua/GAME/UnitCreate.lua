@@ -221,22 +221,24 @@ function CelestialBatteryBorn(createdObjId, createdObjInstanceId, ownerPlayerNam
     ShowTimedHelp(ownerPlayerName, "CelestialBatteryHelp", "SCRIPT:CelestialBatteryHelp", x, y, z)
 end
 
+-- 2026-12 测试项下再「删塔 + 送破甲铁卫」，还原为原生协议释放（塔放出来就留在场上）。
+-- 回滚测试项时把注释段整段放开即可；原样代码也留在 analysis 的地图注释说明文档里。
 function CelestialLaserTowerBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    local x, y, z = ObjectGetPosition(createdObjId)
-    ShowTimedHelp(ownerPlayerName, "CelestialLaserTowerHelp", "SCRIPT:CelestialLaserTowerHelp", x, y, z)
-    SchedulerModule.delay_call(function(id, playerName)
-        if ObjectIsAlive(id) then
-            local unit = GetObjectById(id)
-            if playerName == nil or g_PlayerNameToIndex[playerName] == nil then
-                playerName = ObjectPlayerScriptName(unit)
-            end
-            ExecuteAction("NAMED_DELETE", unit);
-            if playerName == nil or g_PlayerNameToIndex[playerName] == nil then
-                return
-            end
-            ExecuteAction("CREATE_NAMED_ON_TEAM_AT_WAYPOINT", playerName, 'CelestialAntiVehicleInfantry', playerName .. '/team' .. playerName, 'commonSpawn')
-        end
-    end, 5, {createdObjId, ownerPlayerName})
+    -- local x, y, z = ObjectGetPosition(createdObjId)
+    -- ShowTimedHelp(ownerPlayerName, "CelestialLaserTowerHelp", "SCRIPT:CelestialLaserTowerHelp", x, y, z)
+    -- SchedulerModule.delay_call(function(id, playerName)
+    --     if ObjectIsAlive(id) then
+    --         local unit = GetObjectById(id)
+    --         if playerName == nil or g_PlayerNameToIndex[playerName] == nil then
+    --             playerName = ObjectPlayerScriptName(unit)
+    --         end
+    --         ExecuteAction("NAMED_DELETE", unit);
+    --         if playerName == nil or g_PlayerNameToIndex[playerName] == nil then
+    --             return
+    --         end
+    --         ExecuteAction("CREATE_NAMED_ON_TEAM_AT_WAYPOINT", playerName, 'CelestialAntiVehicleInfantry', playerName .. '/team' .. playerName, 'commonSpawn')
+    --     end
+    -- end, 5, {createdObjId, ownerPlayerName})
 end
 
 function CelestialSpaceReinforceMarkerBorn(createdObjId, createdObjInstanceId, ownerPlayerName)

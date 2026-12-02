@@ -27,6 +27,18 @@ g_ProductionBonus_JapanGet = {
     [8] = 0,
 }
 
+-- 苏联「磁力奇点」协议 → 第三个按钮「信标伊尔」的解锁标志。
+g_SovietMagneticSingularityGet = g_SovietMagneticSingularityGet or {
+    [1] = 0,
+    [2] = 0,
+    [3] = 0,
+    [4] = 0,
+    [5] = 0,
+    [6] = 0,
+    [7] = 0,
+    [8] = 0,
+}
+
 g_ProductionBonus_SovietGet = {
     [1] = 0,
     [2] = 0,
@@ -442,9 +454,14 @@ function CenterTopBtnFunc_CreateFactionSkillButton(playerIndex)
     local hasAllied = g_AlliedSuperWeaponBuilt[playerIndex] == 1
     local hasJapan = g_ProductionBonus_JapanGet[playerIndex] == 1
     local hasCelestial = g_CelestialSuperWeapon_Get[playerIndex] == 1
+    -- 苏联：协议「磁力奇点」解锁的第三个按钮「信标伊尔」
+    local hasIlBeacon = g_SovietMagneticSingularityGet ~= nil
+        and g_SovietMagneticSingularityGet[playerIndex] == 1
     -- 拥有多个技能时以自身阵营为主
     if playerSide == 1 and hasAllied then
         return CreateChronosphereButton(playerIndex)
+    elseif playerSide == 2 and hasIlBeacon then
+        return CreateIlBeaconButton(playerIndex)
     elseif playerSide == 3 and hasJapan then
         return CreateJapanShieldButton(playerIndex)
     elseif playerSide == 4 and hasCelestial then
@@ -453,6 +470,8 @@ function CenterTopBtnFunc_CreateFactionSkillButton(playerIndex)
     -- 自身阵营技能未解锁时，先使用其它已拥有的技能
     if hasAllied then
         return CreateChronosphereButton(playerIndex)
+    elseif hasIlBeacon then
+        return CreateIlBeaconButton(playerIndex)
     elseif hasJapan then
         return CreateJapanShieldButton(playerIndex)
     elseif hasCelestial then
@@ -585,20 +604,9 @@ function CreateDragonshipButton(playerIndex)
             return nil
         end,
     }
-    local round = exCounterGetByName("lvc")
-    if round >= 5 then
-        buttonData.IsLocked = false
-        buttonData.IsEnabled = true
-        buttonData.Description = buttonData.UnlockedDescription
-    else
-        RoundLuaManager.DelayCallOnRoundBegin(function(self)
-            self.IsLocked = false
-            self.IsEnabled = true
-            self.Description = self.UnlockedDescription
-            self:FormatText()
-            ButtonManager:SetButton(self)
-        end, { buttonData }, 5 - round)
-    end
+    buttonData.IsLocked = false
+    buttonData.IsEnabled = true
+    buttonData.Description = buttonData.UnlockedDescription
     return CreateButton(buttonData)
 end
 
@@ -772,6 +780,33 @@ function CreateJapanShieldButton(playerIndex)
             return RequestJapanShield(self.PlayerIndex)
         end
     }
+    return CreateButton(buttonData)
+end
+
+-- 苏联阵营技能（第三个按钮）：信标伊尔 ，
+function CreateIlBeaconButton(playerIndex)
+    local buttonData = {
+        PlayerName = "Player_" .. playerIndex,
+        PlayerIndex = playerIndex,
+        ButtonIndex = 3,
+        -- 阵营技能打标从 101 起（101 盟军 / 102 帝国 / 103 神州 / 104 苏联）
+        SkillKind = 104,
+        -- 图标沿用符文「视距打击」的伊尔图标。
+        IconId = 'Button_SovietAntiGroundAttacker',
+        Title = Localization.get("center_top.il_beacon.title"),
+        Description = Localization.get("center_top.il_beacon.description"),
+        -- 按当时的剩余回合数重算（见 CenterTopBtnFuncExtra），这里先放 0 回合的版本。
+        UnlockedDescription = Localization.get("center_top.il_beacon.unlocked_description", 0),
+        IsLocked = true,
+        MaxUseCount = nil, -- 没有限制
+        CooldownRounds = 3,
+        SharedCooldownId = "sovietilbeacon",
+        SharedCooldownSeconds = 2,
+        OnClick = function(self)
+            return g_IlBeaconOnClick(self)
+        end
+    }
+    g_RegisterRoundCooldownButton(buttonData, 3, "center_top.il_beacon.unlocked_description")
     return CreateButton(buttonData)
 end
 
@@ -1003,12 +1038,6 @@ end
 function RequestDragonShip(playerIndex, count)
     if count ~=1 and count ~= 2 then
         exMessageAppendToMessageArea(Localization.get("center_top.error.dragonship_invalid_number"))
-        return nil
-    end
-    local cutMCV = 5
-    local counterValue = exCounterGetByName("lvc");
-    if counterValue < cutMCV then
-        exMessageAppendToMessageArea(Localization.get("center_top.error.dragonship_round_insufficient"))
         return nil
     end
 

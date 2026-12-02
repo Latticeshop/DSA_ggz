@@ -47,17 +47,11 @@ FilterAlliedAntiStructureVehicle=CreateObjectFilter({
 })
 
 
+-- 雅典娜炮（普通 / 强化两个形态）统一吃祝融射速：攻速 >=x1.5，附带射程小幅提升。
 function AlliedAntiStructureVehicleBUFF ()
     local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterAlliedAntiStructureVehicle)
     for i = 1 , COUNTX ,1 do
-        local instanceId = exObjectGetInstanceId(ObjectGetId(TAR[i]))
-        -- exMessageAppendToMessageArea("AlliedAntiStructureVehicleBUFF instance id:"..instanceId)
-        if instanceId ~= -234022367 then
-            -- exMessageAppendToMessageArea("AlliedAntiStructureVehicleBUFF zhurong buff")
-            ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_CelestialZhuRongRapidFire",9999)
-        end
-        -- local rateOfFire = ObjectGetAttributeModifier(TAR[i], "RATE_OF_FIRE")
-        -- exMessageAppendToMessageArea("AlliedAntiStructureVehicleBUFF rate of fire:"..rateOfFire)
+        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_CelestialZhuRongRapidFire",9999)
     end
 end
 
@@ -105,13 +99,25 @@ end
 
 
 
+-- 鬼王X / 天狗：伤害 ×1.5（AttributeMod_AlliedPrismAttackBoost）+ 射程 ×1.25。
 FilterMIDDLEENHANCE=CreateObjectFilter({
     Rule="ANY",
 
     IncludeThing = {
-        "JapanMechaX","CelestialAntiVehicleInfantry","JapanAntiAirVehicleTech1",
+        "JapanMechaX","JapanAntiAirVehicleTech1",
         -- 衍生形态（g_PureDrawProductionAliases）
-        "JapanKingOniXMecha_Enhanced","CelestialAntiVehicleInfantry_EMC","JapanAntiAirVehicleTech1_Enhanced","JapanAntiAirVehicleTech1_Enhanced_Water"
+        "JapanKingOniXMecha_Enhanced","JapanAntiAirVehicleTech1_Enhanced","JapanAntiAirVehicleTech1_Enhanced_Water"
+    }
+})
+
+-- 破甲铁卫：只剩射程 ×1.25。
+FilterCELESTIALIRONGUARD=CreateObjectFilter({
+    Rule="ANY",
+
+    IncludeThing = {
+        "CelestialAntiVehicleInfantry",
+        -- 衍生形态（g_PureDrawProductionAliases）
+        "CelestialAntiVehicleInfantry_EMC"
     }
 })
 
@@ -138,6 +144,15 @@ function MIDDLEENHANCEBUFF ()
     for i = 1 , LanYingCiCount ,1 do
         ObjectLoadAttributeModifier(LanYingCi[i], "AttributeModifier_CelestialZhuRongRapidFire",9999)
     end
+
+    -- 破甲铁卫：只挂射程 ×1.25（伤害加成已整条移除）。
+    local IronGuard , IronGuardCount = ObjectFindObjects(nil, nil, FilterCELESTIALIRONGUARD)
+    for i = 1 , IronGuardCount ,1 do
+        ObjectLoadAttributeModifier(IronGuard[i], "AttributeModifier_BoxRangeUp",9999)
+    end
+
+    -- 龙炎军：伤害 ×1.25（自建，替代原来那条从未启用的 ×1.5）。
+    CELESTIALDRAGONFIREBUFF ()
 end
 
 
@@ -165,23 +180,13 @@ function ANTIGROUNDAIRCRAFTBUFF ()
     end
 end
 
--- FilterCelestialAntiInfantryInfantryAdvanced=CreateObjectFilter({
---     Rule="ANY",
+-- 龙炎军（CelestialAntiInfantryInfantry）：伤害 ×1.25。
+if not g_CelestialDragonfireDamageX125Modifier then
+    g_CelestialDragonfireDamageX125Modifier =
+        exAttributeModifierCreate({ DAMAGE_MULT = 1.25 }, 1)
+end
 
---     IncludeThing = {
---         "SovietHeavyAntiVehicleInfantry"
---     }
--- })
-
--- function CelestialAntiInfantryInfantryAdvancedBUFF ()
---     local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterCelestialAntiInfantryInfantryAdvanced)
---     --exMessageAppendToMessageArea("COUNTX:"..COUNTX)
---     for i = 1 , COUNTX ,1 do
---         ObjectLoadAttributeModifier(TAR[i], "AttributeMod_GenericBOSSAIUnitCheat",9999)
---     end
--- end
-
-FilterCelestialAntiInfantryInfantryAdvancedSINGLE=CreateObjectFilter({
+FilterCELESTIALDRAGONFIRE=CreateObjectFilter({
     Rule="ANY",
 
     IncludeThing = {
@@ -189,11 +194,10 @@ FilterCelestialAntiInfantryInfantryAdvancedSINGLE=CreateObjectFilter({
     }
 })
 
-function CelestialAntiInfantryInfantryAdvancedSINGLEBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterCelestialAntiInfantryInfantryAdvancedSINGLE)
-    --exMessageAppendToMessageArea("COUNTX:"..COUNTX)
+function CELESTIALDRAGONFIREBUFF ()
+    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterCELESTIALDRAGONFIRE)
     for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], "AttributeMod_AlliedPrismAttackBoost",9999)
+        ObjectLoadAttributeModifier(TAR[i], g_CelestialDragonfireDamageX125Modifier)
     end
 end
 
@@ -265,7 +269,7 @@ FilterJapanInterceptorAircraft=CreateObjectFilter({
 })
 
 --   磁爆部队：伤害 ×2    + 射程 ×1.25                    （FilterTeslaInfantry）
---   磁爆坦克：伤害 ×1.25                                  （FilterTeslaTank）
+--   磁爆坦克：伤害 ×2    + 射程 ×1.25（与磁爆部队同口径）  （FilterTeslaTank）
 --   磁暴快艇：伤害 ×1.25 + 攻速 ×1.25，**不给射程**        （FilterTeslaBoat）
 FilterTeslaInfantry=CreateObjectFilter({
     Rule="ANY",
@@ -371,10 +375,11 @@ function LARGEENHANCEBUFF ()
         ObjectLoadAttributeModifier(SakuraMine[i], g_JapanInterceptorHealthX3Modifier)
     end
 
-    -- 磁爆坦克：只吃伤害 ×1.25。
+    -- 磁爆坦克：与磁爆部队同口径 —— 伤害 ×2（AttributeMod_AlliedTeslaBoost）+ 射程 ×1.25。
     local TeslaTank , TeslaTankCount = ObjectFindObjects(nil, nil, FilterTeslaTank)
     for i = 1 , TeslaTankCount ,1 do
-        ObjectLoadAttributeModifier(TeslaTank[i], g_TeslaDamageX125Modifier)
+        ObjectLoadAttributeModifier(TeslaTank[i], "AttributeMod_AlliedTeslaBoost",9999)
+        ObjectLoadAttributeModifier(TeslaTank[i], "AttributeModifier_BoxRangeUp",9999)
     end
 
     -- 磁暴快艇：伤害 ×1.25 + 攻速 ×1.25；水面与禁海模式下的陆地形态同一模板。

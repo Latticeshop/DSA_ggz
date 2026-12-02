@@ -48,14 +48,25 @@ function g_IsEnvKillWarnRound(level)
         and g_EnvKillModulo(level - g_EnvKillFirstRound + 1, g_EnvKillInterval) == 0
 end
 
--- 全图清场：以两侧陆地一塔为参照（Relationship 按参照物判定），把两侧 AI 阵营名下
+-- 六个地编预设守护神（BasicVar1.lua 的 g_TargetGroupNames.PresetGuardian：overlord7/8、t533/t534、Sea3ProtectShip7/8）必须豁免。
+function g_EnvKillIsExemptUnit(unit)
+    if g_IsPresetGuardianUnit == nil then
+        return true
+    end
+    return g_IsPresetGuardianUnit(unit)
+end
+
+-- 全图清场：以两侧陆地主堡为参照（Relationship 按参照物判定），把两侧 AI 阵营名下的
+-- 作战单位清掉（建筑、运输载具、AI 锚点 MCV 已被过滤器排除，夜莺单列处理）。
 function g_KillAllUnitsOnField()
     exAddTextToPublicBoard(Localization.get("env_kill_all_unit.execute"), 10)
     local anchors = { T74, T84 }
     for a = 1, 2, 1 do
         local units, count = ObjectFindObjects(anchors[a], nil, g_GetEnvKillUnitFilter())
         for i = 1, count, 1 do
-            ExecuteAction("NAMED_KILL", units[i])
+            if not g_EnvKillIsExemptUnit(units[i]) then
+                ExecuteAction("NAMED_KILL", units[i])
+            end
         end
     end
     local nightingales, nightingaleCount =

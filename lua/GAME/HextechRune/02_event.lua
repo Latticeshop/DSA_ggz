@@ -18,6 +18,12 @@ HextechRune.RarityFrameImageIds = {
     [3] = g_HextechFrameSilverId,
 }
 
+-- 开发测试开关：开局前几回合固定显示指定的三张符文（发版前整段删除）。
+-- OpeningTestRounds = 1 表示只在第 1 回合发一次同一组三张卡（实测发 2 次会连着弹两轮，只测一次就够了）。
+HextechRune.EnableOpeningRealTest = true
+HextechRune.OpeningTestRounds = 1
+HextechRune.OpeningTestTriggered = {}
+
 -- PlayerOptions / PlayerOwnedRunes / PlayerOwnedRuneIds 由 01_rune_pool.lua 初始化。
 
 -- 正式事件已触发的回合（防止重复触发）
@@ -1057,6 +1063,108 @@ function HextechRune:ShowFormalEvent(round)
     self:ShowRuneEvent(round)
 end
 
+-- 开发测试：第 1 回合固定**三选一**，展示 OpeningTestRuneIds 指定的三张符文。候选直接由符文模板
+-- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
+-- 本轮名单：一言九鼎（棱彩·协议进度）+ 万象天引（苏联磁力奇点协议）+ 炽燃利息（死亡发钱）。
+-- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
+HextechRune.OpeningTestRuneIds = {
+    "prismatic_nine_words",      -- 一言九鼎：+9 协议点、解锁 5 层协议（见 16_cryo_satellite.lua）
+    "prismatic_myriad_pull",     -- 万象天引：发苏联「磁力奇点」协议（符文侧，不解锁信标伊尔按钮）
+    "gold_combustion_interest",  -- 炽燃利息：敌方单位死亡按经济倍率发钱（17_death_triggers.lua）
+}
+
+-- 测试用目标覆盖：符文 Id → 固定目标单位模板名。只作用于开局测试卡，正式流程不受影响。
+HextechRune.OpeningTestTargetOverrides = {
+    gold_ascension = "AlliedAntiInfantryVehicle",
+}
+
+-- 目标抽取失败时的兜底：测试卡按固定目标自己造一张，别让卡凭空少一张
+-- （正常流程不会走到这里，只有回收表/生产池还没就绪导致 PickBuyTwoGetOneTarget 返回 nil 时才会）。
+function HextechRune:BuildOpeningTestFallbackCandidate(template)
+    local overrides = self.OpeningTestTargetOverrides
+    if template == nil or overrides == nil or template.Id == nil then
+        return nil
+    end
+    if overrides[template.Id] == nil then
+        return nil
+    end
+    local candidate = self:CopyRuneForCandidate(template, nil)
+    self:ApplyOpeningTestTargetOverride(candidate)
+    if candidate.TargetUnitIndex == nil then
+        return nil
+    end
+    return candidate
+end
+
+-- 把测试卡的目标改成指定单位；模板查不到就保留原来的随机目标。
+function HextechRune:ApplyOpeningTestTargetOverride(candidate)
+    local overrides = self.OpeningTestTargetOverrides
+    if candidate == nil or overrides == nil or candidate.Id == nil then
+        return
+    end
+    local targetType = overrides[candidate.Id]
+    if targetType == nil then
+        return
+    end
+    local unitIndex = self:LookupUnitPoolIndex(targetType)
+    if unitIndex == nil then
+        return
+    end
+    candidate.TargetUnitType = targetType
+    candidate.TargetUnitIndex = unitIndex
+    local displayName = nil
+    if Localization ~= nil and Localization.recycle ~= nil then
+        displayName = Localization.recycle("unit." .. targetType)
+    end
+    if displayName ~= nil then
+        candidate.TargetUnitName = displayName
+    end
+end
+
+function HextechRune:ShowOpeningTestEvent()
+    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位摆同一组卡；
+    -- 没有建筑的座席自动跳过。旧版 3v3 备份里这里是 `for playerIndex = 1, 6, 1`。
+    for playerIndex = 1, 8, 1 do
+        local playerName = "Player_" .. playerIndex
+        local previous = SetWorldBuilderThisPlayer(1)
+        local structures, structureCount = CopyPlayerRegisteredObjectSet(playerName, "STRUCTURES")
+        SetWorldBuilderThisPlayer(previous)
+        if structureCount > 0 then
+            local options = {}
+            for i = 1, getn(self.OpeningTestRuneIds), 1 do
+                local template = self:FindRuneById(self.OpeningTestRuneIds[i])
+                -- 第 4 个参数跳过阵营判定：非对应阵营座席也能拿到这张卡。
+                local candidate = nil
+                if template ~= nil then
+                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, nil, true)
+                    if candidate == nil then
+                        candidate = self:BuildOpeningTestFallbackCandidate(template)
+                    end
+                end
+                if candidate ~= nil then
+                    self:ApplyOpeningTestTargetOverride(candidate)
+                    tinsert(options, candidate)
+                end
+            end
+            if getn(options) > 0 then
+                self.PlayerOptionCount[playerIndex] = getn(options)
+                self.PlayerOptions[playerIndex] = options
+                self:ResetRerollState(playerIndex, options)
+                for i = 1, getn(options), 1 do
+                    self:CreateOptionBox(playerIndex, i, options[i].Rarity,
+                        self.RarityFrameImageIds[options[i].Rarity], options[i])
+                    self:CreateRerollButton(playerIndex, i)
+                end
+                self.PlayerSelectionVisible[playerIndex] = true
+                self:HideSelectionHint(playerIndex)
+            else
+                exAddTextToPublicBoardForPlayer(playerName,
+                    Localization.get("hextech.error.not_enough_candidates"), 10)
+            end
+        end
+    end
+end
+
 -- 退出继承：退出者名下的全部符文（含之前继承来的）并进继承者的效果聚合；
 -- 各槽位的展示列表保持原样，只把槽位归属名字改成继承者。
 function HextechRune:TransferPlayerSlotRunes(fromIndex, toIndex)
@@ -1672,6 +1780,14 @@ function HextechRune:OnRoundBegin(round)
     self:OnIlBeaconRoundBegin(round)
     -- 单人遭遇战：开局评估一次并播报（消息区小字），此后重随不限次数；多人局不播也不放开。
     self:InitSoloUnlimitedReroll()
+    -- 开发测试：开局前几回合的固定三选一必须先于正式事件判断。
+    if g_EnableHextechRune == 1 and self.EnableOpeningRealTest
+        and round <= self.OpeningTestRounds
+        and not self.OpeningTestTriggered[round] then
+        self.OpeningTestTriggered[round] = true
+        self:ShowOpeningTestEvent()
+        return
+    end
     -- 正式海克斯事件：按配置次数截取的回合触发（全场统一稀有度）
     if g_EnableHextechRune == 1 and not self.FormalTriggered[round] and self:IsFormalRound(round) then
         self.FormalTriggered[round] = true

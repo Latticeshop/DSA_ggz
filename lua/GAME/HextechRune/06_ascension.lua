@@ -189,6 +189,22 @@ function HextechRune:FindAscensionUnitInfo(playerIndex, unitType)
     return nil
 end
 
+-- 目标在回收表里的全部配置项：家族化后（盟军 ACV 陆军/海军）会返回两条。
+function HextechRune:GetAscensionTargetInfos(playerIndex, rune)
+    local result = {}
+    if rune == nil or rune.TargetUnitIndex == nil or UNITLIST == nil then
+        return result
+    end
+    local indexes = self:GetRuneTargetUnitIndexes(rune.TargetUnitIndex)
+    for i = 1, getn(indexes), 1 do
+        local unitInfo = self:FindAscensionUnitInfo(playerIndex, UNITLIST[indexes[i]])
+        if unitInfo ~= nil then
+            tinsert(result, unitInfo)
+        end
+    end
+    return result
+end
+
 -- 选择符文时：已有的目标单位回收掉，只留 1 个作为种子，其余直接转层数。
 function HextechRune:GrantAscension(playerIndex, rune)
     if rune == nil or rune.TargetUnitType == nil then
@@ -197,35 +213,69 @@ function HextechRune:GrantAscension(playerIndex, rune)
     -- 选卡时的批量献祭不算「被扣」：扣减记账先清零，基准数在下面的献祭之后对齐。
     self:ResetSeedAttackSpeedPenalty(playerIndex, "ascension")
     self:EnsureSeedAttackSpeedPenaltyScheduler()
-    local unitInfo = self:FindAscensionUnitInfo(playerIndex, rune.TargetUnitType)
-    if unitInfo == nil then
+    local infos = self:GetAscensionTargetInfos(playerIndex, rune)
+    if getn(infos) == 0 then
         return
     end
-    local availableCount = GetRecycleUnitCount(playerIndex, unitInfo)
-    if availableCount <= 1 then
-        return
+    local removedCount = self:ConvertSurplusAscensionSeeds(playerIndex, infos)
+    if removedCount > 0 then
+        self:AddAscensionStacks(playerIndex, removedCount)
     end
-    local removedCount = RemoveRecycleUnitCount(playerIndex, unitInfo, availableCount - 1)
-    self:AddAscensionStacks(playerIndex, removedCount)
     -- 献祭完再对一次基准：留下的那只种子是攻速扣减的起点。
     self:ResetSeedAttackSpeedPenalty(playerIndex, "ascension")
 end
 
+-- 同族池里只留 1 只种子，其余全部转成层数；返回转掉的只数。
+function HextechRune:ConvertSurplusAscensionSeeds(playerIndex, infos)
+    local total = 0
+    for i = 1, getn(infos), 1 do
+        total = total + (tonumber(GetRecycleUnitCount(playerIndex, infos[i])) or 0)
+    end
+    if total <= 1 then
+        return 0
+    end
+    local remaining = total
+    local removedCount = 0
+    for i = 1, getn(infos), 1 do
+        if remaining > 1 then
+            local count = tonumber(GetRecycleUnitCount(playerIndex, infos[i])) or 0
+            local take = count
+            if remaining - take < 1 then
+                take = remaining - 1
+            end
+            if take > 0 then
+                RemoveRecycleUnitCount(playerIndex, infos[i], take)
+                removedCount = removedCount + take
+                remaining = remaining - take
+            end
+        end
+    end
+    return removedCount
+end
+
 function HextechRune:GetAscensionPooledCount(playerIndex, rune)
-    local unitInfo = self:FindAscensionUnitInfo(playerIndex, rune.TargetUnitType)
-    if unitInfo == nil then
-        if rune.TargetUnitIndex == nil or UNITCOUNT == nil
-            or UNITCOUNT[playerIndex] == nil then
+    local infos = self:GetAscensionTargetInfos(playerIndex, rune)
+    if getn(infos) == 0 then
+        local indexes = self:GetRuneTargetUnitIndexes(rune.TargetUnitIndex)
+        if getn(indexes) == 0 or UNITCOUNT == nil or UNITCOUNT[playerIndex] == nil then
             return 0
         end
-        return tonumber(UNITCOUNT[playerIndex][rune.TargetUnitIndex]) or 0
+        local fallbackCount = 0
+        for i = 1, getn(indexes), 1 do
+            fallbackCount = fallbackCount + (tonumber(UNITCOUNT[playerIndex][indexes[i]]) or 0)
+        end
+        return fallbackCount
     end
-    return tonumber(GetRecycleUnitCount(playerIndex, unitInfo)) or 0
+    local total = 0
+    for i = 1, getn(infos), 1 do
+        total = total + (tonumber(GetRecycleUnitCount(playerIndex, infos[i])) or 0)
+    end
+    return total
 end
 
 function HextechRune:AbsorbBuyTwoGetOneBonus(playerIndex, unitIndex)
     local rune = self:GetAscensionRune(playerIndex)
-    if rune == nil or unitIndex ~= rune.TargetUnitIndex then
+    if rune == nil or not self:IsSameRuneTarget(unitIndex, rune.TargetUnitIndex) then
         return false
     end
     if self:GetAscensionPooledCount(playerIndex, rune) < 1 then
@@ -242,19 +292,17 @@ function HextechRune:TrimAscensionPoolSurplus(playerIndex)
     if rune == nil then
         return
     end
-    local unitInfo = self:FindAscensionUnitInfo(playerIndex, rune.TargetUnitType)
-    if unitInfo == nil then
+    local infos = self:GetAscensionTargetInfos(playerIndex, rune)
+    if getn(infos) == 0 then
         return
     end
-    local pooledCount = tonumber(GetRecycleUnitCount(playerIndex, unitInfo)) or 0
-    if pooledCount <= 1 then
-        return
-    end
-    local removedCount = RemoveRecycleUnitCount(playerIndex, unitInfo, pooledCount - 1)
-    self:AddAscensionStacks(playerIndex, removedCount)
-    -- 这是系统把「多出来的种子」转成层数，不是玩家回收，所以只对基准、不记攻速扣减。
-    if self.RefreshSeedPoolBaseline ~= nil then
-        self:RefreshSeedPoolBaseline(playerIndex, "ascension")
+    local removedCount = self:ConvertSurplusAscensionSeeds(playerIndex, infos)
+    if removedCount > 0 then
+        self:AddAscensionStacks(playerIndex, removedCount)
+        -- 这是系统把「多出来的种子」转成层数，不是玩家回收，所以只对基准、不记攻速扣减。
+        if self.RefreshSeedPoolBaseline ~= nil then
+            self:RefreshSeedPoolBaseline(playerIndex, "ascension")
+        end
     end
 end
 
@@ -262,7 +310,7 @@ end
 -- 不进入单位池，直接删除并转为层数；池内没有该单位时留 1 只走正常入池流程。
 function HextechRune:FilterAscensionUnits(playerIndex, unitIndex, units, count)
     local rune = self:GetAscensionRune(playerIndex)
-    if rune == nil or unitIndex ~= rune.TargetUnitIndex then
+    if rune == nil or not self:IsSameRuneTarget(unitIndex, rune.TargetUnitIndex) then
         return units, count
     end
     if count == nil or count <= 0 then
@@ -341,7 +389,7 @@ function HextechRune:ApplyAscensionUnits(assignments)
         local assignment = assignments[i]
         local playerIndex = assignment.PlayerIndex
         local rune = self:GetAscensionRune(playerIndex)
-        if rune ~= nil and assignment.UnitIndex == rune.TargetUnitIndex then
+        if rune ~= nil and self:IsSameRuneTarget(assignment.UnitIndex, rune.TargetUnitIndex) then
             local stacks = self:GetAscensionStacks(playerIndex)
             if self:IsCurrentAssignment(assignment.Unit, assignment) and stacks > 0
                 and not assignment.AscensionGranted

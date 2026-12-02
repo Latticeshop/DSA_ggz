@@ -707,14 +707,13 @@ end
 function ReplaceTowerGuardian(objectName, objectType, sourceTeam, attackTeam,
     spawnWaypoint, scale, orientation, infoBoxText, isFortress)
     local displayUnit = GetObjectByScriptName(objectName)
-    -- 某些模式会主动删除基地展示体，原逻辑在这种情况下也不会释放守护者。
-    if not ObjectIsAlive(displayUnit) then
-        return
+    -- 展示体还在（哪怕正在死亡动画里）就先解除登记并删掉：同名对象必须先腾出来。
+    if displayUnit ~= nil then
+        UnregisterTowerGuardian(displayUnit)
+        ExecuteAction("NAMED_DELETE", displayUnit)
     end
-    UnregisterTowerGuardian(displayUnit)
-    ExecuteAction("NAMED_DELETE", displayUnit)
 
-    -- 延迟一帧，确保同名基地展示体已完全删除后再创建战斗单位。
+    -- 展示体已经不在了也要照常生成
     SchedulerModule.delay_call(SpawnTowerGuardian, 1, {
         objectName, objectType, sourceTeam, attackTeam,
         spawnWaypoint, scale, orientation, infoBoxText, isFortress
@@ -774,6 +773,47 @@ function g_BuildingNoCollisionsSweep()
     return appliedCount
 end
 
+-- === 玩家建筑无敌（血量口径）===
+g_BuildingInvincibleMaxHealth = g_BuildingInvincibleMaxHealth or 100000000
+
+function g_MakePlayerBuildingsInvincible()
+    if exObjectGetMaxHealth == nil then
+        return 0
+    end
+    local structures, count = ObjectFindObjects(nil, nil, g_BuildingNoCollisionsFilter)
+    if structures == nil then
+        return 0
+    end
+    if type(count) ~= "number" then
+        count = getn(structures)
+    end
+    local appliedCount = 0
+    for i = 1, count, 1 do
+        local structure = structures[i]
+        if structure ~= nil
+            and g_IsBuildingNoCollisionsOwner(ObjectPlayerScriptName(structure)) then
+            local objectId = ObjectGetId(structure)
+            local maxHealth = exObjectGetMaxHealth(objectId)
+            if maxHealth ~= nil and maxHealth < g_BuildingInvincibleMaxHealth then
+                -- 建筑大多是玩家造出来的，没有脚本名，只能用 SET_UNIT_REFERENCE 现设引用名
+                -- （同款写法见 HextechRune/04_buff.lua 的 ClampRagnarokUnitHealth）。
+                local reference = "building_invincible_" .. objectId
+                ExecuteAction("SET_UNIT_REFERENCE", reference, structure)
+                -- 第三个参数 TRUE = 连当前血量一起顶满；没顶满时再按百分比补一刀。
+                ExecuteAction("NAMED_SET_MAX_HEALTH", reference,
+                    g_BuildingInvincibleMaxHealth, "TRUE")
+                local currentHealth = exObjectGetCurrentHealth(objectId)
+                if currentHealth ~= nil
+                    and currentHealth < g_BuildingInvincibleMaxHealth then
+                    ExecuteAction("UNIT_SET_HEALTH", reference, 100)
+                end
+                appliedCount = appliedCount + 1
+            end
+        end
+    end
+    return appliedCount
+end
+
 -- mainloop 每帧调用；只在首帧注册一次：先立即扫一遍，之后交给 SchedulerModule 每 75 帧跑一次。
 -- 不在加载期直接注册，是因为本节点的加载顺序可能早于 baselib/SchedulerModule。
 function g_BuildingNoCollisionsTick()
@@ -785,7 +825,10 @@ function g_BuildingNoCollisionsTick()
     end
     g_BuildingNoCollisionsRegistered = 1
     g_BuildingNoCollisionsSweep()
+    g_MakePlayerBuildingsInvincible()
     SchedulerModule.call_every_x_frame(g_BuildingNoCollisionsSweep,
+        g_BuildingNoCollisionsIntervalFrames, nil)
+    SchedulerModule.call_every_x_frame(g_MakePlayerBuildingsInvincible,
         g_BuildingNoCollisionsIntervalFrames, nil)
 end
 

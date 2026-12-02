@@ -1004,11 +1004,11 @@ function AICOMP.CanUseSkillButton(button)
     return true
 end
 
--- ===== 阵营技能（按钮 3）：101 超时空突袭=盟军 / 102 全体护盾=帝国 / 103 士气提升=神州 =====
--- 苏联(2) 没有阵营技能，不参与这一路镜像（见附录 D.9）
-AICOMP.FactionSkillFaction = { [101] = 1, [102] = 3, [103] = 4 }
+-- ===== 阵营技能（按钮 3）：101 超时空突袭=盟军 / 102 全体护盾=帝国 / 103 士气提升=神州 / 104 信标伊尔=苏联 =====
+-- 电脑不买协议，所以由镜像代发标志（见 AICOMP.GrantFactionSkill）。
+AICOMP.FactionSkillFaction = { [101] = 1, [102] = 3, [103] = 4, [104] = 2 }
 
--- 补上解锁标志（真人靠造建筑拿到，电脑不造建筑，由镜像代发）
+-- 补上解锁标志（真人靠造建筑 / 买协议拿到，电脑两条都拿不到，由镜像代发）
 function AICOMP.GrantFactionSkill(seat, skillKind)
     if skillKind == 101 then
         g_AlliedSuperWeaponBuilt = g_AlliedSuperWeaponBuilt or {}
@@ -1019,6 +1019,10 @@ function AICOMP.GrantFactionSkill(seat, skillKind)
     elseif skillKind == 103 then
         g_CelestialSuperWeapon_Get = g_CelestialSuperWeapon_Get or {}
         g_CelestialSuperWeapon_Get[seat] = 1
+    elseif skillKind == 104 then
+        g_SovietMagneticSingularityGet = g_SovietMagneticSingularityGet
+            or { 0, 0, 0, 0, 0, 0, 0, 0 }
+        g_SovietMagneticSingularityGet[seat] = 1
     end
 end
 

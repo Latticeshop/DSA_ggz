@@ -49,6 +49,11 @@ Localization._text_sources = {
     ["upgrade.tech.production_bonus_allied"] = { zh = "%s$p%dName获得盟军自由贸易协议，取得经济提升!", en = "%s $p%dName gained Allied Free Trade and received an economic boost!" },
     ["upgrade.tech.production_bonus_japan"] = { zh = "%s$p%dName获得帝国机械化组装协议，解锁全体坦克护盾技能", en = "%s $p%dName gained Empire Robotic Assembly, unlocked Point Defense Drone for all units!" },
     ["upgrade.tech.production_bonus_soviet"] = { zh = "%s$p%dName获得苏联大生产协议，全体单位降价", en = "%s $p%dName gained Soviet Mass Production. All units are cheaper!" },
+    ["upgrade.tech.satellite_sweep"] = { zh = "%s$p%dName取得侦查卫星!", en = "%s $p%dName called in a Satellite Sweep!" },
+    ["upgrade.tech.cash_reward"] = { zh = "%s$p%dName取得现金奖励，敌军在死亡时概率奖励资金!",
+        en = "%s $p%dName received Cash Bounty. Enemy deaths may refund credits!" },
+    ["upgrade.tech.magnetic_singularity"] = { zh = "%s$p%dName获得苏联磁力奇点协议，解锁信标伊尔主动技能!",
+        en = "%s $p%dName gained Soviet Magnetic Singularity, unlocking the Il Beacon skill!" },
     -- 升级完成提示（有序）
     ["upgrade.Upgrade_AlliedMissileIntercept"] = { zh = "取得先进反导系统!", en = "Unlocked Advanced Missile Intercept System!" },
     ["upgrade.Upgrade_AlliedPrismTankReduceSpeed"] = { zh = "取得激光协调矩阵!", en = "Unlocked Allied Laser Upgrade!" },
@@ -72,6 +77,10 @@ Localization._text_sources = {
     ["upgrade.Upgrade_SovietGloriousArmedForce"] = { zh = "获得光荣武装!", en = "Unlocked SovietGloriousArmedForce!" },
     ["upgrade.Upgrade_AlliedCryoWeaponArray"] = { zh = "获得冰冻武器阵列!", en = "Unlocked AlliedCryoWeaponArray!" },
     ["upgrade.Upgrade_SovietAdvancedTeslaCoil"] = { zh = "获得过载线圈!", en = "Unlocked SovietAdvancedTeslaCoil!" },
+
+    -- === 原生协议奖励 ===
+    ["satellite_sweep.reward"] = { zh = "每使用一次侦查，后续所有回合加入1个维护者轰炸机",
+        en = "Each Satellite Sweep adds 1 Vindicator bomber to your army for all following rounds" },
 
     -- === 游戏模式 ===
     ["game_mode.name.1"] = { zh = "标准模式", en = "Standard Mode" },
@@ -248,7 +257,7 @@ Localization._text_sources = {
     ["button.time_stop.title"] = { zh = "时空管理局", en = "Time Control Bureau" },
     ["button.time_stop.description"] = { zh = "借助未来科技的力量时停对方单位13秒", en = "Use FutureTech power to time-stop enemy units for 13 seconds" },
     ["button.dragonship.title"] = { zh = "龙行天下", en = "Dragon Ship Ascends" },
-    ["button.dragonship.description"] = { zh = "召唤龙船(第5回合起可以使用)", en = "Summon a Dragon Ship (available starting from round 5)" },
+    ["button.dragonship.description"] = { zh = "召唤龙船", en = "Summon a Dragon Ship" },
     ["button.dragonship.unlocked_description"] = { zh = "召唤龙船于主巨炮位置\n第一次召唤1艘，第二次召唤2艘\n龙船出现得越迟，血量越高，第18回合后血量抵达上限\n冷却时间1回合", en = "Summon Dragon Ships at the main cannon position\nFirst summon：1 ship, second summon：2 ships\nThe later the ship appears, the higher its health. Health caps after round 18\nCooldown：1 round" },
     ["button.air_marshal.title"] = { zh = "空军元帅", en = "Air Marshal" },
     ["button.air_marshal.description"] = { zh = "请求超级苏霍伊群抵达战场对敌方的空军造成毁灭性的伤害\n【仅对空、不可攻击敌方空军元帅】", en = "Request a super Sukhoi squad to reach the battlefield and deal devastating damage to enemy air units\n[Air only; cannot attack the enemy Air Marshal]" },
@@ -288,6 +297,10 @@ Localization._text_sources = {
     ["center_top.kill_reward.title"] = { zh = "杀敌奖励", en = "Kill Reward" },
     ["center_top.kill_reward.description"] = { zh = "为所有敌方陆地单位（不包括空军）套上钱套子(持续30秒)，击杀后使用技能者获得金钱(冷却40秒)", en = "Apply cash bounty to all enemy land units (30s); killing grants money (40s cooldown)" },
     ["center_top.temporal_raid.unlocked_description"] = { zh = "打开时空裂缝让主战坦克突袭敌方后排并获得短暂的铁幕\n剩余冷却时间：%d回合", en = "Open a temporal rift to raid the enemy backline with tanks and grant them a brief Iron Curtain\nRounds until ready：%d" },
+    -- 苏联阵营技能（协议「磁力奇点」解锁的第三个按钮）
+    ["center_top.il_beacon.title"] = { zh = "信标伊尔", en = "Il Beacon" },
+    ["center_top.il_beacon.description"] = { zh = "请购买苏联协议「磁力奇点」以解锁此按钮", en = "Buy the Soviet Magnetic Singularity protocol to unlock this button" },
+    ["center_top.il_beacon.unlocked_description"] = { zh = "派出一架携带轰炸信标的伊尔攻击机，对敌方后排进行视距打击\n剩余冷却时间：%d回合", en = "Deploy an Il attack aircraft with a bombing beacon for a standoff strike\nRounds until ready：%d" },
     ["center_top.japan_shield.title"] = { zh = "全体护盾", en = "All Point Defense Drones" },
     ["center_top.japan_shield.description"] = { zh = "请激活帝国最高机密协议「机械化组装」以解锁此按钮", en = "Requiers Robotic Assembly protocol to unlock" },
     ["center_top.japan_shield.unlocked_description"] = { zh = "为所有己方载具与舰船套上纳米护盾\n冷却时间200秒", en = "Apply Point Defense Drones to all friendly vehicles and ships; 200s cooldown" },
