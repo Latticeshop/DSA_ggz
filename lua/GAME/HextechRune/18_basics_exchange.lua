@@ -92,11 +92,10 @@ if not g_HextechBackToBasicsHighModifier then
     }, 1)
 end
 -- 回归基本功（T3/T4 档）：血量、伤害 -90%，攻速、射程 -50%（2026-10-24 数值调整）。
--- 射程下调刻意不联动 VISION（同全频段阻塞干扰）：只砍射程，不让自家单位变瞎。
 if not g_HextechBackToBasicsLowModifier then
     g_HextechBackToBasicsLowModifier = exAttributeModifierCreate({
         HEALTH_MULT = 0.1, DAMAGE_MULT = 0.1,
-        RATE_OF_FIRE = 0.5, RANGE = 0.5,
+        RATE_OF_FIRE = 0.5, RANGE = 0.5, VISION = 0.5,
     }, 1)
 end
 
@@ -107,11 +106,11 @@ if not g_HextechExchangeBuffModifier then
         RATE_OF_FIRE = 1.25, RANGE = 1.25, VISION = 1.25,
     }, 1)
 end
--- 等价交换（兵种2，受损方）：血量 -90%、伤害/攻速/射程 -50%；射程同样不联动 VISION。
+-- 等价交换（兵种2，受损方）：血量 -90%、伤害/攻速/射程 -50%；射程同样联动视野。
 if not g_HextechExchangeDebuffModifier then
     g_HextechExchangeDebuffModifier = exAttributeModifierCreate({
         HEALTH_MULT = 0.1, DAMAGE_MULT = 0.5,
-        RATE_OF_FIRE = 0.5, RANGE = 0.5,
+        RATE_OF_FIRE = 0.5, RANGE = 0.5, VISION = 0.5,
     }, 1)
 end
 

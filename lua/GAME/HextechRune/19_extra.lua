@@ -267,3 +267,158 @@ function HextechRune:FindRuneById(runeId)
     return nil
 end
 
+HextechRune.OpeningTestUnitTypes = {
+    prismatic_last_whisper = "vehicle",   -- 最后的轻语：削敌方载具的护甲值
+    prismatic_scope = "vehicle",          -- 万能瞄准镜：己方载具射程 +50%
+}
+
+-- 取测试卡兵种：表里登记了就用登记值（该兵种被禁时自动跳过），没登记就在当前可抽兵种里随机一个。
+function HextechRune:GetOpeningTestUnitType(playerIndex, template)
+    if template == nil then
+        return nil
+    end
+    local fixed = nil
+    if self.OpeningTestUnitTypes ~= nil then
+        fixed = self.OpeningTestUnitTypes[template.Id]
+    end
+    local types = self:GetRuneCandidateUnitTypes(playerIndex, template)
+    if getn(types) <= 0 then
+        return fixed
+    end
+    for i = 1, getn(types), 1 do
+        if fixed ~= nil and types[i] == fixed then
+            return fixed
+        end
+    end
+    return types[self:RandomIndex(getn(types))]
+end
+
+-- ===== 棱彩·超时空突袭：符文专属的 K 键技能 =====
+-- 与按钮**完全独立**：不读 g_AlliedSuperWeaponBuilt，也不碰按钮的那几张冷却表，各算各的。
+HextechRune.ChronoRaidCooldownRounds = 3
+g_HextechChronoRaidCooldown = g_HextechChronoRaidCooldown or { 0, 0, 0, 0, 0, 0, 0, 0 }
+g_HextechChronoRaidUsedThisRound = g_HextechChronoRaidUsedThisRound or {}
+HextechRune.ChronoRaidHintTextIndexBase = 940
+HextechRune.ChronoRaidHintCenterX = 683
+HextechRune.ChronoRaidHintY = 104
+HextechRune.ChronoRaidHintFontSize = 16
+
+function HextechRune:HasChronoRaidRune(playerIndex)
+    if playerIndex == nil then
+        return false
+    end
+    self:EnsurePlayerRuneState(playerIndex)
+    local owned = self.PlayerOwnedRunes[playerIndex]
+    for i = 1, getn(owned), 1 do
+        if owned[i].Effect == "grant_chrono_raid" then
+            return true
+        end
+    end
+    return false
+end
+
+function HextechRune:GetChronoRaidCooldown(playerIndex)
+    return g_HextechChronoRaidCooldown[playerIndex] or 0
+end
+
+function HextechRune:HideChronoRaidHint(playerIndex)
+    exCustomTextUpdateVisibilityForPlayer("Player_" .. playerIndex,
+        self.ChronoRaidHintTextIndexBase + playerIndex, 0)
+end
+
+-- 提示文本只在「有这张符文 + 本回合没放过 + 冷却已好」时挂出来。先隐藏再按需重建，
+-- 左边界每次都按 GetCenteredTextLeftX 现算，字数变了是整行居中改宽度，不会横向跳。
+function HextechRune:RefreshChronoRaidHint(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    local textIndex = self.ChronoRaidHintTextIndexBase + playerIndex
+    exCustomTextUpdateVisibilityForPlayer(playerName, textIndex, 0)
+    if not self:HasChronoRaidRune(playerIndex) then
+        return
+    end
+    if g_HextechChronoRaidUsedThisRound[playerIndex] then
+        return
+    end
+    if self:GetChronoRaidCooldown(playerIndex) > 0 then
+        return
+    end
+    local hint = Localization.get("hextech.chrono_raid.hotkey_hint")
+    exCreateCustomTextForPlayer(playerName, {
+        Index = textIndex,
+        Content = hint,
+        X = self:GetCenteredTextLeftX(self.ChronoRaidHintCenterX, hint,
+            self.ChronoRaidHintFontSize),
+        Y = self.ChronoRaidHintY,
+        Color = 16777215,
+        Size = self.ChronoRaidHintFontSize,
+        AlignX = "left",
+        AlignY = "top",
+    })
+end
+
+function HextechRune:OnChronoRaidChosen(playerIndex)
+    self:RefreshChronoRaidHint(playerIndex)
+end
+
+-- 放一次：先落状态（本回合已用 + 冷却 + 摘提示），再播报 + 开侧脚本。
+function HextechRune:DeployChronoRaid(playerIndex)
+    if playerIndex == nil then
+        return false
+    end
+    if not self:HasChronoRaidRune(playerIndex) then
+        return false
+    end
+    if g_HextechChronoRaidUsedThisRound[playerIndex] then
+        return false
+    end
+    if self:GetChronoRaidCooldown(playerIndex) > 0 then
+        return false
+    end
+    -- 状态先落地：这一步之后，同一帧里再进几次热键回调都只会看到「已用 + 冷却中」。
+    g_HextechChronoRaidUsedThisRound[playerIndex] = true
+    g_HextechChronoRaidCooldown[playerIndex] = self.ChronoRaidCooldownRounds
+    self:HideChronoRaidHint(playerIndex)
+    local sideName = Localization.get("side.devil")
+    local sideScript = "PlyrCivilian/devilASuper"
+    if g_IsAngelSeat(playerIndex) then
+        sideName = Localization.get("side.angel")
+        sideScript = "PlyrCreeps/angelASuper"
+    end
+    exMessageAppendToMessageArea(
+        Localization.get("center_top.used.temporal_raid", sideName, playerIndex))
+    ExecuteAction("PLAY_SOUND_EFFECT", "ALL_Chronosphere_Die")
+    exEnableWBScript(sideScript)
+    return true
+end
+
+function HextechRune:HandleChronoRaidHotKey(playerName)
+    for playerIndex = 1, 8, 1 do
+        if playerName == "Player_" .. playerIndex then
+            return self:DeployChronoRaid(playerIndex)
+        end
+    end
+    return false
+end
+
+-- 回合开始：先清「本回合已用」，再冷却 -1，好了就把提示重新挂出来（与视距打击同一时机）。
+function HextechRune:OnChronoRaidRoundBegin(round)
+    for playerIndex = 1, 8, 1 do
+        g_HextechChronoRaidUsedThisRound[playerIndex] = nil
+        local cooldown = g_HextechChronoRaidCooldown[playerIndex] or 0
+        if cooldown > 0 then
+            g_HextechChronoRaidCooldown[playerIndex] = cooldown - 1
+        end
+        self:RefreshChronoRaidHint(playerIndex)
+    end
+end
+
+-- 继承：冷却跟着走（谁手上有这张符文的冷却听谁的），提示按新座位重挂。
+function HextechRune:TransferChronoRaidCooldown(fromIndex, toIndex)
+    if fromIndex == nil or toIndex == nil then
+        return
+    end
+    g_HextechChronoRaidCooldown[toIndex] = g_HextechChronoRaidCooldown[fromIndex] or 0
+    g_HextechChronoRaidCooldown[fromIndex] = 0
+    self:HideChronoRaidHint(fromIndex)
+    self:RefreshChronoRaidHint(toIndex)
+end
+

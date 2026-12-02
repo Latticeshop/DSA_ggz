@@ -49,6 +49,9 @@ function onUserHotKeyEvent(playerName, commandCode, mouseWorldPos)
         HextechRune:HandleOblivionBombHotKey(playerName)
         HextechRune:HandleIlBeaconHotKey(playerName)
         HextechRune:HandleFactoryMaintenanceHotKey(playerName)
+        if HextechRune.HandleChronoRaidHotKey ~= nil then
+            HextechRune:HandleChronoRaidHotKey(playerName)
+        end
         return
     end
     if 1 then return end

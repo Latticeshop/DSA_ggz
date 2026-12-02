@@ -859,7 +859,7 @@ function HextechRune:GrantOlympusCarrier(playerIndex)
         self:GetPlayerHomeSpawnPosition(playerIndex, 120, 80), 0)
 end
 
--- ============ 侦查卫星协议奖励============
+-- ============ 侦查扫描协议奖励============
 -- 每释放一次：给该玩家的单位池里永久 +1 只维护者轰炸机（此后每回合出兵都带上它），并个人播报一次。
 g_SatelliteSweepPower = "SpecialPowerSatelliteSweep"
 g_SatelliteSweepRewardUnit = "AlliedAntiGroundAircraft"

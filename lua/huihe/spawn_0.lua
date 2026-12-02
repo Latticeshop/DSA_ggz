@@ -96,6 +96,13 @@ if not RoundLuaManager then
         end
     end, { list })
 
+    -- 帝国「机械化组装」协议：每回合开始给持有者发一笔资金
+    RoundLuaManager.CallOnEveryRoundBegin(function()
+        if PayJapanAssemblyIncome ~= nil then
+            PayJapanAssemblyIncome()
+        end
+    end, {})
+
     exEnableWBScript("EnvKillAllUnit");
 end
 

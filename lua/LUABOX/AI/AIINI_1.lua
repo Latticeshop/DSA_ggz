@@ -1014,8 +1014,11 @@ function AICOMP.GrantFactionSkill(seat, skillKind)
         g_AlliedSuperWeaponBuilt = g_AlliedSuperWeaponBuilt or {}
         g_AlliedSuperWeaponBuilt[seat] = 1
     elseif skillKind == 102 then
+        -- 电脑不买协议，两条标志都由镜像补齐（护盾按钮认 g_JapanShieldGet）。
         g_ProductionBonus_JapanGet = g_ProductionBonus_JapanGet or {}
         g_ProductionBonus_JapanGet[seat] = 1
+        g_JapanShieldGet = g_JapanShieldGet or {}
+        g_JapanShieldGet[seat] = 1
     elseif skillKind == 103 then
         g_CelestialSuperWeapon_Get = g_CelestialSuperWeapon_Get or {}
         g_CelestialSuperWeapon_Get[seat] = 1

@@ -1069,6 +1069,9 @@ function TransferPlayerRuneState(fromIndex, toIndex)
             HextechRune:RefreshIlBeaconHint(toIndex)
         end
     end
+    if HextechRune.TransferChronoRaidCooldown ~= nil then
+        HextechRune:TransferChronoRaidCooldown(fromIndex, toIndex)
+    end
     if g_HextechOilDerrickSerial ~= nil then
         g_HextechOilDerrickSerial[toIndex] =
             (g_HextechOilDerrickSerial[toIndex] or 0)

@@ -73,6 +73,9 @@ TARGETS = [  # fmt: skip
     # 但改它不会被同步。2026-10-24 把「只认盟军电厂」改成「按持币人自己的全部电厂」时发现。
     ('lua/LUABOX/moneysys/MONEYINI_1.lua',
      ['function addmoneyAllied', 'NAMED_NOT_DESTROYED', 'UNIT_HAS_MODELCONDITION']),
+    # ADDMONEY_0（每 4 秒发钱那一小段）此前同样漏登记：自由贸易的 10%→20% 就是改在这三行里。
+    ('lua/LUABOX/moneysys/ADDMONEY_0.lua',
+     ['addmoneyAllied(ceil(', 'addmoneyCelestial(ceil(']),
     ('lua/cams/OpenMode.lua', ['if g_GameMode == 2 or g_EnableDeathModeEffect == 1 then', 'RecycleUnit_Setting()']),
     # 这两个模式脚本原先没登记：节点一直在 JSON 里、内容与 lua 源逐字一致，但改它们不会被同步
     ('lua/GAME/BasicVar1.lua', ['g_TowerGuardianUnitIds = g_TowerGuardianUnitIds or {}',

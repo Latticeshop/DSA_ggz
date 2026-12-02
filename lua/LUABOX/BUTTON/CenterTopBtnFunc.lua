@@ -27,6 +27,18 @@ g_ProductionBonus_JapanGet = {
     [8] = 0,
 }
 
+-- 帝国「天皇协议3级」→ 全体坦克护盾技能（第三个按钮）的解锁标志。
+g_JapanShieldGet = g_JapanShieldGet or {
+    [1] = 0,
+    [2] = 0,
+    [3] = 0,
+    [4] = 0,
+    [5] = 0,
+    [6] = 0,
+    [7] = 0,
+    [8] = 0,
+}
+
 -- 苏联「磁力奇点」协议 → 第三个按钮「信标伊尔」的解锁标志。
 g_SovietMagneticSingularityGet = g_SovietMagneticSingularityGet or {
     [1] = 0,
@@ -452,7 +464,8 @@ end
 function CenterTopBtnFunc_CreateFactionSkillButton(playerIndex)
     local playerSide = g_PlayerSide[playerIndex]
     local hasAllied = g_AlliedSuperWeaponBuilt[playerIndex] == 1
-    local hasJapan = g_ProductionBonus_JapanGet[playerIndex] == 1
+    -- 帝国护盾技能：改由「天皇协议3级」解锁。
+    local hasJapan = g_JapanShieldGet ~= nil and g_JapanShieldGet[playerIndex] == 1
     local hasCelestial = g_CelestialSuperWeapon_Get[playerIndex] == 1
     -- 苏联：协议「磁力奇点」解锁的第三个按钮「信标伊尔」
     local hasIlBeacon = g_SovietMagneticSingularityGet ~= nil
@@ -1401,7 +1414,8 @@ function RequestChronosphere(playerIndex)
 end
 
 function RequestJapanShield(playerIndex)
-    if g_ProductionBonus_JapanGet[playerIndex] ~= 1 then
+    -- 技能归属已从「机械化组装」改成「天皇协议3级」，判定跟着换标志。
+    if g_JapanShieldGet == nil or g_JapanShieldGet[playerIndex] ~= 1 then
         exMessageAppendToMessageArea(Localization.get("center_top.error.player_not_emp_mech_protocol", playerIndex))
         return false
     end

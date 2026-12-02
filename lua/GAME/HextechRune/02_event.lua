@@ -376,18 +376,10 @@ function HextechRune:GetRuneTitleVisualOffsetX(rune, isPanel)
         return self.OptionTitleOffsetX + shift
     end
     if characterCount == 5 then
+        -- 五字标题全部同档：字号 14（见 01 的 GetRuneTitleFontSize）、卡面偏移统一 +26。
         if isPanel then
-            if rune.UnitType == nil then
-                return 13
-            end
             return self.PanelRuneTitleOffsetX
-        end
-        if rune.UnitType == nil then
-            return 30
-        end
-        if rune.Effect == "range_silver" or rune.Effect == "range_gold"
-            or rune.Effect == "range_prismatic" then
-            return self.OptionTitleOffsetX
+                + self:GetRuneTitleFontSize(rune, self.PanelRuneHeight)
         end
         return 26
     end
@@ -1065,12 +1057,11 @@ end
 
 -- 开发测试：第 1 回合固定**三选一**，展示 OpeningTestRuneIds 指定的三张符文。候选直接由符文模板
 -- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
--- 本轮名单：一言九鼎（棱彩·协议进度）+ 万象天引（苏联磁力奇点协议）+ 炽燃利息（死亡发钱）。
 -- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
 HextechRune.OpeningTestRuneIds = {
-    "prismatic_nine_words",      -- 一言九鼎：+9 协议点、解锁 5 层协议（见 16_cryo_satellite.lua）
-    "prismatic_myriad_pull",     -- 万象天引：发苏联「磁力奇点」协议（符文侧，不解锁信标伊尔按钮）
-    "gold_combustion_interest",  -- 炽燃利息：敌方单位死亡按经济倍率发钱（17_death_triggers.lua）
+    "prismatic_scope",              -- 万能瞄准镜：五字带兵种的两行标题，用来核对 14 档字号是否与轻语一致
+    "prismatic_chrono_raid",        -- 超时空突袭：符文专属 K 键技能（19_extra.lua，与按钮独立）
+    "prismatic_last_whisper",       -- 最后的轻语：削敌方某个兵种的护甲值（兵种见 OpeningTestUnitTypes）
 }
 
 -- 测试用目标覆盖：符文 Id → 固定目标单位模板名。只作用于开局测试卡，正式流程不受影响。
@@ -1136,7 +1127,12 @@ function HextechRune:ShowOpeningTestEvent()
                 -- 第 4 个参数跳过阵营判定：非对应阵营座席也能拿到这张卡。
                 local candidate = nil
                 if template ~= nil then
-                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, nil, true)
+                    -- 没登记的就按当前可抽兵种随机一个（正式流程与这张表无关）。
+                    local unitType = nil
+                    if template.NeedsUnitType and self.GetOpeningTestUnitType ~= nil then
+                        unitType = self:GetOpeningTestUnitType(playerIndex, template)
+                    end
+                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, unitType, true)
                     if candidate == nil then
                         candidate = self:BuildOpeningTestFallbackCandidate(template)
                     end
@@ -1778,6 +1774,10 @@ function HextechRune:OnRoundBegin(round)
     end
     -- 视距打击：还持有这张符文就每回合补 1 次伊尔信标部署次数（实现在 01_rune_pool.lua 尾部）。
     self:OnIlBeaconRoundBegin(round)
+    -- 超时空突袭（K 键版）：冷却 -1，冷却好了就把 K 键提示重新挂出来（实现在 19_extra.lua）。
+    if self.OnChronoRaidRoundBegin ~= nil then
+        self:OnChronoRaidRoundBegin(round)
+    end
     -- 单人遭遇战：开局评估一次并播报（消息区小字），此后重随不限次数；多人局不播也不放开。
     self:InitSoloUnlimitedReroll()
     -- 开发测试：开局前几回合的固定三选一必须先于正式事件判断。

@@ -20,12 +20,43 @@
 > 相关的规则改动见《地图注释说明文档》**A.89**（潘多拉只换面板可见符文、赌怪/潘多拉整局一次、
 > 奖励链预算、四选一测试事件、5 张上限的穷举结论）。
 
-> **历史（2026-12 本轮，测试态）：一言九鼎 + 万象天引 + 炽燃利息**
-> `OpeningTestRuneIds = { "prismatic_nine_words", "prismatic_myriad_pull", "gold_combustion_interest" }`
+> **历史（2026-12 最新一轮，测试态）：万能瞄准镜 + 超时空突袭（K 键版）+ 最后的轻语**
+> `OpeningTestRuneIds = { "prismatic_scope", "prismatic_chrono_raid", "prismatic_last_whisper" }`
 > （`02_event.lua`）。`OpeningTestTargetOverrides` 仍留着 `gold_ascension = "AlliedAntiInfantryVehicle"`，
 > 但名单里已经没有登神，这条对本次测试完全不生效（下次切回登神测目标时直接改名单即可）。
 >
-> - **一言九鼎** 留着不动（+9 协议点、解锁 5 层协议）。
+> **这一轮主要看卡面标题排版**：三张卡都是五字标题，改版后应当**字号 14、偏移 +26、文字左边
+> X 完全一致**（万能瞄准镜与最后的轻语都是两行标题=名字+兵种，超时空突袭是单行）。
+> 验收点：①三张卡标题视觉上一样大、一样居中；②万能瞄准镜第二行显示「载具」；③与旧版对比
+> 不再出现「瞄准镜字小 / 超时空突袭偏右」。口径见《地图注释说明文档》A.11.21 的「现状」段。
+>
+> - **万能瞄准镜**（`prismatic_scope`，棱彩 · Effect `range_prismatic`，`NeedsUnitType = true`）：
+>   兵种射程 +50％。测试卡固定兵种 = **载具**（`OpeningTestUnitTypes`，新加的一行）。
+>   验收点：①卡面第一行「万能瞄准镜」、第二行「载具」；②拿到后己方载具射程明显变长；
+>   ③该符文在 2026-12 之前字号是 10，本轮并到 14 档。
+> - **超时空突袭**（`prismatic_chrono_raid`，棱彩 · Effect `grant_chrono_raid`）：符文专属 K 键技能，
+>   与第三个按钮完全独立（不读 `g_AlliedSuperWeaponBuilt`、不碰按钮冷却表），3 回合冷却。
+>   实现在 `19_extra.lua`，K 键入口在 `ExtraCommand.lua`。
+>   验收点：①拿到后屏幕上方出现「按'K'键发动超时空突袭」；②按 K → 消息区出现「使用超时空突袭」、
+>   听到超时空音效、本方坦克被空投到中央；③按钮置灰/高亮状态**完全不受影响**（两套冷却独立）；
+>   ④放完提示消失，第 3 个回合开始后重新出现；⑤同一帧连点 K 只放一次。见《地图注释说明文档》A.101.1。
+> - **最后的轻语**（`prismatic_last_whisper`，棱彩 · Effect `last_whisper`，`NeedsUnitType = true`）：
+>   削**敌方该兵种**的护甲值（并进 `ApplyArmorToAssignment` 的换算，不逐单位挂 buff）。
+>   测试卡固定兵种 = **载具**：`19_extra.lua` 的 `HextechRune.OpeningTestUnitTypes`，
+>   由 `GetOpeningTestUnitType` 取（该兵种被禁时自动退回随机可抽兵种）。
+>   验收点：①卡面显示「…敌方载具单位…」；②拿到后打对方载具，伤害明显变高（护甲值下降）；
+>   ③其它兵种不受影响。
+> - **已注释掉**：大生产（`prismatic_mass_production`）。实测只给苏联基地车钥匙 + 解科技锁，
+>   非苏联玩家看不出降价效果，整条先从 `01_rune_pool.lua` 注释掉（`NonRepeatableRuneIds` 同名项一并注释），
+>   派发与继承链路保留。恢复时放开池条目那几行即可，见 A.101.2。
+>
+> **历史（上一轮，测试态）：一言九鼎 + 超时空突袭 + 最后的轻语**
+> `OpeningTestRuneIds = { "prismatic_nine_words", "prismatic_chrono_raid", "prismatic_last_whisper" }`
+> （一言九鼎 = +9 协议点、解锁 5 层协议，见 `16_cryo_satellite.lua`）。
+>
+> **历史（上上轮，测试态）：一言九鼎 + 万象天引 + 炽燃利息**
+> `OpeningTestRuneIds = { "prismatic_nine_words", "prismatic_myriad_pull", "gold_combustion_interest" }`。
+>
 > - **万象天引**（`prismatic_myriad_pull`，金 · Effect `grant_magnetic_singularity`）：发苏联
 >   「磁力奇点」协议 —— 走 `16_cryo_satellite.lua` 的 `GrantProtocolToPlayer`（地图外钥匙基地 +
 >   `PLAYER_LOCK_PLAYER_TECH` 解科技锁 + `PLAYER_GRANT_SPECIAL_POWER`）。**这是符文侧的获取**，

@@ -161,23 +161,22 @@ HextechRune.RunePool = {
     { Id = "silver_recycler", Rarity = 3, NameKey = "hextech.rune.recycler.name",
         DescKey = "hextech.rune.recycler.desc", Effect = "recycler",
         Icon = "Button_AlliedSalvageShip" },
-    -- 工厂维护（银·K 键技能）：拿钱换 90 秒禁造，可反复用。K 键三张两两互斥，
-    -- 另两张是湮灭炸弹 / 视距打击（下面黄金段），三处都要互相登记。
+    -- 工厂维护（银·K 键技能）：拿钱换 90 秒禁造，可反复用。K 键各自互斥，
     { Id = "silver_factory_maintenance", Rarity = 3,
         NameKey = "hextech.rune.factory_maintenance.name",
         DescKey = "hextech.rune.factory_maintenance.desc",
         Effect = "grant_factory_maintenance",
-        ExclusiveRuneIds = { gold_oblivion_bomb = true, gold_los_strike = true },
+        ExclusiveRuneIds = { gold_oblivion_bomb = true, gold_los_strike = true,
+            prismatic_chrono_raid = true },
         Icon = "Portrait_CelestialForkLiftVehicle" },
 
     -- 黄金
-    -- K 键符文三张两两互斥：湮灭炸弹 / 视距打击 / 工厂维护（银）共用 K，
-    -- 选到其中一张后本局另外两张不再入池
-    -- （BuildFilteredPool 里按 ExclusiveRuneIds 判，点击时 02_event 再拦一次）。
+    -- 选到其中一张后本局另外的K键不再入池
     { Id = "gold_oblivion_bomb", Rarity = 2,
         NameKey = "hextech.rune.oblivion_bomb.name",
         DescKey = "hextech.rune.oblivion_bomb.desc", Effect = "grant_oblivion_bomb",
-        ExclusiveRuneIds = { gold_los_strike = true, silver_factory_maintenance = true },
+        ExclusiveRuneIds = { gold_los_strike = true, silver_factory_maintenance = true,
+            prismatic_chrono_raid = true },
         Icon = "Button_PlayerPower_Telekenetic" },
     -- 视距打击：每回合 +1 次「伊尔信标」部署次数，按 K 放出携带轰炸信标的伊尔攻击机。
     -- 苏联专属（RequiredFaction = 2）：伊尔是苏联机型，别的阵营拿了也放不出对应单位。
@@ -186,7 +185,7 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.los_strike.desc", Effect = "grant_il_beacon",
         RequiredFaction = 2,
         ExclusiveRuneIds = { gold_oblivion_bomb = true,
-            silver_factory_maintenance = true },
+            silver_factory_maintenance = true, prismatic_chrono_raid = true },
         Icon = "Button_SovietAntiGroundAttacker" },
     -- 烧福瑞：只对敌方步兵生效（禁步兵时对面没有步兵，整张下架）。
     { Id = "gold_burn_furry", Rarity = 1,
@@ -359,6 +358,22 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.broadband_jamming.desc", Effect = "broadband_jamming",
         NeedsUnitType = true,
         Icon = "Upgrade_AlliedAircraftCarrierDrone" },
+    -- 棱彩·超时空突袭：照搬盟军第三个按钮上的「超时空突袭」（同图标同侧脚本），
+    -- 做成符文专属的 K 键技能，与按钮完全独立（各算各的冷却、互不影响）。非盟军阵营才能抽到（盟军自己已经有那个按钮）；
+    { Id = "prismatic_chrono_raid", Rarity = 1,
+        NameKey = "hextech.rune.chrono_raid.name",
+        DescKey = "hextech.rune.chrono_raid.desc", Effect = "grant_chrono_raid",
+        ExcludedFaction = 1,
+        ExclusiveRuneIds = { gold_oblivion_bomb = true, gold_los_strike = true,
+            silver_factory_maintenance = true },
+        Icon = "AUA_Aegis_Shield" },
+    -- 2026-12 实测：光给苏联基地车 key 可能不够（非苏联玩家拿到后没实际降价效果），
+    -- 先整条注释掉不上线；要恢复就把下面这一段和 NonRepeatableRuneIds 里的同名项一起放开。
+    -- { Id = "prismatic_mass_production", Rarity = 1,
+    --     NameKey = "hextech.rune.mass_production.name",
+    --     DescKey = "hextech.rune.mass_production.desc", Effect = "grant_mass_production",
+    --     ExcludedFaction = 2,
+    --     Icon = "Button_PlayerPower_MassProduction" },
     -- 潘多拉魔盒：把**当前槽位**的符文全部替换成随机棱彩符文。
     { Id = "prismatic_pandora_box", Rarity = 1,
         NameKey = "hextech.rune.pandora_box.name",
@@ -599,6 +614,10 @@ HextechRune.NonRepeatableRuneIds = {
     prismatic_nine_words = true,
     -- 潘多拉魔盒：整槽符文一次性换成随机棱彩，第二份再换一次等于白送整池，故唯一。
     prismatic_pandora_box = true,
+    -- 超时空突袭：一套 K 键技能 + 一份冷却，第二份没有任何额外作用，故唯一。
+    prismatic_chrono_raid = true,
+    -- 大生产：协议解锁类（同上面那批协议符文），第二份只会把科技锁再解一次。
+    -- prismatic_mass_production = true,   -- 与池条目一起暂不启用（实测可能不光需要苏联基地车 key）
     -- prismatic_tesla_air_assault = true, -- 磁暴突袭符文：暂不启用
 }
 
@@ -1518,16 +1537,38 @@ function HextechRune:GetRuneCompactTitle(rune)
     return name
 end
 
--- 标题字号随卡片尺寸同比缩放；较长的三档瞄准镜额外缩小。
+-- 五字单行标题（超时空突袭 / 潘多拉魔盒 / 变形重组器 / 升级重组器 / 泰坦的坚决 /
+-- 秒速五厘米 / 火箭飞行兵）—— 与带兵种版共用 14 档。
+function HextechRune:IsSingleLineFiveCharTitle(rune)
+    if rune == nil then
+        return false
+    end
+    -- 虚幻武器的假符文卡（标题是单位名）不参与：它的居中另有独立分支，别跟着动。
+    if rune.Effect == "illusory_card" then
+        return false
+    end
+    if self.GetRuneCompactTitle == nil or self.GetTextMaxCharacterCount == nil then
+        return false
+    end
+    local title = self:GetRuneCompactTitle(rune)
+    if title == nil then
+        return false
+    end
+    if strfind(title, "\n") ~= nil then
+        return false
+    end
+    return self:GetTextMaxCharacterCount(title) == 5
+end
+
+-- 标题字号随卡片尺寸同比缩放。
 function HextechRune:GetRuneTitleFontSize(rune, cardSize)
     local baseSize = 16
     -- 虚幻武器的单位卡不做任何特殊化：字号与居中分档完全走符文卡那一套。
-    if rune ~= nil and (rune.Effect == "range_silver" or rune.Effect == "range_gold"
-        or rune.Effect == "range_prismatic") then
-        baseSize = 10
-    elseif rune ~= nil and rune.Effect == "broadband_jamming" then
+    if rune ~= nil and rune.Effect == "broadband_jamming" then
         baseSize = 12
     elseif rune ~= nil and rune.UnitType ~= nil then
+        baseSize = 14
+    elseif self:IsSingleLineFiveCharTitle(rune) then
         baseSize = 14
     end
     local result = floor(baseSize * cardSize / 200)

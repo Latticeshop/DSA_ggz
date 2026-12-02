@@ -115,7 +115,8 @@ if not g_HextechGoliathModifier then
     }, 1)
 end
 if not g_HextechEnemyRangeX065Modifier then
-    g_HextechEnemyRangeX065Modifier = exAttributeModifierCreate({ RANGE = 0.65 }, 1)
+    g_HextechEnemyRangeX065Modifier = exAttributeModifierCreate(
+        { RANGE = 0.65, VISION = 0.65 }, 1)
 end
 
 -- 全频段阻塞干扰只处理战斗单位；神圣干预则同时包含单位和建筑。
@@ -1236,6 +1237,10 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     hunt_rhythm = true,
     -- 百虎上将 / 致命节奏：效果由各自的整批扫描负责（同以战养战），不逐单位挂。
     five_tiger_generals = true, lethal_tempo = true,
+    -- 超时空突袭：K 键技能（19_extra.lua），与第三个按钮完全独立，不逐单位挂载。
+    grant_chrono_raid = true,
+    -- 大生产：纯被动协议，只挂钥匙基地 + 解科技锁，不逐单位挂载。
+    grant_mass_production = true,
 }
 
 -- 给本次刚登记的新单位应用其归属玩家的全部持续符文。
@@ -1539,6 +1544,9 @@ function HextechRune:OnRuneChosen(playerIndex, rune)
     elseif rune.Effect == "grant_mass_production" then
         -- 大生产是纯被动协议（没有技能按钮），不查 ProtocolGrants 表，
         self:GrantMassProduction(playerIndex)
+    elseif rune.Effect == "grant_chrono_raid" then
+        -- 超时空突袭（K 键技能）：拿到的那一刻只把提示挂出来，实现在 19_extra.lua。
+        self:OnChronoRaidChosen(playerIndex)
     elseif rune.Effect == "grant_free_trade" then
         -- 自由贸易同属被动协议（没有技能按钮、不用基地车），走它自己的授予以复用协议流程。
         self:GrantFreeTrade(playerIndex)

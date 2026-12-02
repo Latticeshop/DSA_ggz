@@ -18,7 +18,40 @@ CashRewardPurchaseTech = FastHash('Purchase_PlayerTech_Soviet_ProductionKickback
 -- 原生协议本身不动，这里只是多送一个协议技能；买协议与拿到科技都算一次获取，故两个 hash 都收。
 MagneticSingularityTech = FastHash('PlayerTech_Soviet_MagneticSingularity')
 MagneticSingularityPurchaseTech = FastHash('Purchase_PlayerTech_Soviet_MagneticSingularity')
+-- 帝国「机械化组装」（最底层协议，PlayerTech_ProductionBonus_Japan）与「天皇协议3级」：
+ProductionBonusJapanPurchase = FastHash('Purchase_PlayerTech_ProductionBonus_Japan')
+JapanEmperorsRage3Tech = FastHash('PlayerTech_Japan_EmperorsRage_Rank3')
+JapanEmperorsRage3PurchaseTech = FastHash('Purchase_PlayerTech_Japan_EmperorsRage_Rank3')
+-- 帝国全体坦克护盾技能（第三个按钮）的解锁标志，由天皇协议3级置位。
+g_JapanShieldGet = g_JapanShieldGet or {}
+-- 机械化组装：每回合开始给自己发一笔资金，判定用既有的 g_ProductionBonus_JapanGet（同一条协议的持有标志）。
 exTogglePlayerGetTechEvent(1)
+
+-- 机械化组装每回合发的钱（0.5 倍 1000 / 1 倍 1500 / 1.5 倍 2000 / 2 倍 3000，按 exModeGetCheatMultiplier 现取）。
+g_JapanAssemblyIncomeFallback = { [0.5] = 1000, [1] = 1500, [1.5] = 2000, [2] = 3000 }
+function GetJapanAssemblyIncome()
+    if HextechRune ~= nil and HextechRune.GetFactoryMaintenanceMoney ~= nil then
+        return HextechRune:GetFactoryMaintenanceMoney()
+    end
+    local matched = g_JapanAssemblyIncomeFallback[exModeGetCheatMultiplier()]
+    if matched ~= nil then
+        return matched
+    end
+    return 1500
+end
+
+-- 回合开始结算（由 huihe/spawn_0.lua 的 RoundLuaManager.CallOnEveryRoundBegin 调用）。
+function PayJapanAssemblyIncome()
+    if g_ProductionBonus_JapanGet == nil then
+        return
+    end
+    local income = GetJapanAssemblyIncome()
+    for i = 1, 8, 1 do
+        if g_ProductionBonus_JapanGet[i] == 1 then
+            ExecuteAction("PLAYER_GIVE_MONEY", "Player_" .. i, income)
+        end
+    end
+end
 
 PlayerSideName = Localization.map("player_side_name")
 Localization.on_language_changed(function()
@@ -95,10 +128,27 @@ function onPlayerGetTechEvent(playerName, techInstanceId)
     elseif techInstanceId == ProductionBonus then
         ExecuteAction("CREATE_NAMED_ON_TEAM_AT_WAYPOINT", 'PlayerA_' .. i, 'AlliedWallPiece', computerPlayer .. '/team' .. computerPlayer, "jiaoyidian")
         exMessageAppendToMessageArea(Localization.get("upgrade.tech.production_bonus_allied", sideName, i))
-    elseif techInstanceId == PlayerTech_ProductionBonus_JapanId then
-        exMessageAppendToMessageArea(Localization.get("upgrade.tech.production_bonus_japan", sideName, i));
+    elseif techInstanceId == PlayerTech_ProductionBonus_JapanId
+        or techInstanceId == ProductionBonusJapanPurchase then
+        local assemblyIncome = GetJapanAssemblyIncome()
+        exMessageAppendToMessageArea(Localization.get(
+            "upgrade.tech.production_bonus_japan", sideName, i, assemblyIncome));
         g_ProductionBonus_JapanGet[g_PlayerNameToIndex[playerName]] = 1
-        CenterTopBtnFunc_UpdatePlayer3rdButton(i)
+        g_ProductionBonus_JapanGet[i] = 1
+    elseif techInstanceId == JapanEmperorsRage3Tech
+        or techInstanceId == JapanEmperorsRage3PurchaseTech then
+        -- 天皇协议3级：全体坦克护盾技能从机械化组装挪到这里，解锁第三个按钮。
+        if g_JapanShieldGet == nil then
+            g_JapanShieldGet = {}
+        end
+        if g_JapanShieldGet[i] ~= 1 then
+            g_JapanShieldGet[i] = 1
+            exMessageAppendToMessageArea(Localization.get(
+                "upgrade.tech.japan_emperors_rage3", sideName, i))
+            if CenterTopBtnFunc_UpdatePlayer3rdButton ~= nil then
+                CenterTopBtnFunc_UpdatePlayer3rdButton(i)
+            end
+        end
     elseif techInstanceId == PlayerTech_ProductionBonus_SovietId then
         exMessageAppendToMessageArea(Localization.get("upgrade.tech.production_bonus_soviet", sideName, i));
         g_ProductionBonus_SovietGet[g_PlayerNameToIndex[playerName]] = 1

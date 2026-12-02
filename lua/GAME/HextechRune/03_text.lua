@@ -65,6 +65,13 @@ g_LocalizationExtraText = {
     ["hextech.rune.factory_maintenance.desc"] = { zh = "获得工厂维护技能：立即获得%d资金且无法进行任何生产操作90秒。", en = "Gain the Factory Maintenance skill：instantly gain %d credits and lose all production for 90 seconds." },
     ["hextech.factory_maintenance.hotkey_hint"] = { zh = "按'K'键进行'工厂维护'并获得%d资金", en = "Press 'K' for Factory Maintenance and gain %d credits" },
     ["hextech.factory_maintenance.used"] = { zh = "$p%dName启动了工厂维护：90秒内无法生产", en = "$p%dName started Factory Maintenance：no production for 90s" },
+    -- 超时空突袭（符文版 · K 键）：照搬盟军第三个按钮的技能，冷却同为 3 回合。
+    ["hextech.rune.chrono_raid.name"] = { zh = "超时空突袭", en = "Chrono Raid" },
+    ["hextech.rune.chrono_raid.desc"] = { zh = "获得'超时空突袭'技能，冷却为 3 回合。", en = "Gain the Chrono Raid skill. Press 'K' to use it. 3-round cooldown." },
+    ["hextech.chrono_raid.hotkey_hint"] = { zh = "按'K'键发动超时空突袭", en = "Press 'K' for Chrono Raid" },
+    -- 大生产（符文版）：纯被动协议，只给协议本体 + 钥匙基地，没有技能按钮。
+    ["hextech.rune.mass_production.name"] = { zh = "大生产", en = "Mass Production" },
+    ["hextech.rune.mass_production.desc"] = { zh = "获得大生产协议。", en = "Gain the Mass Production protocol." },
     ["hextech.rune.burn_furry.name"] = { zh = "烧福瑞", en = "Burning Furry" },
     ["hextech.rune.burn_furry.desc"] = { zh = "回合开始时，将敌方 %d％ 的步兵变成警犬或战熊。", en = "At the start of each round, %d％ of enemy infantry become police dogs or war bears." },
     ["hextech.rune.spawn_alien.name"] = { zh = "生异形", en = "Xenomorph" },
