@@ -355,6 +355,29 @@ if yaoguangIndex ~= nil then
     g_UnitNameToUnitIndex["CelestialAdvanceAircraftTech4_Enhanced"] = yaoguangIndex
     g_UnitNameToUnitIndex[FastHash("CelestialAdvanceAircraftTech4_Enhanced")] = yaoguangIndex
 end
+-- ===== 超级要塞：核心 + 全部形态共享同一个自走棋计数槽（第 135 格）=====
+-- 一个逻辑单位对应 4 个模板：核心（凭证）、空中要塞、历史空中模板、大头轰炸形态。
+local gigaSlotIndex = g_UnitNameToUnitIndex["JapanGigaFortressShipEgg"]
+g_GigaFortressUnitNames = {
+    "JapanGigaFortressShipEgg",
+    "JapanFortressShip",
+    "JapanGigaFortressShip",
+    "JapanGigaFortress_Land",
+}
+g_GigaFortressNameToSlot = {}
+if gigaSlotIndex ~= nil then
+    FilterLIST[gigaSlotIndex] = CreateObjectFilter({
+        Rule="ANY",
+        Relationship="SAME_PLAYER",
+        IncludeThing = g_GigaFortressUnitNames
+    })
+    for gigaNameIndex = 1, getn(g_GigaFortressUnitNames), 1 do
+        local gigaName = g_GigaFortressUnitNames[gigaNameIndex]
+        g_UnitNameToUnitIndex[gigaName] = gigaSlotIndex
+        g_UnitNameToUnitIndex[FastHash(gigaName)] = gigaSlotIndex
+        g_GigaFortressNameToSlot[gigaName] = gigaSlotIndex
+    end
+end
 g_BanModeInfantry = g_BanModeInfantry or 0
 g_BanModeVehicle = g_BanModeVehicle or 0
 g_BanModeAir = g_BanModeAir or 0
@@ -711,6 +734,8 @@ function unitgetcountanddelet (playindex)
                         actualUnitIndex = HextechRune:ResolveCollectedUnitIndex(
                             playindex, actualUnitIndex)
                     end
+                    local gigaSlot = g_UnitNameToUnitIndex["JapanGigaFortressShipEgg"]
+                    local isGigaSlot = (gigaSlot ~= nil and actualUnitIndex == gigaSlot)
                     -- 检查箱子单位
                     local producer = ObjectGetProducerObject(unitId)
                     local isProducedUnit = producer ~= nil
@@ -718,6 +743,7 @@ function unitgetcountanddelet (playindex)
                         and g_PureDrawProducedUnitIds[unitId] then
                         isProducedUnit = true
                     end
+                    -- 这一条**不**跟着 isGigaSlot 跳过：箱子单位账只管「它是从箱子/抽卡到货的」
                     if not isProducedUnit then
                         -- 没有生产者的单位，说明是箱子单位
                         CRATEUNITCOUNT[playindex][actualUnitIndex] = CRATEUNITCOUNT[playindex][actualUnitIndex] + 1
@@ -726,11 +752,7 @@ function unitgetcountanddelet (playindex)
                     if g_PureDrawProducedUnitIds ~= nil then
                         g_PureDrawProducedUnitIds[unitId] = nil
                     end
-                    -- 超级要塞核心：船厂生产的那只已经由创建事件（UnitCreate.lua 的 UnitCountFunc
-                    -- 无生产者凭证（符文赠送等）仍由本扫描记账，两条路径天然不重叠（见附录 D.20）。
-                    local gigaEggSlot = g_UnitNameToUnitIndex["JapanGigaFortressShipEgg"]
-                    local skipCount = (gigaEggSlot ~= nil and unitindex == gigaEggSlot and isProducedUnit)
-                    if not skipCount then
+                    if not isGigaSlot then
                         ANYUNITCOUNT[playindex] = ANYUNITCOUNT[playindex] + 1
                         UNITCOUNT[playindex][actualUnitIndex] = UNITCOUNT[playindex][actualUnitIndex] + 1
                         unitCapBatchCount = unitCapBatchCount + 1

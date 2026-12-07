@@ -1059,7 +1059,9 @@ end
 -- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
 -- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
 HextechRune.OpeningTestRuneIds = {
-    "prismatic_scope",              -- 万能瞄准镜：五字带兵种的两行标题，用来核对 14 档字号是否与轻语一致
+    -- 2026-12：测试目标换成「超级要塞」——验证核心入池只算 1 只、且要塞全形态都按
+    -- 单位池第 135 格回收（见 LUABOX/UNITCOUNTERINI_0.lua 的 gigaSlot 段）。
+    "silver_giga_fortress",         -- 超级要塞：赠送 1 个核心（JapanGigaFortressShipEgg）
     "prismatic_chrono_raid",        -- 超时空突袭：符文专属 K 键技能（19_extra.lua，与按钮独立）
     "prismatic_nine_words",         -- 一言九鼎：+9 协议点 + 解锁 5 层协议（快速解锁协议树做协议测试）
 }

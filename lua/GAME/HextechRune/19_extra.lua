@@ -68,7 +68,11 @@ function HextechRune:BuildFilteredPool(playerIndex, rarity)
                 or self:GetGrantSlotFormalSelectionCount(playerIndex)
                     < rune.ExcludeFromFormalSelectionCount)
             -- 与已持有的符文互斥时同样不发（顺手的事 × 赌怪，避免单人整局超过 5 张）。
-            and not self:IsRuneExclusiveBlocked(playerIndex, rune) then
+            and not self:IsRuneExclusiveBlocked(playerIndex, rune)
+            -- 资金门槛：判的是**抽卡这一刻**的现金（潘多拉魔盒要求 ≥ 5000），不够就整张不进池。
+            and (rune.RequiresPlayerMoney == nil
+                or (self.GetPlayerCurrentMoney ~= nil
+                    and self:GetPlayerCurrentMoney(playerIndex) >= rune.RequiresPlayerMoney)) then
             if rune.NeedsUnitTypePair then
                 -- 等价交换这一类：兵种对在候选里定死，一次事件只出 1 个候选，
                 -- 不像普通兵种符文那样把每个兵种各展开一份（否则会霸占整个棱彩池）。
@@ -268,8 +272,8 @@ function HextechRune:FindRuneById(runeId)
 end
 
 HextechRune.OpeningTestUnitTypes = {
-    -- 2026-12 这轮测试卡组是「万能瞄准镜 / 超时空突袭 / 一言九鼎」，只有瞄准镜带兵种；
-    prismatic_scope = "vehicle",          -- 万能瞄准镜：己方载具射程 +50%
+    -- 2026-12 这轮测试卡组是「超级要塞 / 超时空突袭 / 一言九鼎」，三张都不带兵种；
+    -- 上一轮用过的「万能瞄准镜」留档：prismatic_scope = "vehicle"（己方载具射程 +50%）。
 }
 
 -- 取测试卡兵种：表里登记了就用登记值（该兵种被禁时自动跳过），没登记就在当前可抽兵种里随机一个。

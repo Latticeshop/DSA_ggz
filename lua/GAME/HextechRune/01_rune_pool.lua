@@ -248,10 +248,12 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.frost_zone.desc", Effect = "grant_cryo_satellite",
         Icon = "Button_PlayerPower_CryoSatellite3" },
     -- 协议授予·金·八门金锁：神州「八门金锁3级」。
-    { Id = "gold_em_suppress", Rarity = 2,
-        NameKey = "hextech.rune.em_suppress.name",
-        DescKey = "hextech.rune.em_suppress.desc", Effect = "grant_celestial_em_suppress",
-        Icon = "CelestialEMSuppressField_Lv3" },
+    -- 2026-12 用户要求：**符文**整条下架
+    -- 要恢复就把下面这一段和 NonRepeatableRuneIds 里的同名项一起放开。
+    -- { Id = "gold_em_suppress", Rarity = 2,
+    --     NameKey = "hextech.rune.em_suppress.name",
+    --     DescKey = "hextech.rune.em_suppress.desc", Effect = "grant_celestial_em_suppress",
+    --     Icon = "CelestialEMSuppressField_Lv3" },
     { Id = "gold_fortified", Rarity = 2, NameKey = "hextech.rune.fortified.name",
         DescKey = "hextech.rune.fortified.desc", Effect = "fortified",
         Icon = "Button_CelestialAntiVehicleInfantry_Skill" },
@@ -358,9 +360,9 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.broadband_jamming.desc", Effect = "broadband_jamming",
         NeedsUnitType = true,
         Icon = "Upgrade_AlliedAircraftCarrierDrone" },
-    -- 棱彩·超时空突袭：照搬盟军第三个按钮上的「超时空突袭」（同图标同侧脚本），
+    -- 金·超时空突袭：照搬盟军第三个按钮上的「超时空突袭」（同图标同侧脚本），
     -- 做成符文专属的 K 键技能，与按钮完全独立（各算各的冷却、互不影响）。非盟军阵营才能抽到（盟军自己已经有那个按钮）；
-    { Id = "prismatic_chrono_raid", Rarity = 1,
+    { Id = "prismatic_chrono_raid", Rarity = 2,
         NameKey = "hextech.rune.chrono_raid.name",
         DescKey = "hextech.rune.chrono_raid.desc", Effect = "grant_chrono_raid",
         ExcludedFaction = 1,
@@ -375,11 +377,13 @@ HextechRune.RunePool = {
     --     ExcludedFaction = 2,
     --     Icon = "Button_PlayerPower_MassProduction" },
     -- 潘多拉魔盒：把**当前槽位**的符文全部替换成随机棱彩符文。
+    -- 满足 5000 只是「有机会抽到」，不是「满足就必发」——进池后仍要走随机无放回抽取；
     { Id = "prismatic_pandora_box", Rarity = 1,
         NameKey = "hextech.rune.pandora_box.name",
         DescKey = "hextech.rune.pandora_box.desc", Effect = "pandora_box",
         ExcludeOnFirstFormalSelection = true,
         ExcludeFromFormalSelectionCount = 3,
+        RequiresPlayerMoney = 5000,
         Icon = "CelestialMinerUnpack" },
     -- 太空电梯：苏联「磁力卫星3级」协议（协议分档，技能名按 ProtocolEnum 的 Lvl3 档）。
     { Id = "prismatic_space_elevator", Rarity = 1,
@@ -606,7 +610,8 @@ HextechRune.NonRepeatableRuneIds = {
     gold_frost_zone = true,
     silver_emperors_rage = true,
     silver_balloon_bomb = true,
-    gold_em_suppress = true,
+    -- 八门金锁：符文已整条注释下架，这里跟着一起注释；恢复时两处一起放开。
+    -- gold_em_suppress = true,
     silver_solar_laser_sweep = true,
     -- AT立场：兵种版按 OwnershipId 判重（Id:UnitType），载具与舰船各自独立占位。
     gold_at_field = true,

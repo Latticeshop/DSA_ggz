@@ -1256,13 +1256,14 @@ function RequestNanoMaintainHive(playerIndex)
     ExecuteAction("CREATE_OBJECT", 'JapanNanoMaintainHive', sideAIPlayer .. "/team" .. sideAIPlayer, positions, 0)
     for j = 1, 4, 1 do
         g_CelestialEngineerRepairDroneIndex = g_CelestialEngineerRepairDroneIndex + 1;
-        ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "CelestialEngineerRepairDroneLv3" .. tostring(g_CelestialEngineerRepairDroneIndex),
+        -- 到期删除**只按这个名字删自己这一盏**，既不是"场上全部"，也不是"按阵营删本侧全部"。
+        local droneName = "CelestialEngineerRepairDroneLv3" .. tostring(g_CelestialEngineerRepairDroneIndex)
+        ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", droneName,
                 "CelestialEngineerRepairDroneLv3",
                 sideAIPlayer .. "/team" .. sideAIPlayer, position2[j], 0)
-        local object = GetObjectByScriptName("CelestialEngineerRepairDroneLv3" .. tostring(g_CelestialEngineerRepairDroneIndex))
-        SchedulerModule.delay_call(function(objectId)
-            ExecuteAction("NAMED_DELETE", GetObjectById(objectId))
-        end, 450, {ObjectGetId(object)})
+        SchedulerModule.delay_call(function(name)
+            ExecuteAction("NAMED_DELETE", name)
+        end, 450, {droneName})
     end
 
     g_PushSkillClickHistory(playerIndex, RequestNanoMaintainHive)

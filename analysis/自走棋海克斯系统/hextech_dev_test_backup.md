@@ -1,15 +1,16 @@
 # 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
 > **最新状态：源码里又贴回来了（2026-12 本轮测试态，未发版）。**
-> 本轮卡组 = **万能瞄准镜 + 超时空突袭（K 键版） + 一言九鼎**
-> `OpeningTestRuneIds = { "prismatic_scope", "prismatic_chrono_raid", "prismatic_nine_words" }`
-> —— 即把上一轮的「最后的轻语」换成「一言九鼎」，用来一口气 +9 协议点 / 开 5 层协议，
-> 验证侦查扫描等协议流程（换回来只需把第三项改回 `prismatic_last_whisper`，
-> `19_extra.lua` 的 `OpeningTestUnitTypes` 里轻语那行一直留着）。
+> 本轮卡组 = **超级要塞 + 超时空突袭（K 键版） + 一言九鼎**
+> `OpeningTestRuneIds = { "silver_giga_fortress", "prismatic_chrono_raid", "prismatic_nine_words" }`
+> —— 把上一轮的「万能瞄准镜」换成「超级要塞」，用来复现「拿符文后兵表冒出两只超级要塞」
+> 并验证要塞全形态回收（见 `地图注释说明文档.md` D.22）。
+> 三张测试卡都不带兵种，所以 `19_extra.lua` 的 `OpeningTestUnitTypes` 现在是空表，
+> 上一轮那行 `prismatic_scope = "vehicle"` 只留作注释存档。
 > **发版前仍需整段删除**，判据同下（`grep` 无输出）；删除后 `02_event.lua` 体积约 59567 B。
 >
-> 本轮贴回后的实际体积：`02_event.lua` payload **63784 B**（`sync_scriptsdata.py` 自动去注释后，
-> 上限 65536 B，**余量仅 1752 B**）、`19_extra.lua` 18601 B（余 46935 B）。
+> 本轮贴回后的实际体积：`02_event.lua` payload **63792 B**（`sync_scriptsdata.py` 自动去注释后，
+> 上限 65536 B，**余量仅 1744 B**）、`19_extra.lua` 约 18.6 KB（余 46 KB）。
 > 也就是说这轮测试态下 `02_event.lua` 几乎吃满预算，别往这个节点再加东西；删掉开局测试段即可回血。
 >
 > 上一版（发版态）记录：**已删除**，最后验证通过的版本是**四选一**，四张候选是
