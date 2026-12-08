@@ -4,7 +4,7 @@ function PureDrawOnCrateSeedBorn(createdObjId, createdObjInstanceId, ownerPlayer
     local x, y, z = ObjectGetPosition(createdObjId)
     -- 系统空投在生成前预登记对象 ID，因此不会进入玩家自定义抽卡检测。
     local isAirdrop = g_PureDrawAirdropCrateIds[createdObjId] == true
-    local trackCrate = g_DrawMode == 2 and not isAirdrop
+    local trackCrate = (g_DrawMode == 1 or g_DrawMode == 2) and not isAirdrop
     if trackCrate then
         local roll = GetRandomNumber()
         local listIndex = getn(g_PureDrawTrackedCrateList) + 1
@@ -32,7 +32,7 @@ end
 function PureDrawOnPhysicalCrateBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
     local x, y, z = ObjectGetPosition(createdObjId)
     local isAirdrop = g_PureDrawAirdropCrateIds[createdObjId] == true
-    local trackCrate = g_DrawMode == 2 and not isAirdrop
+    local trackCrate = (g_DrawMode == 1 or g_DrawMode == 2) and not isAirdrop
     if trackCrate then
         local roll = GetRandomNumber()
         local listIndex = getn(g_PureDrawTrackedCrateList) + 1

@@ -176,13 +176,9 @@ function BtnChoiceDialogEventFunc_GetTowerPrice(playerIndex, basePrice)
     return basePrice
 end
 
--- 交易市场买塔成功后的队内播报，
+-- 交易市场买塔成功后的队内播报。
 function BtnChoiceDialogEventFunc_BroadcastMarketTowerBought(playerIndex, towerNameKey)
-    local sideName = Localization.get("side.devil")
-    if g_IsAngelSeat(playerIndex) then
-        sideName = Localization.get("side.angel")
-    end
-    local message = Localization.get("market.tower.bought", sideName, playerIndex,
+    local message = Localization.get("market.tower.bought", playerIndex,
         Localization.get(towerNameKey))
     g_BroadcastToSideSeats(playerIndex, message, 10)
 end
@@ -333,7 +329,13 @@ function BtnChoiceDialogEventFunc_ShowMarketDialog(playerIndex)
         if g_IsAngelSeat(playerIndex) then
             investedMax, investedMoney = angel_max, angel_money
         end
-        self.Title = Localization.get("market.title_with_investment", investedMax, investedMoney)
+        -- 开着投资功能才把「投资金额(上限)」补上去。
+        if g_EnableHextechRune == 1 then
+            self.Title = Localization.get("market.title")
+        else
+            self.Title = Localization.get("market.title_with_investment", investedMax,
+                investedMoney)
+        end
 
         -- 转账目标只列「本侧实际有人」的队友：空位没有玩家，不该出转账项（也不该能转钱进去）。
         -- 名单顺序沿用座位表，选项数会随实到人数变化，点击序号由 OnChoice 按 getn 顺延。
@@ -383,7 +385,12 @@ function BtnChoiceDialogEventFunc_ShowMarketDialog(playerIndex)
                 autoTransferText = Localization.get("market.auto_transfer.off")
             end
             tinsert(choices, autoTransferText)
-            tinsert(choices, nextInvestmentText)
+            -- 海克斯模式下这一行换成「2500购买锻造器」：市场页已经排满，两者互斥
+            if g_EnableHextechRune == 1 then
+                tinsert(choices, Localization.get("market.forge.buy"))
+            else
+                tinsert(choices, nextInvestmentText)
+            end
             tinsert(choices, Localization.get("market.more_defense_buildings"))
             tinsert(choices, Localization.get("market.back_to_battle"))
             self.Choices = choices
@@ -431,6 +438,18 @@ function BtnChoiceDialogEventFunc_ShowMarketDialog(playerIndex)
             -- 自动转账开关（文案在 RefreshData 里按当前状态切）
             g_AutoTransferToggle(self.PlayerIndex, self.PlayerName)
         elseif buttonIndex == targetCount + 2 then
+            -- 海克斯模式下这一行是「2500购买锻造器」：买成功后关掉市场面板，
+            if g_EnableHextechRune == 1 then
+                local bought = g_ForgePurchase ~= nil
+                    and g_ForgePurchase(self.PlayerIndex, self.PlayerName)
+                if bought then
+                    exHideCustomBtnChoiceDialogForPlayer(self.PlayerName)
+                    return
+                end
+                self:RefreshData()
+                ButtonChoiceDialogManager:ShowDialog(self)
+                return
+            end
             self:InvestMoney()
         elseif buttonIndex == targetCount + 3 then
             self.Page = 2

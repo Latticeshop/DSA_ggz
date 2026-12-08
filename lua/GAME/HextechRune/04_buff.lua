@@ -1241,12 +1241,18 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     grant_chrono_raid = true,
     -- 大生产：纯被动协议，只挂钥匙基地 + 解科技锁，不逐单位挂载。
     grant_mass_production = true,
+    -- 属性！/ 属性叠属性 / 属性叠属性叠属性：拿到那一刻就把锻造器次数发进队列，不逐单位挂载。
+    forge_draw = true,
 }
 
 -- 给本次刚登记的新单位应用其归属玩家的全部持续符文。
 function HextechRune:ApplyOwnedRunesToNewAssignments(assignments, sourceName,
     excludedPlayerIndex, excludedOwnershipId, typeLookup)
     typeLookup = typeLookup or self:BuildAllBattleUnitTypeLookup()
+    -- 锻造器（交易市场 2500 购买）不是符文实例，不进 PlayerOwnedRunes（附录 A.108）
+    if self.ApplyForgeBuffToAssignments ~= nil then
+        self:ApplyForgeBuffToAssignments(assignments, typeLookup)
+    end
     for playerIndex = 1, 8, 1 do
         self:EnsurePlayerRuneState(playerIndex)
         local owned = self.PlayerOwnedRunes[playerIndex]
@@ -1550,6 +1556,10 @@ function HextechRune:OnRuneChosen(playerIndex, rune)
     elseif rune.Effect == "grant_free_trade" then
         -- 自由贸易同属被动协议（没有技能按钮、不用基地车），走它自己的授予以复用协议流程。
         self:GrantFreeTrade(playerIndex)
+    elseif rune.Effect == "forge_draw" and self.GrantForgeDraws ~= nil then
+        -- 属性！/ 属性叠属性 / 属性叠属性叠属性：直接往锻造器队列里发次数，
+        -- 品质概率按玩家当前（可叠加的）权重现算，实现在 CenterTopBtnFuncExtra.lua 尾部。
+        self:GrantForgeDraws(playerIndex, rune)
     elseif self.ProtocolPointRunes[rune.Effect] ~= nil then
         -- 落墨 / 一言九鼎：拿一份发一份（协议点溢出无副作用），实现见 16_cryo_satellite.lua。
         self:GrantProtocolPointRune(playerIndex, rune)

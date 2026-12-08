@@ -983,3 +983,725 @@ function g_SatelliteSweepTick()
         end
     end
 end
+
+-- ============ 锻造器（Forge）：交易市场 2500 购买，海克斯模式顶掉「投资 100」那一行 ============
+-- 完整讲解见 analysis/地图注释说明文档.md 附录 A.108。设计口径（2026-12）：
+HextechRune = HextechRune or {}
+
+g_ForgeCost = 2500
+-- 抽品质的基础权重（白银/黄金/棱彩 = 50/40/10）。实际权重 = 这张表 + 玩家所持符文的。Weight 字段保留成文档口径，不参与计算。
+g_ForgeRarityRolls = {
+    { Rarity = 3, Weight = 50 },
+    { Rarity = 2, Weight = 40 },
+    { Rarity = 1, Weight = 10 },
+}
+-- ForgeRarityShift 偏移（属性叠属性 / 属性叠属性叠属性），见 g_ForgeGetRarityWeights。
+g_ForgeRarityBase = { 50, 40, 10 }
+-- 1 倍经济口径；Rarity 3=白银 2=黄金 1=棱彩（与 HextechRune.RarityNames 同号）。棱彩没有移速档。
+g_ForgeStatTable = {
+    [3] = { dmg = 5, as = 5, hp = 10, spd = 10, rng = 2, armor = 4, unitTier = 2 },
+    [2] = { dmg = 10, as = 10, hp = 20, spd = 20, rng = 4, armor = 10, unitTier = 3 },
+    [1] = { dmg = 20, as = 20, hp = 40, spd = 0, rng = 10, armor = 16, unitTier = 4 },
+}
+g_ForgeRarityNameKey = {
+    [3] = "market.forge.name.silver",
+    [2] = "market.forge.name.gold",
+    [1] = "market.forge.name.prismatic",
+}
+-- 属性顺序同时决定池子顺序与回收按钮上的展示顺序。
+g_ForgeStatKinds = { "dmg", "as", "hp", "spd", "rng", "armor" }
+g_ForgeStatTextKey = {
+    dmg = "market.forge.stat.damage", as = "market.forge.stat.rate_of_fire",
+    hp = "market.forge.stat.health", spd = "market.forge.stat.speed",
+    rng = "market.forge.stat.range", armor = "market.forge.stat.armor",
+}
+g_ForgeStatDescKey = {
+    dmg = "market.forge.desc.damage", as = "market.forge.desc.rate_of_fire",
+    hp = "market.forge.desc.health", spd = "market.forge.desc.speed",
+    rng = "market.forge.desc.range", armor = "market.forge.desc.armor",
+}
+g_ForgeUnitTypes = { "infantry", "vehicle", "aircraft", "navy" }
+
+-- 自定义 index 段：1000 起（200~946 已被海克斯符文页/面板/回收按钮占满）。
+g_ForgeCardBtnBase = 1000   -- 玩家 i 的第 j 张卡：1000 + (i-1)*3 + j → 1001~1024
+g_ForgeIconBtnBase = 1030   -- 同上图标按钮 → 1031~1054
+g_ForgeTextBase = 1060      -- 卡标题文字 → 1061~1084
+g_ForgeOptionsPerPage = 3
+g_ForgeCardWidth = 200
+g_ForgeCardHeight = 200
+g_ForgeCardSpacing = 30
+g_ForgeIconSize = 52
+g_ForgeCenterX = 583
+-- 比海克斯符文页整体下移 40：两页同时开着时能分辨出上面那排是符文、下面这排是锻造器。
+g_ForgeCenterY = 424
+g_ForgeTimeoutFrames = 15 * 60 * 5   -- 5 分钟（仓库惯例 15 帧 = 1 秒）
+g_ForgeModifierDuration = 9999       -- 与 HextechRune.PersistentBuffDuration 同口径
+-- 标题居中补偿（唯一调参旋钮）：GetCenteredTextLeftX 用「视觉字宽 × 字号 × 1.65」估宽，
+g_ForgeTitleCenterFactor = 0.30
+
+-- 状态：纯全局表（Lua 4.0 无闭包捕获；关面板、换回合都不丢）
+g_ForgeQueue = {}          -- [玩家] = { {Rarity=..}, ... } 待选择队列
+g_ForgeCurrent = {}        -- [玩家] = { Rarity=.., Options={..}, Token=.. } 当前展开页
+g_ForgeToken = {}          -- [玩家] = 递增令牌（超时回调靠它判断"还是不是这一页"）
+g_ForgeCardShown = {}      -- [玩家] = true：屏幕上当前摆着这一玩家的锻造器卡（关页只在此时删）
+g_ForgeStats = {}          -- [玩家][兵种] = { dmg=, as=, hp=, spd=, rng= }（已折算好的生效值）
+g_ForgeArmor = {}          -- [玩家][兵种] = 护甲点数（同样已折算）
+g_ForgePowerBatch = {}     -- [玩家] = 小电批次（nil = 0）
+g_ForgeModifierCache = {}  -- [玩家][缓存键] = { Sig=.., Modifier=.. }（数值变了才重建）
+
+function g_ForgeModeMultiplier()
+    if exModeGetCheatMultiplier == nil then
+        return 1
+    end
+    local multiplier = tonumber(exModeGetCheatMultiplier())
+    if multiplier == nil or multiplier <= 0 then
+        return 1
+    end
+    return multiplier
+end
+
+-- 1 倍表值 → 生效值（2 倍经济直接减半，表里只维护一套数字）
+function g_ForgeScaleValue(value)
+    if value == nil then
+        return 0
+    end
+    return value / g_ForgeModeMultiplier()
+end
+
+-- 百分比显示：2.5 → "2.5"、5 → "5"（去掉浮点尾巴）
+function g_ForgeFormatPercent(value)
+    if value == nil then
+        return "0"
+    end
+    local text = format("%.2f", value)
+    while strlen(text) > 1 and strsub(text, strlen(text), strlen(text)) == "0" do
+        text = strsub(text, 1, strlen(text) - 1)
+    end
+    if strsub(text, strlen(text), strlen(text)) == "." then
+        text = strsub(text, 1, strlen(text) - 1)
+    end
+    return text
+end
+
+-- 数值段：护甲是点数不带 %，其余都是百分比
+function g_ForgeValueText(kind, value)
+    if kind == "armor" then
+        return format("%d", value)
+    end
+    return g_ForgeFormatPercent(value)
+end
+
+-- 池子：6 类属性 × 当前可用兵种 + 单位卡（棱彩再 + 小电卡）。
+-- 禁兵种模式直接把整个兵种的 6 项剔掉，避免选出用不上的属性。
+function g_ForgeBuildPool(rarity)
+    local pool = {}
+    local stats = g_ForgeStatTable[rarity]
+    if stats == nil then
+        return pool
+    end
+    for unitIndex = 1, getn(g_ForgeUnitTypes), 1 do
+        local unitType = g_ForgeUnitTypes[unitIndex]
+        if BanModeIsTypeEnabled == nil or BanModeIsTypeEnabled(unitType) == 1 then
+            for kindIndex = 1, getn(g_ForgeStatKinds), 1 do
+                local kind = g_ForgeStatKinds[kindIndex]
+                local value = stats[kind]
+                if value ~= nil and value > 0 then
+                    tinsert(pool, { Kind = kind, UnitType = unitType })
+                end
+            end
+        end
+    end
+    tinsert(pool, { Kind = "unit" })
+    if rarity == 1 then
+        tinsert(pool, { Kind = "power" })
+    end
+    return pool
+end
+
+-- 从池子里抽 3 项，互不重复
+function g_ForgeDrawOptions(rarity)
+    local pool = g_ForgeBuildPool(rarity)
+    local options = {}
+    for i = 1, g_ForgeOptionsPerPage, 1 do
+        if getn(pool) == 0 then
+            break
+        end
+        local pick = HextechRune:RandomIndex(getn(pool))
+        tinsert(options, pool[pick])
+        tremove(pool, pick)
+    end
+    return options
+end
+
+function g_ForgeGetIconId(rarity)
+    if rarity == 1 then
+        return g_HextechForgePrismaticId
+    elseif rarity == 2 then
+        return g_HextechForgeGoldId
+    end
+    return g_HextechForgeSilverId
+end
+
+-- 卡面标题：属性档是两行（数值行 + 兵种行，与带兵种的符文标题同排版），单位卡单行。
+function g_ForgeOptionTitle(option, rarity)
+    local stats = g_ForgeStatTable[rarity]
+    if option.Kind == "unit" then
+        return Localization.get("market.forge.unit", format("%d", stats.unitTier))
+    elseif option.Kind == "power" then
+        return Localization.get("market.forge.power")
+    end
+    local value = g_ForgeScaleValue(stats[option.Kind])
+    return Localization.get(g_ForgeStatTextKey[option.Kind],
+        g_ForgeValueText(option.Kind, value)) .. "\n"
+        .. Localization.get("hextech.unit_type." .. option.UnitType)
+end
+
+-- 单行标签：播报 / 悬浮框第一行用（标题里带换行，不适合直接塞进一句话）
+function g_ForgeOptionLabel(option, rarity)
+    local stats = g_ForgeStatTable[rarity]
+    if option.Kind == "unit" then
+        return Localization.get("market.forge.unit", format("%d", stats.unitTier))
+    elseif option.Kind == "power" then
+        -- 卡片上固定显示 +1（这是"本次这一份"的量，不是累计批次数）
+        return Localization.get("recycle.forge.power", 1)
+    end
+    local value = g_ForgeScaleValue(stats[option.Kind])
+    return Localization.get(g_ForgeStatTextKey[option.Kind],
+        g_ForgeValueText(option.Kind, value))
+        .. Localization.get("hextech.unit_type.suffix",
+            Localization.get("hextech.unit_type." .. option.UnitType))
+end
+
+function g_ForgeOptionDesc(option, rarity)
+    local stats = g_ForgeStatTable[rarity]
+    if option.Kind == "unit" then
+        return Localization.get("market.forge.desc.unit", format("%d", stats.unitTier))
+    elseif option.Kind == "power" then
+        return Localization.get("market.forge.desc.power")
+    end
+    local value = g_ForgeScaleValue(stats[option.Kind])
+    return Localization.get(g_ForgeStatDescKey[option.Kind],
+        Localization.get("hextech.unit_type." .. option.UnitType),
+        g_ForgeValueText(option.Kind, value))
+end
+
+function g_ForgeGetCardBtnIndex(playerIndex, optionIndex)
+    return g_ForgeCardBtnBase
+        + (playerIndex - 1) * g_ForgeOptionsPerPage + optionIndex
+end
+
+function g_ForgeGetIconBtnIndex(playerIndex, optionIndex)
+    return g_ForgeIconBtnBase
+        + (playerIndex - 1) * g_ForgeOptionsPerPage + optionIndex
+end
+
+function g_ForgeGetTextIndex(playerIndex, optionIndex)
+    return g_ForgeTextBase
+        + (playerIndex - 1) * g_ForgeOptionsPerPage + optionIndex
+end
+
+-- 一张卡 = 稀有度卡框按钮 + 锻造器图标按钮 + 标题文字（与海克斯三选一同构）
+function g_ForgeCreateCard(playerIndex, optionIndex, rarity, option)
+    local playerName = "Player_" .. playerIndex
+    local btnIndex = g_ForgeGetCardBtnIndex(playerIndex, optionIndex)
+    local iconBtnIndex = g_ForgeGetIconBtnIndex(playerIndex, optionIndex)
+    local textIndex = g_ForgeGetTextIndex(playerIndex, optionIndex)
+    local title = g_ForgeOptionTitle(option, rarity)
+    local hoverDesc = g_ForgeOptionLabel(option, rarity) .. "\n"
+        .. g_ForgeOptionDesc(option, rarity)
+    local totalWidth = g_ForgeCardWidth * g_ForgeOptionsPerPage
+        + g_ForgeCardSpacing * (g_ForgeOptionsPerPage - 1)
+    local startX = g_ForgeCenterX - totalWidth / 2
+    local x = startX + (optionIndex - 1) * (g_ForgeCardWidth + g_ForgeCardSpacing)
+    local y = g_ForgeCenterY - g_ForgeCardHeight / 2 - 30
+    local frameImageId = HextechRune.RarityFrameImageIds[rarity]
+    exCreateCustomButtonForPlayer(playerName, {
+        Index = btnIndex,
+        TextureName = frameImageId,
+        Desc = hoverDesc,
+        X = x,
+        Y = y,
+        SizeX = g_ForgeCardWidth,
+        SizeY = g_ForgeCardHeight,
+        GroupIndex = btnIndex,
+        AlignX = "left",
+        AlignY = "top",
+    })
+    exCreateCustomButtonForPlayer(playerName, {
+        Index = iconBtnIndex,
+        TextureName = g_ForgeGetIconId(rarity),
+        Desc = hoverDesc,
+        X = x + (g_ForgeCardWidth - g_ForgeIconSize) / 2,
+        Y = y + 20,
+        SizeX = g_ForgeIconSize,
+        SizeY = g_ForgeIconSize,
+        GroupIndex = iconBtnIndex,
+        AlignX = "left",
+        AlignY = "top",
+    })
+    -- 重建时引擎默认深度不稳定：固定图标压在卡框上方。
+    exCustomBtnGroupSortDepthAboveAnotherGroup(iconBtnIndex, btnIndex)
+    -- 两行标题用 14 号、单行用 16 号（与 GetRuneTitleFontSize 的 200 宽卡同档）。
+    local fontSize = 16
+    if strfind(title, "\n") ~= nil then
+        fontSize = 14
+    end
+    -- 按「最宽一行的视觉字宽」补一个右移量 —— 见 g_ForgeTitleCenterFactor 的注释。
+    local titleCenterX = x + g_ForgeCardWidth / 2
+        + HextechRune:GetTextMaxVisualUnits(title) * fontSize
+        * g_ForgeTitleCenterFactor
+    exCreateCustomTextForPlayer(playerName, {
+        Index = textIndex,
+        Content = title,
+        X = HextechRune:GetCenteredTextLeftX(titleCenterX, title, fontSize),
+        Y = y + 108,
+        Color = 16777215,
+        Size = fontSize,
+        AlignX = "left",
+        AlignY = "top",
+    })
+end
+
+function g_ForgeClearCards(playerIndex)
+    -- 只在「确实摆过一页」时才去删：没建过的 index 不去碰，避免依赖引擎对不存在按钮的容错。
+    if g_ForgeCardShown[playerIndex] ~= true then
+        return
+    end
+    g_ForgeCardShown[playerIndex] = nil
+    local playerName = "Player_" .. playerIndex
+    for optionIndex = 1, g_ForgeOptionsPerPage, 1 do
+        local btnIndex = g_ForgeGetCardBtnIndex(playerIndex, optionIndex)
+        local iconBtnIndex = g_ForgeGetIconBtnIndex(playerIndex, optionIndex)
+        exCustomBtnSetVisibilityForPlayer(playerName, btnIndex, 0)
+        exCustomBtnRemoveForPlayer(playerName, btnIndex)
+        exCustomBtnSetVisibilityForPlayer(playerName, iconBtnIndex, 0)
+        exCustomBtnRemoveForPlayer(playerName, iconBtnIndex)
+        exCustomTextUpdateVisibilityForPlayer(playerName,
+            g_ForgeGetTextIndex(playerIndex, optionIndex), 0)
+    end
+end
+
+function g_ForgeEnsureQueue(playerIndex)
+    if g_ForgeQueue[playerIndex] == nil then
+        g_ForgeQueue[playerIndex] = {}
+    end
+    return g_ForgeQueue[playerIndex]
+end
+
+-- 展开队首。正在选（Current 还在）时不展开下一个：一个选完才轮到下一个。
+function g_ForgeShowNextInQueue(playerIndex)
+    if g_ForgeCurrent[playerIndex] ~= nil then
+        return false
+    end
+    local queue = g_ForgeQueue[playerIndex]
+    if queue == nil or getn(queue) == 0 then
+        return false
+    end
+    local head = queue[1]
+    tremove(queue, 1)
+    return g_ForgeShowPage(playerIndex, head.Rarity)
+end
+
+function g_ForgeShowPage(playerIndex, rarity)
+    local options = g_ForgeDrawOptions(rarity)
+    if getn(options) == 0 then
+        -- 池子被禁兵种掏空（禁 3 类仍至少剩一个兵种，理论上到不了这里）：原价退回并跳过。
+        ExecuteAction('PLAYER_GIVE_MONEY', "Player_" .. playerIndex, g_ForgeCost)
+        return false
+    end
+    g_ForgeToken[playerIndex] = (g_ForgeToken[playerIndex] or 0) + 1
+    local token = g_ForgeToken[playerIndex]
+    g_ForgeCurrent[playerIndex] = {
+        Rarity = rarity,
+        Options = options,
+        Token = token,
+    }
+    g_ForgeClearCards(playerIndex)
+    for i = 1, getn(options), 1 do
+        g_ForgeCreateCard(playerIndex, i, rarity, options[i])
+    end
+    g_ForgeCardShown[playerIndex] = true
+    -- 5 分钟安全锁：每玩家、每次展开各一颗令牌，手动选完令牌自然失效。
+    if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
+        SchedulerModule.delay_call(g_ForgeTimeoutTick, g_ForgeTimeoutFrames,
+            { playerIndex, token })
+    end
+    return true
+end
+
+-- 超时兜底：令牌还对得上、且这一页还没选 → 随机选一项
+function g_ForgeTimeoutTick(playerIndex, token)
+    local current = g_ForgeCurrent[playerIndex]
+    if current == nil or current.Token ~= token then
+        return
+    end
+    g_ForgeChoose(playerIndex, HextechRune:RandomIndex(getn(current.Options)), true)
+end
+
+-- 本次抽品质用的权重：基础 50/40/10，再叠加玩家持有符文给的偏移。越界归零，总量不为 100 时重新归一。
+function g_ForgeGetRarityWeights(playerIndex)
+    local weights = { g_ForgeRarityBase[1], g_ForgeRarityBase[2], g_ForgeRarityBase[3] }
+    local owned = nil
+    if HextechRune ~= nil and HextechRune.PlayerOwnedRunes ~= nil then
+        owned = HextechRune.PlayerOwnedRunes[playerIndex]
+    end
+    if owned ~= nil then
+        for i = 1, getn(owned), 1 do
+            local shift = owned[i].ForgeRarityShift
+            if shift ~= nil then
+                weights[1] = weights[1] + (shift[1] or 0)
+                weights[2] = weights[2] + (shift[2] or 0)
+                weights[3] = weights[3] + (shift[3] or 0)
+            end
+        end
+    end
+    local total = 0
+    for i = 1, 3, 1 do
+        if weights[i] < 0 then
+            weights[i] = 0
+        end
+        total = total + weights[i]
+    end
+    if total <= 0 then
+        return { 1, 1, 1 }
+    end
+    if total ~= 100 then
+        for i = 1, 3, 1 do
+            weights[i] = weights[i] * 100 / total
+        end
+    end
+    return weights
+end
+
+function g_ForgeRollRarity(playerIndex)
+    local weights = g_ForgeGetRarityWeights(playerIndex)
+    local total = weights[1] + weights[2] + weights[3]
+    local roll = GetRandomNumber() * total
+    local accumulated = 0
+    for i = 1, getn(g_ForgeRarityRolls), 1 do
+        accumulated = accumulated + weights[i]
+        if roll < accumulated then
+            return g_ForgeRarityRolls[i].Rarity
+        end
+    end
+    return g_ForgeRarityRolls[1].Rarity
+end
+
+-- 入队一次（不扣钱）：市场购买与符文赠送都走这里，所以品质一定按买家当前权重抽。
+function g_ForgeEnqueueDraw(playerIndex)
+    local rarity = g_ForgeRollRarity(playerIndex)
+    tinsert(g_ForgeEnsureQueue(playerIndex), { Rarity = rarity })
+    return rarity
+end
+
+-- 买到那一刻的队内播报（与买防御塔同一条通道）。
+function g_ForgeBroadcastPurchase(playerIndex, rarity)
+    if g_BroadcastToSideSeats == nil then
+        return
+    end
+    g_BroadcastToSideSeats(playerIndex, Localization.get("market.forge.bought",
+        playerIndex, Localization.get(g_ForgeRarityNameKey[rarity])), 10)
+end
+
+-- 购买入口（交易市场那一行调用）：扣钱 → 抽品质 → 入队 → 队列空闲就立刻展开。
+function g_ForgePurchase(playerIndex, playerName)
+    if g_EnableHextechRune ~= 1 then
+        return false
+    end
+    if playerName == nil then
+        playerName = "Player_" .. playerIndex
+    end
+    g_ForgeRegisterHandler()
+    local money = exPlayerGetCurrentMoney(playerName)
+    if money == nil or tonumber(money) < g_ForgeCost then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("market.forge.failed.insufficient"), 5)
+        return false
+    end
+    ExecuteAction('PLAYER_GIVE_MONEY', playerName, '-' .. g_ForgeCost)
+    local rarity = g_ForgeEnqueueDraw(playerIndex)
+    g_ForgeBroadcastPurchase(playerIndex, rarity)
+    g_ForgeShowNextInQueue(playerIndex)
+    return true
+end
+
+-- 应用一项：属性进统计表；护甲同时写进 18_basics_exchange 的非符文护甲账本。
+function g_ForgeApplyOption(playerIndex, option, rarity)
+    local stats = g_ForgeStatTable[rarity]
+    if option.Kind == "unit" then
+        g_ForgeGrantUnit(playerIndex, stats.unitTier)
+        return Localization.get("market.forge.unit", format("%d", stats.unitTier))
+    elseif option.Kind == "power" then
+        g_ForgePowerBatch[playerIndex] = (g_ForgePowerBatch[playerIndex] or 0) + 1
+        return Localization.get("recycle.forge.power", g_ForgePowerBatch[playerIndex])
+    end
+    local value = g_ForgeScaleValue(stats[option.Kind])
+    local unitType = option.UnitType
+    if option.Kind == "armor" then
+        if g_ForgeArmor[playerIndex] == nil then
+            g_ForgeArmor[playerIndex] = {}
+        end
+        g_ForgeArmor[playerIndex][unitType] =
+            (g_ForgeArmor[playerIndex][unitType] or 0) + value
+        if HextechRune ~= nil and HextechRune.AddPlayerUnitTypeArmorFlat ~= nil then
+            HextechRune:AddPlayerUnitTypeArmorFlat(playerIndex, unitType, value)
+        end
+    else
+        if g_ForgeStats[playerIndex] == nil then
+            g_ForgeStats[playerIndex] = {}
+        end
+        local unitStats = g_ForgeStats[playerIndex][unitType]
+        if unitStats == nil then
+            unitStats = { dmg = 0, as = 0, hp = 0, spd = 0, rng = 0 }
+            g_ForgeStats[playerIndex][unitType] = unitStats
+        end
+        unitStats[option.Kind] = (unitStats[option.Kind] or 0) + value
+    end
+    return g_ForgeOptionLabel(option, rarity)
+end
+
+function g_ForgeChoose(playerIndex, optionIndex, isTimeout)
+    local current = g_ForgeCurrent[playerIndex]
+    if current == nil then
+        return false
+    end
+    local option = current.Options[optionIndex]
+    if option == nil then
+        return false
+    end
+    local rarity = current.Rarity
+    g_ForgeCurrent[playerIndex] = nil
+    g_ForgeClearCards(playerIndex)
+    local label = g_ForgeApplyOption(playerIndex, option, rarity)
+    -- 属性类的效果直接看四个回收按钮的悬浮框）。
+    if isTimeout then
+        exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
+            Localization.get("market.forge.timeout", label), 10)
+    end
+    -- 回收按钮上的累计值跟着刷新（四个分类各刷自己那一份）。
+    if RefreshRecycleBtnsForPlayer ~= nil then
+        RefreshRecycleBtnsForPlayer(playerIndex)
+    end
+    g_ForgeShowNextInQueue(playerIndex)
+    return true
+end
+
+-- 随机单位：池子与重组器完全同源（阶级池 + T4 的稀有池 5%），禁兵种/禁海自动过滤。
+function g_ForgeGrantUnit(playerIndex, tier)
+    if HextechRune == nil or HextechRune.GetRecombobulatorPool == nil then
+        return nil
+    end
+    local pool = HextechRune:GetRecombobulatorPool("tier", tier)
+    if tier >= 4 and getn(pool) > 0
+        and GetRandomNumber() < HextechRune.RecombobulatorRareChance then
+        local rarePool = HextechRune:GetRecombobulatorPool("rare")
+        if getn(rarePool) > 0 then
+            pool = rarePool
+        end
+    end
+    if getn(pool) == 0 then
+        -- 兜底往下找一阶（禁兵种/禁海把该阶池子掏空时）
+        for fallbackTier = tier - 1, 1, -1 do
+            pool = HextechRune:GetRecombobulatorPool("tier", fallbackTier)
+            if getn(pool) > 0 then
+                break
+            end
+        end
+    end
+    local playerName = "Player_" .. playerIndex
+    if getn(pool) == 0 then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("market.forge.no_unit"), 8)
+        return nil
+    end
+    local unitIndex = pool[HextechRune:RandomIndex(getn(pool))]
+    local unitType = UNITLIST[unitIndex]
+    -- 摇光走「赠送」口径：要同步多开一个单位池位，否则会被池上限压掉。
+    if unitType == "CelestialAdvanceAircraftTech4"
+        and RecordPlayerGrantedYaoguang ~= nil then
+        RecordPlayerGrantedYaoguang(playerIndex, 1)
+    end
+    HextechRune:GrantPoachUnit(playerIndex, unitIndex, 1)
+    return unitType
+end
+
+-- 单兵种修正器（多份锻造器已经在统计表里做加法，一个兵种只需要一个修正器）。
+-- 返回 nil 表示这个兵种还没吃到任何属性锻造器。
+function g_ForgeGetUnitModifier(playerIndex, unitType)
+    local bucket = g_ForgeStats[playerIndex]
+    if bucket == nil then
+        return nil
+    end
+    local total = bucket[unitType]
+    if total == nil then
+        return nil
+    end
+    local dmg = total.dmg or 0
+    local as = total.as or 0
+    local hp = total.hp or 0
+    local spd = total.spd or 0
+    local rng = total.rng or 0
+    if dmg == 0 and as == 0 and hp == 0 and spd == 0 and rng == 0 then
+        return nil
+    end
+    local cache = g_ForgeModifierCache[playerIndex]
+    if cache == nil then
+        cache = {}
+        g_ForgeModifierCache[playerIndex] = cache
+    end
+    local signature = dmg .. "|" .. as .. "|" .. hp .. "|" .. spd .. "|" .. rng
+    local entry = cache[unitType]
+    if entry ~= nil and entry.Sig == signature then
+        return entry.Modifier
+    end
+    local modifier = exAttributeModifierCreate({
+        DAMAGE_MULT = 1 + dmg / 100,
+        RATE_OF_FIRE = 1 + as / 100,
+        HEALTH_MULT = 1 + hp / 100,
+        SPEED = 1 + spd / 100,
+        RANGE = 1 + rng / 100,
+        VISION = 1 + rng / 100,
+    }, 1)
+    cache[unitType] = { Sig = signature, Modifier = modifier }
+    return modifier
+end
+
+-- 出兵/补充军队时挂载（04_buff.lua 的 ApplyOwnedRunesToNewAssignments 调）。
+-- 帝国那几只双形态单位（天狗 = 载具+飞机、海翼 = 海军+空军）本来就该同时吃到两条线的加成，
+HextechRune.ApplyForgeBuffToAssignments = function(self, assignments, typeLookup)
+    if g_EnableHextechRune ~= 1 then
+        return
+    end
+    if assignments == nil or typeLookup == nil then
+        return
+    end
+    for i = 1, getn(assignments), 1 do
+        local assignment = assignments[i]
+        local unit = assignment.Unit
+        if unit ~= nil and ObjectIsAlive(unit) then
+            local applied = assignment.AppliedRunes
+            if applied == nil then
+                applied = {}
+                assignment.AppliedRunes = applied
+            end
+            if applied.forge == nil then
+                local objectId = ObjectGetId(unit)
+                local appliedCount = 0
+                for unitTypeIndex = 1, getn(g_ForgeUnitTypes), 1 do
+                    local unitType = g_ForgeUnitTypes[unitTypeIndex]
+                    local lookup = typeLookup[unitType]
+                    if lookup ~= nil and lookup[objectId] == true then
+                        local modifier = g_ForgeGetUnitModifier(assignment.PlayerIndex,
+                            unitType)
+                        if modifier ~= nil then
+                            ObjectLoadAttributeModifier(unit, modifier,
+                                g_ForgeModifierDuration)
+                            appliedCount = appliedCount + 1
+                        end
+                    end
+                end
+                if appliedCount > 0 then
+                    applied.forge = true
+                end
+            end
+        end
+    end
+end
+
+-- 回收按钮上的累计展示（每个兵种各一份；没买过返回空串 → 按钮只显示原本文案）
+function g_ForgeGetSummaryText(playerIndex, unitType)
+    local parts = {}
+    local bucket = g_ForgeStats[playerIndex]
+    local stats = bucket ~= nil and bucket[unitType] or nil
+    if stats ~= nil then
+        for kindIndex = 1, getn(g_ForgeStatKinds), 1 do
+            local kind = g_ForgeStatKinds[kindIndex]
+            local value = stats[kind] or 0
+            if value > 0 then
+                tinsert(parts, Localization.get(g_ForgeStatTextKey[kind],
+                    g_ForgeValueText(kind, value)))
+            end
+        end
+    end
+    local armorTable = g_ForgeArmor[playerIndex]
+    if armorTable ~= nil and (armorTable[unitType] or 0) > 0 then
+        tinsert(parts, Localization.get(g_ForgeStatTextKey.armor,
+            format("%d", armorTable[unitType])))
+    end
+    local batch = g_ForgePowerBatch[playerIndex] or 0
+    if batch > 0 then
+        tinsert(parts, Localization.get("recycle.forge.power", batch))
+    end
+    if getn(parts) == 0 then
+        return ""
+    end
+    local joined = parts[1]
+    for i = 2, getn(parts), 1 do
+        joined = joined .. " " .. parts[i]
+    end
+    return Localization.get("recycle.forge.prefix", joined)
+end
+
+-- 点击分派：卡框按钮与图标按钮都算点这张卡（与海克斯三选一同口径）
+function g_ForgeHandleClick(playerName, index)
+    local playerIndex = nil
+    local optionIndex = nil
+    if index > g_ForgeCardBtnBase
+        and index <= g_ForgeCardBtnBase + g_ForgeOptionsPerPage * 8 then
+        local offset = index - g_ForgeCardBtnBase - 1
+        playerIndex = floor(offset / g_ForgeOptionsPerPage) + 1
+        optionIndex = mod(offset, g_ForgeOptionsPerPage) + 1
+    elseif index > g_ForgeIconBtnBase
+        and index <= g_ForgeIconBtnBase + g_ForgeOptionsPerPage * 8 then
+        local offset = index - g_ForgeIconBtnBase - 1
+        playerIndex = floor(offset / g_ForgeOptionsPerPage) + 1
+        optionIndex = mod(offset, g_ForgeOptionsPerPage) + 1
+    else
+        return nil
+    end
+    if playerIndex == nil or optionIndex == nil then
+        return nil
+    end
+    if playerName ~= "Player_" .. playerIndex then
+        return nil
+    end
+    if g_ForgeCurrent[playerIndex] == nil then
+        return nil
+    end
+    g_ForgeChoose(playerIndex, optionIndex, false)
+    return true
+end
+
+-- ButtonManager 的处理器是一个列表，这里额外挂一个，不影响海克斯符文那条。
+function g_ForgeRegisterHandler()
+    if g_ForgeHandlerRegistered then
+        return
+    end
+    if ButtonManager == nil or ButtonManager.RegisterCustomButtonHandler == nil then
+        return
+    end
+    g_ForgeHandlerRegistered = true
+    ButtonManager:RegisterCustomButtonHandler(g_ForgeHandleClick)
+end
+
+-- ===== 符文赠送锻造器次数（属性！/ 属性叠属性 / 属性叠属性叠属性，见 01_rune_pool.lua）=====
+function HextechRune.GrantForgeDraws(self, playerIndex, rune)
+    if g_EnableHextechRune ~= 1 then
+        return
+    end
+    g_ForgeRegisterHandler()
+    local count = rune.ForgeDrawCount or 1
+    if count < 1 then
+        return
+    end
+    for i = 1, count, 1 do
+        g_ForgeEnqueueDraw(playerIndex)
+    end
+    -- 延迟一帧再展开：选符文那一刻符文页正在拆按钮，同一帧里插卡会跟它的收尾打架。
+    if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
+        SchedulerModule.delay_call(g_ForgeShowNextInQueue, 15, { playerIndex })
+    else
+        g_ForgeShowNextInQueue(playerIndex)
+    end
+end
+

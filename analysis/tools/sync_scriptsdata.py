@@ -76,6 +76,11 @@ TARGETS = [  # fmt: skip
     # ADDMONEY_0（每 4 秒发钱那一小段）此前同样漏登记：自由贸易的 10%→20% 就是改在这三行里。
     ('lua/LUABOX/moneysys/ADDMONEY_0.lua',
      ['addmoneyAllied(ceil(', 'addmoneyCelestial(ceil(']),
+    # 发钱的两个执行体（普通电厂 / 神州电厂）：锻造器的「小电额外收入」（附录 A.108）
+    ('lua/LUABOX/moneysys/MONEYINI_0.lua',
+     ['function addmoney  (money)', 'FilterPower=CreateObjectFilter']),
+    ('lua/LUABOX/moneysys/MONEYINI_2.lua',
+     ['function addmoneyCelestial  (money)', 'FilterPowerCelestial = CreateObjectFilter']),
     ('lua/cams/OpenMode.lua', ['if g_GameMode == 2 or g_EnableDeathModeEffect == 1 then', 'RecycleUnit_Setting()']),
     # 这两个模式脚本原先没登记：节点一直在 JSON 里、内容与 lua 源逐字一致，但改它们不会被同步
     ('lua/GAME/BasicVar1.lua', ['g_TowerGuardianUnitIds = g_TowerGuardianUnitIds or {}',

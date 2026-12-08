@@ -364,6 +364,10 @@ function HextechRune:GetRuneTitleVisualOffsetX(rune, isPanel)
     if rune.Effect == "grant_time_bomb" then
         characterCount = 4
     end
+    if rune.CompactTitleKey ~= nil then
+        characterCount = self:GetTextMaxCharacterCount(
+            Localization.get(rune.CompactTitleKey))
+    end
     -- 纯 ASCII 长标题右移 AsciiLongTitleShiftLetters 个字母宽度，字母宽度与估宽同套系数、按字号换算。
     if characterCount > 3 and self:IsAsciiText(name) then
         local letterWidth = self.AsciiWidthWeight * self.TextWidthScale
@@ -1059,11 +1063,12 @@ end
 -- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
 -- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
 HextechRune.OpeningTestRuneIds = {
-    -- 2026-12：测试目标换成「超级要塞」——验证核心入池只算 1 只、且要塞全形态都按
-    -- 单位池第 135 格回收（见 LUABOX/UNITCOUNTERINI_0.lua 的 gigaSlot 段）。
-    "silver_giga_fortress",         -- 超级要塞：赠送 1 个核心（JapanGigaFortressShipEgg）
-    "prismatic_chrono_raid",        -- 超时空突袭：符文专属 K 键技能（19_extra.lua，与按钮独立）
-    "prismatic_nine_words",         -- 一言九鼎：+9 协议点 + 解锁 5 层协议（快速解锁协议树做协议测试）
+    -- 2026-12：测试目标换成三张「送锻造器」的新符文（属性！/ 属性叠属性 / 属性叠属性叠属性，
+    -- 见 01_rune_pool.lua 与附录 A.109）。想测概率叠加就把 OpeningTestRounds 改成 2，
+    -- 连着拿两张「属性叠属性 + 属性叠属性叠属性」应得 30/35/35。
+    "silver_forge_draw",            -- 白银 属性！：3 次锻造器，基础 50/40/10
+    "gold_forge_draw",              -- 黄金 属性叠属性：6 次，40/45/15（可叠加）
+    "prismatic_forge_draw",         -- 棱彩 属性叠属性叠属性：10 次，40/30/30
 }
 
 -- 测试用目标覆盖：符文 Id → 固定目标单位模板名。只作用于开局测试卡，正式流程不受影响。

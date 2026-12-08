@@ -53,7 +53,10 @@ function PureDrawInitializeKnownPlayerUnits()
 end
 
 function PureDrawOnAnyRegisteredUnitBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    if g_DrawMode ~= 2 or g_PlayerNameToIndex[ownerPlayerName] == nil then
+    -- 抽卡模式（2）与抽卡功能（1）都要做自定义抽卡处理，只有不开抽卡（0）才整体跳过；
+    -- 生产余额、单位限制、空投十连仍然只属于抽卡模式（见 03_quota / 06_init_mcv）。
+    if g_DrawMode == nil or g_DrawMode == 0
+        or g_PlayerNameToIndex[ownerPlayerName] == nil then
         return
     end
     if not g_PureDrawObservedPlayerUnitHashes[createdObjInstanceId] then
@@ -144,6 +147,10 @@ function PureDrawFindConsumedTrackedCrate(x, y, z, candidateFrame)
 end
 
 function PureDrawIsSameNativeBatchType(state, instanceId)
+    -- 工程师永远不是合法的箱子结果：已匹配批次窗口内的工程师一律算同批。
+    if g_PureDrawNativeEngineerHashes[instanceId] then
+        return true
+    end
     if state.BatchInstanceId == instanceId then
         return true
     end
@@ -400,7 +407,8 @@ function PureDrawOnNativeCrateResultBorn(createdObjId, createdObjInstanceId, own
 end
 
 function PureDrawObserveUnknownPlayerUnit(createdObjId, instanceId, playerName, retriesLeft)
-    if g_DrawMode ~= 2 or PureDrawIsKnownPlayerUnit(createdObjId) then
+    if g_DrawMode == nil or g_DrawMode == 0
+        or PureDrawIsKnownPlayerUnit(createdObjId) then
         g_PureDrawPendingNativeResultIds[createdObjId] = nil
         return
     end

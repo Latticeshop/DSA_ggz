@@ -400,4 +400,47 @@ g_LocalizationExtraText = {
     -- === 顶部按钮 ===
     ["button.hextech_panel.title"] = { zh = "海克斯面板", en = "Hextech Panel" },
     ["button.hextech_panel.description"] = { zh = "查看上三/下三玩家的海克斯符文", en = "View all players' Hextech runes" },
+
+    -- === 锻造器（交易市场 2500 购买；海克斯模式下顶掉「投资 100」那一行）===
+    -- 讲解见 analysis/地图注释说明文档.md 附录 A.108
+    ["market.forge.buy"] = { zh = "2500购买锻造器", en = "2500: Buy a Forge" },
+    ["market.forge.name.silver"] = { zh = "白银锻造器", en = "Silver Forge" },
+    ["market.forge.name.gold"] = { zh = "黄金锻造器", en = "Gold Forge" },
+    ["market.forge.name.prismatic"] = { zh = "棱彩锻造器", en = "Prismatic Forge" },
+    -- 买到那一刻的队内播报（走买塔同一条 g_BroadcastToSideSeats）：%d 玩家号、%s 锻造器名。
+    ["market.forge.bought"] = { zh = "$p%dName购买了%s！", en = "$p%dName bought a %s!" },
+    ["market.forge.failed.insufficient"] = { zh = "资金不足：购买锻造器需要 2500", en = "Not enough money: a Forge costs 2500" },
+    -- 卡片标题的数值段：卡面标题 = 这一行 + "\n" + 兵种名（与带兵种的符文标题同排版）。
+    ["market.forge.stat.damage"] = { zh = "+%s%%伤害", en = "+%s%% Damage" },
+    ["market.forge.stat.rate_of_fire"] = { zh = "+%s%%攻速", en = "+%s%% Attack Speed" },
+    ["market.forge.stat.health"] = { zh = "+%s%%生命", en = "+%s%% Health" },
+    ["market.forge.stat.speed"] = { zh = "+%s%%移速", en = "+%s%% Move Speed" },
+    ["market.forge.stat.range"] = { zh = "+%s%%射程", en = "+%s%% Range" },
+    ["market.forge.stat.armor"] = { zh = "+%s护甲", en = "+%s Armor" },
+    -- 单位卡（单行）与小电卡（数字单独一行）。
+    ["market.forge.unit"] = { zh = "随机T%s单位", en = "Random Tier %s Unit" },
+    ["market.forge.power"] = { zh = "小电额外收入\n+1", en = "Power Plant\nIncome +1" },
+    -- 悬浮详情（完整句子）。
+    ["market.forge.desc.damage"] = { zh = "%s单位造成的伤害提高 %s%%。", en = "%s units deal %s%% more damage." },
+    ["market.forge.desc.rate_of_fire"] = { zh = "%s单位的攻击速度提高 %s%%。", en = "%s units fire %s%% faster." },
+    ["market.forge.desc.health"] = { zh = "%s单位的生命值提高 %s%%。", en = "%s units gain %s%% more health." },
+    ["market.forge.desc.speed"] = { zh = "%s单位的移动速度提高 %s%%。", en = "%s units move %s%% faster." },
+    ["market.forge.desc.range"] = { zh = "%s单位的射程提高 %s%%。", en = "%s units gain %s%% more range." },
+    ["market.forge.desc.armor"] = { zh = "%s单位获得 %s 点护甲。", en = "%s units gain %s armor." },
+    ["market.forge.desc.unit"] = { zh = "在基地附近生成 1 个随机 T%s 单位。", en = "Spawn 1 random Tier %s unit near your base." },
+    ["market.forge.desc.power"] = { zh = "每座电厂每次收入额外 +1 元。", en = "Every power plant pays 1 extra money per income tick." },
+    -- 超时兜底与空池提示（单位卡的到货播报走回收端的 draw.unit_received，见 A.108.14）。
+    ["market.forge.timeout"] = { zh = "锻造器选择超时，已自动选择：%s", en = "Forge selection timed out; auto-picked：%s" },
+    ["market.forge.no_unit"] = { zh = "锻造器：当前禁兵种设置下没有可用的随机单位", en = "Forge：no random unit is available under the current ban settings" },
+    -- 回收按钮上的累计展示（每类按钮只显示本兵种的锻造器数值）。
+    ["recycle.forge.prefix"] = { zh = "锻造器：%s", en = "Forge：%s" },
+    ["recycle.forge.power"] = { zh = "小电+%d", en = "Power +%d" },
+    -- ===== 送锻造器的三张符文（Effect = "forge_draw"，附录 A.109）=====
+    ["hextech.rune.forge_draw.silver.name"] = { zh = "属性！", en = "Attributes!" },
+    ["hextech.rune.forge_draw.silver.desc"] = { zh = "获得3个随机阶锻造器", en = "Gain 3 random-tier Forges" },
+    ["hextech.rune.forge_draw.gold.name"] = { zh = "属性叠属性", en = "Attributes on Attributes" },
+    ["hextech.rune.forge_draw.gold.desc"] = { zh = "获得6个随机阶锻造器，并有更高几率开出黄金或棱彩锻造器", en = "Gain 6 random-tier Forges, with a higher chance of Gold or Prismatic ones" },
+    ["hextech.rune.forge_draw.prismatic.name"] = { zh = "属性叠属性叠属性", en = "Attributes Cubed" },
+    ["hextech.rune.forge_draw.prismatic.title"] = { zh = "属性叠属性\n叠属性", en = "Attributes on\nAttributes on Attributes" },
+    ["hextech.rune.forge_draw.prismatic.desc"] = { zh = "获得10个随机阶锻造器，并有更高几率开出棱彩锻造器", en = "Gain 10 random-tier Forges, with a much higher chance of Prismatic ones" },
 }

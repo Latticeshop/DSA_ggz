@@ -228,8 +228,7 @@ Localization._text_sources = {
     ["market.loan.success"] = { zh = "贷款成功", en = "Loan successful" },
     ["market.tower.already_exists"] = { zh = "塔还在，不能重复购买", en = "The tower is still alive, you cannot buy another one" },
     ["market.funds.insufficient"] = { zh = "资金不足", en = "Insufficient funds" },
-    -- 买塔后的队内播报（只发给本方天使 / 恶魔全体玩家）
-    ["market.tower.bought"] = { zh = "%s方$p%dName购买了%s", en = "%s $p%dName bought %s" },
+    ["market.tower.bought"] = { zh = "$p%dName购买了%s", en = "$p%dName bought %s" },
     ["market.tower_name.shield"] = { zh = "护盾投射塔", en = "Shield Projector Tower" },
     ["market.tower_name.poplar"] = { zh = "胡杨防空系统", en = "Poplar AA System" },
     ["market.tower_name.sakura"] = { zh = "樱花井", en = "Sakura Well" },

@@ -502,52 +502,57 @@ function RemoveRecycleUnitCount(playerIndex, unitInfo, requestedCount)
     return removedCount, leftCount
 end
 
+-- 四个分类按钮的定义：Index 21~24 依次是 步兵 / 载具 / 空军 / 海军。
+-- 贴图与位置沿用原全局版，UnitType 是锻造器（附录 A.108）取数值用的兵种键。
+g_RecycleTypeBtnDefs = {
+    { Index = 21, UnitType = "infantry", TextureName = "Allied_topmenu_infantry", DescKey = "recycle.desc.infantry", X = 5 },
+    { Index = 22, UnitType = "vehicle", TextureName = "Allied_topmenu_vehicles", DescKey = "recycle.desc.vehicle", X = 55 },
+    { Index = 23, UnitType = "aircraft", TextureName = "Allied_topmenu_air", DescKey = "recycle.desc.air", X = 105 },
+    { Index = 24, UnitType = "navy", TextureName = "Allied_topmenu_navy", DescKey = "recycle.desc.navy", X = 155 },
+}
+
+-- 分类按钮的悬浮框 = 原本文案 + 本兵种的锻造器累计值（没买过就只有原本文案）。
+g_RecycleTypeBtnsCreated = {}
+
+function RefreshRecycleBtnsForPlayer(playerIndex, keepExisting)
+    local playerName = "Player_" .. playerIndex
+    local rebuild = (keepExisting ~= true) and g_RecycleTypeBtnsCreated[playerIndex] == true
+    for i = 1, getn(g_RecycleTypeBtnDefs) do
+        local def = g_RecycleTypeBtnDefs[i]
+        local desc = Localization.get(def.DescKey)
+        if g_ForgeGetSummaryText ~= nil then
+            local summary = g_ForgeGetSummaryText(playerIndex, def.UnitType)
+            if summary ~= nil and summary ~= "" then
+                desc = desc .. "\n" .. summary
+            end
+        end
+        if rebuild then
+            exCustomBtnSetVisibilityForPlayer(playerName, def.Index, 0)
+            exCustomBtnRemoveForPlayer(playerName, def.Index)
+        end
+        exCreateCustomButtonForPlayer(playerName, {
+            Index = def.Index,
+            TextureName = def.TextureName,
+            Desc = desc,
+            X = def.X,
+            Y = 5,
+            GroupIndex = 2,
+            AlignX = "left",
+            AlignY = "top",
+        })
+    end
+    g_RecycleTypeBtnsCreated[playerIndex] = true
+end
+
 function createRecycleBtns()
     -- TODO 挡住顶部技能栏的文字了
-    exCreateCustomButton({
-        Index = 21,
-        TextureName = "Allied_topmenu_infantry",
-        Desc = Localization.get('recycle.desc.infantry'),
-        X = 5,
-        Y = 5,
-        GroupIndex = 2,
-        AlignX = "left",
-        AlignY = "top",
-    })
+    for playerIndex = 1, 8 do
+        if P == nil or P[playerIndex] ~= nil then
+            RefreshRecycleBtnsForPlayer(playerIndex, true)
+        end
+    end
 
-    exCreateCustomButton({
-        Index = 22,
-        TextureName = "Allied_topmenu_vehicles",
-        Desc = Localization.get('recycle.desc.vehicle'),
-        X = 55,
-        Y = 5,
-        GroupIndex = 2,
-        AlignX = "left",
-        AlignY = "top",
-    })
-
-    exCreateCustomButton({
-        Index = 23,
-        TextureName = "Allied_topmenu_air",
-        Desc = Localization.get('recycle.desc.air'),
-        X = 105,
-        Y = 5,
-        GroupIndex = 2,
-        AlignX = "left",
-        AlignY = "top",
-    })
-
-    exCreateCustomButton({
-        Index = 24,
-        TextureName = "Allied_topmenu_navy",
-        Desc = Localization.get('recycle.desc.navy'),
-        X = 155,
-        Y = 5,
-        GroupIndex = 2,
-        AlignX = "left",
-        AlignY = "top",
-    })
-
+    -- 收起按钮（25）不带玩家数据，保持全体共用一份。
     exCreateCustomButton({
         Index = 25,
         TextureName = "Allied_topmenu_groups",
@@ -609,6 +614,23 @@ end
 
 function RecycleUnit_Setting()
     createRecycleBtns();
+end
+
+g_RecycleBtnsRoundOneEnsured = false
+
+function EnsureRecycleTypeBtnsAtRoundOne()
+    if g_RecycleBtnsRoundOneEnsured == true then
+        return
+    end
+    local round = 0
+    if exCounterGetByName ~= nil then
+        round = tonumber(exCounterGetByName("lvc")) or 0
+    end
+    if round < 1 then
+        return
+    end
+    g_RecycleBtnsRoundOneEnsured = true
+    createRecycleBtns()
 end
 
 function RecycleUnitBtnsClear(playerName)

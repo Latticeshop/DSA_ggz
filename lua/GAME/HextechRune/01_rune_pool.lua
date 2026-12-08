@@ -169,6 +169,12 @@ HextechRune.RunePool = {
         ExclusiveRuneIds = { gold_oblivion_bomb = true, gold_los_strike = true,
             prismatic_chrono_raid = true },
         Icon = "Portrait_CelestialForkLiftVehicle" },
+    -- 属性！：一次送 3 次锻造器（品质概率沿用基础 50/40/10），可以重复获取、次数叠加。
+    { Id = "silver_forge_draw", Rarity = 3,
+        NameKey = "hextech.rune.forge_draw.silver.name",
+        DescKey = "hextech.rune.forge_draw.silver.desc",
+        Effect = "forge_draw", ForgeDrawCount = 3,
+        Icon = g_HextechForgeSilverId },
 
     -- 黄金
     -- 选到其中一张后本局另外的K键不再入池
@@ -318,8 +324,23 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.icathia_surprise.name",
         DescKey = "hextech.rune.icathia_surprise.desc",
         Effect = "grant_time_bomb", Icon = "Button_PlayerPower_TimeBomb3" },
+    -- 属性叠属性：送 6 次锻造器，品质概率 -10 / +5 / +5（白银 40、黄金 45、棱彩 15）。
+    { Id = "gold_forge_draw", Rarity = 2,
+        NameKey = "hextech.rune.forge_draw.gold.name",
+        DescKey = "hextech.rune.forge_draw.gold.desc",
+        Effect = "forge_draw", ForgeDrawCount = 6,
+        ForgeRarityShift = { -10, 5, 5 },
+        Icon = g_HextechForgeGoldId },
 
     -- 棱彩
+    -- 属性叠属性叠属性：送 10 次锻造器，品质概率 -10 / -10 / +20（白银 40、黄金 30、棱彩 30）。
+    { Id = "prismatic_forge_draw", Rarity = 1,
+        NameKey = "hextech.rune.forge_draw.prismatic.name",
+        DescKey = "hextech.rune.forge_draw.prismatic.desc",
+        CompactTitleKey = "hextech.rune.forge_draw.prismatic.title",
+        Effect = "forge_draw", ForgeDrawCount = 10,
+        ForgeRarityShift = { -10, -10, 20 },
+        Icon = g_HextechForgePrismaticId },
     -- 虚幻武器：选中后连弹两次单位卡（先底座后炮台），回合开始给场上每个底座补一个隐形炮台。可重复获取。
     { Id = "prismatic_illusory_weapon", Rarity = 1,
         NameKey = "hextech.rune.illusory_weapon.name",
@@ -773,6 +794,10 @@ function HextechRune:CopyRuneForCandidate(rune, unitType)
         UpgradeRarity = rune.UpgradeRarity,
         -- 互斥名单必须跟着候选一起走：02_event.lua 的点击兜底是拿**候选**去判的，
         ExclusiveRuneIds = rune.ExclusiveRuneIds,
+        -- 送锻造器的三张符文（属性！/ 属性叠属性 / 属性叠属性叠属性）：这三个字段必须跟着候选一起走 （见附录 A.109）。
+        ForgeDrawCount = rune.ForgeDrawCount,
+        ForgeRarityShift = rune.ForgeRarityShift,
+        CompactTitleKey = rune.CompactTitleKey,
     }
 end
 
@@ -1517,6 +1542,9 @@ function HextechRune:GetRuneCompactTitle(rune)
     -- 虚幻武器的单位卡：标题就是单位名（太长时由字号分支缩小）。
     if rune.Effect == "illusory_card" then
         return rune.UnitDisplayName or ""
+    end
+    if rune.CompactTitleKey ~= nil then
+        return Localization.get(rune.CompactTitleKey)
     end
     local name = Localization.get(rune.NameKey)
     if rune.Effect == "broadband_jamming" then

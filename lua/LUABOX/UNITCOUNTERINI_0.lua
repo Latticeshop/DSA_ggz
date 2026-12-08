@@ -807,14 +807,12 @@ function unitgetcountanddelet (playindex)
     if TrimPlayerUnitPoolToCap ~= nil and unitCapBatchCount > 0 then
         TrimPlayerUnitPoolToCap(playindex, unitCapBatch, unitCapBatchCount)
     end
-    if g_LuckyCrateMode == 1 then
-        for unitindex = 1, unitcountmax, 1 do
-            local drawnCount = drawnUnitCounts[unitindex] or 0
-            if drawnCount > 0 then
-                local unitName = GetDrawnUnitNameFromRecycleList(playindex, UNITLIST[unitindex])
-                exAddTextToPublicBoardForPlayer("Player_" .. playindex,
-                    Localization.get("draw.unit_received", drawnCount, unitName), 5)
-            end
+    for unitindex = 1, unitcountmax, 1 do
+        local drawnCount = drawnUnitCounts[unitindex] or 0
+        if drawnCount > 0 then
+            local unitName = GetDrawnUnitNameFromRecycleList(playindex, UNITLIST[unitindex])
+            exAddTextToPublicBoardForPlayer("Player_" .. playindex,
+                Localization.get("draw.unit_received", drawnCount, unitName), 5)
         end
     end
     --exMessageAppendToMessageArea("unitgetcountanddeletdone")
@@ -858,6 +856,9 @@ end
 function unitgenerate ()
     UpdateSovietMortarCycleBuildability()
     UpdateNoNavyTeslaBoatBuildability()
+    if EnsureRecycleTypeBtnsAtRoundOne ~= nil then
+        EnsureRecycleTypeBtnsAtRoundOne()
+    end
     ----exMessageAppendToMessageArea("unitgenerate")
     for playindex = 1 , 8 , 1 do
         local units, unitsCount = CopyPlayerRegisteredObjectSet("Player_"..playindex, "UNITS")
