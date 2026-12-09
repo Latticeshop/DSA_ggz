@@ -41,8 +41,10 @@ TARGETS = [  # fmt: skip
         'CelestialBatteryDie']),
     ('lua/GAME/RecycleUnit.lua', ['g_CurrentRecycleType = {', 'function RemoveRecycleUnitCount', 'g_RecycleBtnsMapByFaction']),
     ('lua/BUFF/T2tank_0.lua', ['T2tank=CreateObjectFilter', 'AlliedBattleFortress']),
-    ('lua/BUFF/BUFF_1.lua', ['FilterJapanSentinelVehicle=CreateObjectFilter',
-        'function JapanSentinelVehicleBUFF']),
+    # A.110 起 BUFF_1 被重写成「注册表 + 出生钩子」，原来的
+    # 函数名（旧 JSON 与新源码都有）和一条只出现在这份 payload 里的修正器名。
+    ('lua/BUFF/BUFF_1.lua', ['function JapanSentinelVehicleBUFF',
+        'AttributeMod_GunshipBOSSAIUnitCheat']),
     ('lua/GAME/RescueBlockedProductions.lua', ['RescueBlockedProductions_UnitList = {', 'function RescueBlockedProductions_CheckUnitCanBuild']),
     ('lua/GAME/GiveFreeNavelYardAtBegin.lua', ['\nlocal freeNavalYard = {', 'freeNavelYard']),
     ('lua/GAME/GiveFreeStructure__2.lua', ['local freeAirField = {', 'freeAirField', 'TryEnableLuckyCrateIfAllowed()']),
@@ -208,7 +210,9 @@ TARGETS = [  # fmt: skip
     ('lua/LUABOX/AI/AIINI_1.lua', ['function spinfantlv1', 'function spaircraftlv1']),
     ('lua/LUABOX/SpawnLandUnit.lua', ['function SpawnLandUnit_left', 'LIGHTVEHATTACK']),
     ('lua/LUABOX/SpawnSeaUnit.lua', ['function SpawnSeaUnit_left', 'SHIPTEAMATTACK']),
-    ('lua/LUABOX/PLANEBACK/PLANEINI_0.lua', ['PLANEcountmax = indexPLANE + 5', 'function PLANEREBORN']),
+    # needle 必须两边都在：A.114 把换弹从「删飞机 + 重新生成」重构成「补满弹药 + 出击令」，
+    # 名单相关的锚点全没了，改用两条只跟机场/函数相关的锚点。
+    ('lua/LUABOX/PLANEBACK/PLANEINI_0.lua', ['function PLANEREBORN', 'AIRFIELD[7]']),
 ]
 
 

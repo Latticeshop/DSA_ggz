@@ -989,6 +989,24 @@ end
 HextechRune = HextechRune or {}
 
 g_ForgeCost = 2500
+
+-- 锻体（棱彩·不可重复）的折扣价：每份把价格减半，多份就是 (1/2)^份数（附录 A.115.2）。
+-- 份数由「持有符文实例数」现算（含队友退出后继承过来的），不落状态，所以整局任何时候都对得上。
+function g_ForgePriceForPlayer(playerIndex)
+    local copies = 0
+    if playerIndex ~= nil and HextechRune ~= nil
+        and HextechRune.GetOwnedRuneCountByEffect ~= nil then
+        copies = HextechRune:GetOwnedRuneCountByEffect(playerIndex, "forge_discount") or 0
+    end
+    local price = g_ForgeCost
+    for i = 1, copies, 1 do
+        price = floor(price * 0.5)
+    end
+    if price < 1 then
+        price = 1
+    end
+    return price
+end
 -- 抽品质的基础权重（白银/黄金/棱彩 = 50/40/10）。实际权重 = 这张表 + 玩家所持符文的。Weight 字段保留成文档口径，不参与计算。
 g_ForgeRarityRolls = {
     { Rarity = 3, Weight = 50 },
@@ -1288,6 +1306,33 @@ function g_ForgeEnsureQueue(playerIndex)
     return g_ForgeQueue[playerIndex]
 end
 
+-- 电脑玩家（无人操作的座位）拿到锻造器时不展开三选一面板，直接随机选一项 ——
+function g_ForgeIsHumanSeat(playerIndex)
+    if HextechRune ~= nil and HextechRune.IsHumanPlayer ~= nil then
+        return HextechRune:IsHumanPlayer(playerIndex)
+    end
+    return true
+end
+
+function g_ForgeAutoPickForComputer(playerIndex, rarity, price)
+    local options = g_ForgeDrawOptions(rarity)
+    if getn(options) == 0 then
+        -- 池子被禁兵种掏空：按实付价退回并跳过（与展开页同一兜底）。
+        ExecuteAction('PLAYER_GIVE_MONEY', "Player_" .. playerIndex, price or g_ForgeCost)
+        return false
+    end
+    local option = options[HextechRune:RandomIndex(getn(options))]
+    -- 电脑行为**不播报**：与电脑抽海克斯符文（GrantRandomRuneToComputer 全程静默）同一口径。
+    g_ForgeApplyOption(playerIndex, option, rarity)
+    -- 回收按钮上的累计值跟着刷新（电脑自己也看不到，但面板上是真实数据）。
+    if RefreshRecycleBtnsForPlayer ~= nil then
+        RefreshRecycleBtnsForPlayer(playerIndex)
+    end
+    -- 队列里还有就继续（属性叠属性叠属性会连开 6 / 10 次，不能只解一个）。
+    g_ForgeShowNextInQueue(playerIndex)
+    return true
+end
+
 -- 展开队首。正在选（Current 还在）时不展开下一个：一个选完才轮到下一个。
 function g_ForgeShowNextInQueue(playerIndex)
     if g_ForgeCurrent[playerIndex] ~= nil then
@@ -1299,14 +1344,18 @@ function g_ForgeShowNextInQueue(playerIndex)
     end
     local head = queue[1]
     tremove(queue, 1)
-    return g_ForgeShowPage(playerIndex, head.Rarity)
+    -- 电脑玩家：不建卡、不展开面板，直接随机选一项。
+    if not g_ForgeIsHumanSeat(playerIndex) then
+        return g_ForgeAutoPickForComputer(playerIndex, head.Rarity, head.Price)
+    end
+    return g_ForgeShowPage(playerIndex, head.Rarity, head.Price)
 end
 
-function g_ForgeShowPage(playerIndex, rarity)
+function g_ForgeShowPage(playerIndex, rarity, price)
     local options = g_ForgeDrawOptions(rarity)
     if getn(options) == 0 then
-        -- 池子被禁兵种掏空（禁 3 类仍至少剩一个兵种，理论上到不了这里）：原价退回并跳过。
-        ExecuteAction('PLAYER_GIVE_MONEY', "Player_" .. playerIndex, g_ForgeCost)
+        -- 池子被禁兵种掏空（禁 3 类仍至少剩一个兵种，理论上到不了这里）：按实付价退回并跳过。
+        ExecuteAction('PLAYER_GIVE_MONEY', "Player_" .. playerIndex, price or g_ForgeCost)
         return false
     end
     g_ForgeToken[playerIndex] = (g_ForgeToken[playerIndex] or 0) + 1
@@ -1388,10 +1437,61 @@ function g_ForgeRollRarity(playerIndex)
 end
 
 -- 入队一次（不扣钱）：市场购买与符文赠送都走这里，所以品质一定按买家当前权重抽。
-function g_ForgeEnqueueDraw(playerIndex)
+function g_ForgeEnqueueDraw(playerIndex, price)
     local rarity = g_ForgeRollRarity(playerIndex)
-    tinsert(g_ForgeEnsureQueue(playerIndex), { Rarity = rarity })
+    tinsert(g_ForgeEnsureQueue(playerIndex),
+        { Rarity = rarity, Price = price or g_ForgeCost })
     return rarity
+end
+
+-- 延迟展开队首：避开当前这一帧的收尾（符文页拆按钮 / 点击回调里重建按钮）。
+function g_ForgeShowQueueLater(playerIndex, frames)
+    if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
+        SchedulerModule.delay_call(g_ForgeShowNextInQueue, frames or 15, { playerIndex })
+    else
+        g_ForgeShowNextInQueue(playerIndex)
+    end
+end
+
+-- ===== 掷骰狂人的掉落暂存（附录 A.115.1）=====
+-- 品质在入队时才抽（g_ForgeEnqueueDraw → g_ForgeRollRarity），与市场买锻造器同一套权重。
+g_ForgeDiceManiacPending = {}
+-- 每回合硬上限（不看品质）：兜住 4 份继承叠满 + 大战回合的极端情况。10 个 ≈ 25,000 元标价。
+g_ForgeDiceManiacRoundCap = 10
+
+-- 记一个名额（不抽品质、不建卡）；触顶后本回合后续判定直接丢弃，不累到下回合。
+function g_ForgeQueueDiceManiacDrop(playerIndex)
+    if playerIndex == nil then
+        return false
+    end
+    local count = g_ForgeDiceManiacPending[playerIndex] or 0
+    if count >= g_ForgeDiceManiacRoundCap then
+        return false
+    end
+    g_ForgeDiceManiacPending[playerIndex] = count + 1
+    return true
+end
+
+-- 回合开始结算（02_event.lua 的 OnRoundBegin 调用）：把上回合攒下的名额逐个入队（免费、品质现抽），
+-- 队列本身一次只摆一页，选完一页由 g_ForgeChoose 接着摆下一张。
+function g_ForgeRollDiceManiacDrops()
+    for playerIndex = 1, 8, 1 do
+        local count = g_ForgeDiceManiacPending[playerIndex]
+        g_ForgeDiceManiacPending[playerIndex] = nil
+        if count ~= nil and count > 0 then
+            g_ForgeRegisterHandler()
+            for i = 1, count, 1 do
+                g_ForgeEnqueueDraw(playerIndex, 0)
+            end
+            -- 单人播报：只有本人能看到（小字，10 秒）。
+            if exAddTextToPublicBoardForPlayer ~= nil then
+                exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
+                    Localization.get("market.forge.dice_maniac.gained", count), 10)
+            end
+            -- 45 帧（3 秒）：等回合开始的播报 / 符文页收尾走完再摆卡。
+            g_ForgeShowQueueLater(playerIndex, 45)
+        end
+    end
 end
 
 -- 买到那一刻的队内播报（与买防御塔同一条通道）。
@@ -1412,21 +1512,27 @@ function g_ForgePurchase(playerIndex, playerName)
         playerName = "Player_" .. playerIndex
     end
     g_ForgeRegisterHandler()
+    local price = g_ForgePriceForPlayer(playerIndex)
     local money = exPlayerGetCurrentMoney(playerName)
-    if money == nil or tonumber(money) < g_ForgeCost then
+    if money == nil or tonumber(money) < price then
         exAddTextToPublicBoardForPlayer(playerName,
-            Localization.get("market.forge.failed.insufficient"), 5)
+            Localization.get("market.forge.failed.insufficient.price", price), 5)
         return false
     end
-    ExecuteAction('PLAYER_GIVE_MONEY', playerName, '-' .. g_ForgeCost)
-    local rarity = g_ForgeEnqueueDraw(playerIndex)
+    ExecuteAction('PLAYER_GIVE_MONEY', playerName, '-' .. price)
+    local rarity = g_ForgeEnqueueDraw(playerIndex, price)
     g_ForgeBroadcastPurchase(playerIndex, rarity)
-    g_ForgeShowNextInQueue(playerIndex)
+    -- 市场那一行也是在点击回调里调用的：同样延迟一帧以上再摆卡，避免与按钮收尾打架。
+    g_ForgeShowQueueLater(playerIndex, 15)
     return true
 end
 
 -- 应用一项：属性进统计表；护甲同时写进 18_basics_exchange 的非符文护甲账本。
 function g_ForgeApplyOption(playerIndex, option, rarity)
+    -- B7（附录 A.111.12）：锻造器加成也可能在回合中途拿到，
+    if HextechRune ~= nil then
+        HextechRune.AssignmentSkipIds = {}
+    end
     local stats = g_ForgeStatTable[rarity]
     if option.Kind == "unit" then
         g_ForgeGrantUnit(playerIndex, stats.unitTier)
@@ -1482,7 +1588,8 @@ function g_ForgeChoose(playerIndex, optionIndex, isTimeout)
     if RefreshRecycleBtnsForPlayer ~= nil then
         RefreshRecycleBtnsForPlayer(playerIndex)
     end
-    g_ForgeShowNextInQueue(playerIndex)
+    -- 所以下一张一律延迟 15 帧再摆。
+    g_ForgeShowQueueLater(playerIndex, 15)
     return true
 end
 
@@ -1602,6 +1709,9 @@ HextechRune.ApplyForgeBuffToAssignments = function(self, assignments, typeLookup
                 end
                 if appliedCount > 0 then
                     applied.forge = true
+                    if self.PerfAdd ~= nil then
+                        self:PerfAdd("forge", appliedCount)
+                    end
                 end
             end
         end
@@ -1627,10 +1737,6 @@ function g_ForgeGetSummaryText(playerIndex, unitType)
     if armorTable ~= nil and (armorTable[unitType] or 0) > 0 then
         tinsert(parts, Localization.get(g_ForgeStatTextKey.armor,
             format("%d", armorTable[unitType])))
-    end
-    local batch = g_ForgePowerBatch[playerIndex] or 0
-    if batch > 0 then
-        tinsert(parts, Localization.get("recycle.forge.power", batch))
     end
     if getn(parts) == 0 then
         return ""
@@ -1682,6 +1788,13 @@ function g_ForgeRegisterHandler()
     end
     g_ForgeHandlerRegistered = true
     ButtonManager:RegisterCustomButtonHandler(g_ForgeHandleClick)
+end
+
+-- ===== 锻体（棱彩·不可重复，附录 A.115.2）：拿到时送 3 个锻造器 =====
+-- 折扣本身不落状态，价格永远按「持有份数」现算（见文件头的 g_ForgePriceForPlayer）；
+-- 这里只负责一次性发次数，走的是与「属性！」完全相同的路径。
+function HextechRune.GrantForgeDiscount(self, playerIndex)
+    self:GrantForgeDraws(playerIndex, { ForgeDrawCount = 3 })
 end
 
 -- ===== 符文赠送锻造器次数（属性！/ 属性叠属性 / 属性叠属性叠属性，见 01_rune_pool.lua）=====

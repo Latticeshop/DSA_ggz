@@ -4,6 +4,13 @@
 
 HextechRune = HextechRune or {}
 
+-- 性能探针占位（真实现见 19_extra.lua 的 HextechRune:PerfAdd；本节点更早加载，
+-- 先给个空实现，保证任何早调路径都不会因为方法不存在而报错）。
+if HextechRune.PerfAdd == nil then
+    function HextechRune:PerfAdd(key, n)
+    end
+end
+
 HextechRune.UnitTypeFilters = {
     infantry = CreateObjectFilter({
         Rule = "ANY", Relationship = "SAME_PLAYER", Include = "INFANTRY",
@@ -22,38 +29,43 @@ HextechRune.UnitTypeFilters = {
         Exclude = "STRUCTURE DEBRIS"
     }),
 }
-HextechRune.DualUnitTypeFilters = nil
+HextechRune.DualUnitTypeFilter = nil
 
-function HextechRune:GetDualUnitTypeFilters()
-    if self.DualUnitTypeFilters == nil then
-        self.DualUnitTypeFilters = {
-            {
-                Types = { "vehicle", "aircraft" },
-                Filter = CreateObjectFilter({
-                    Rule = "ANY", Relationship = "SAME_PLAYER",
-                    IncludeThing = g_TargetGroupNames.DualFormVehicleAir,
-                    Exclude = "STRUCTURE DEBRIS"
-                }),
-            },
-            {
-                Types = { "aircraft", "navy" },
-                Filter = CreateObjectFilter({
-                    Rule = "ANY", Relationship = "SAME_PLAYER",
-                    IncludeThing = g_TargetGroupNames.DualFormAirNavy,
-                    Exclude = "STRUCTURE DEBRIS"
-                }),
-            },
-            {
-                Types = { "infantry", "aircraft" },
-                Filter = CreateObjectFilter({
-                    Rule = "ANY", Relationship = "SAME_PLAYER",
-                    IncludeThing = g_TargetGroupNames.DualFormInfantryAir,
-                    Exclude = "STRUCTURE DEBRIS"
-                }),
-            },
-        }
+-- B5（附录 A.111.5）：三张双形态名单原来各建一个过滤器、每侧扫 3 次；现在合成 1 个过滤器
+-- + 一张「模板哈希 → 兵种集合」的表，每侧只扫 1 次，命中后按模板哈希归类。
+function HextechRune:GetDualUnitTypeFilter()
+    if self.DualUnitTypeFilter ~= nil then
+        return self.DualUnitTypeFilter
     end
-    return self.DualUnitTypeFilters
+    local sources = {
+        { Types = { "vehicle", "aircraft" }, Names = g_TargetGroupNames.DualFormVehicleAir },
+        { Types = { "aircraft", "navy" }, Names = g_TargetGroupNames.DualFormAirNavy },
+        { Types = { "infantry", "aircraft" }, Names = g_TargetGroupNames.DualFormInfantryAir },
+    }
+    local names = {}
+    local typesByHash = {}
+    for sourceIndex = 1, getn(sources), 1 do
+        local source = sources[sourceIndex]
+        for nameIndex = 1, getn(source.Names), 1 do
+            local templateName = source.Names[nameIndex]
+            tinsert(names, templateName)
+            local templateHash = FastHash(templateName)
+            local types = typesByHash[templateHash]
+            if types == nil then
+                types = {}
+                typesByHash[templateHash] = types
+            end
+            for typeIndex = 1, getn(source.Types), 1 do
+                types[source.Types[typeIndex]] = true
+            end
+        end
+    end
+    self.DualUnitTypeByHash = typesByHash
+    self.DualUnitTypeFilter = CreateObjectFilter({
+        Rule = "ANY", Relationship = "SAME_PLAYER",
+        IncludeThing = names, Exclude = "STRUCTURE DEBRIS"
+    })
+    return self.DualUnitTypeFilter
 end
 -- 无限火力（飞机）只开放给指定对空战斗机。
 -- 轰炸机、天狗、心神、摇光等其它飞机即使属于 aircraft 兵种，也不会获得无限弹药。
@@ -811,29 +823,34 @@ function HextechRune:GetAvailableUnitTypes(playerIndex)
     return BanModeEnabledUnitTypes()
 end
 
--- 构建阵营战斗单位的兵种查找表。战斗复制体属于两个中间 AI 阵营（PlyrCivilian / PlyrCreeps），
 -- 不能再按 Player_N 所有权扫描，按阵营号走 g_SideFindObjects（说明文档 §1.18）。
 function HextechRune:BuildSideUnitTypeLookup(sideIndex)
     local result = {}
     for typeIndex = 1, getn(self.UnitTypeOrder), 1 do
         local unitType = self.UnitTypeOrder[typeIndex]
         local units, count = g_SideFindObjects(sideIndex, nil, self.UnitTypeFilters[unitType])
+        self:PerfAdd("scan", 1)
+        self:PerfAdd("obj", count)
         local lookup = {}
         for i = 1, count, 1 do
             lookup[ObjectGetId(units[i])] = true
         end
         result[unitType] = lookup
     end
-    -- 把指定双形态单位补入两张兵种查找表；同一个 objectId 可以同时存在于
-    -- 两个表中，因此会分别响应玩家持有的两类兵种符文。
-    local dualFilters = self:GetDualUnitTypeFilters()
-    for dualIndex = 1, getn(dualFilters), 1 do
-        local dual = dualFilters[dualIndex]
-        local units, count = g_SideFindObjects(sideIndex, nil, dual.Filter)
-        for i = 1, count, 1 do
-            local objectId = ObjectGetId(units[i])
-            for typeIndex = 1, getn(dual.Types), 1 do
-                result[dual.Types[typeIndex]][objectId] = true
+    -- B5：三张名单合成 1 次扫描，兵种靠模板哈希查表（见 GetDualUnitTypeFilter）。
+    local dualUnits, dualCount = g_SideFindObjects(sideIndex, nil, self:GetDualUnitTypeFilter())
+    self:PerfAdd("scan", 1)
+    self:PerfAdd("obj", dualCount)
+    local dualTypesByHash = self.DualUnitTypeByHash
+    for i = 1, dualCount, 1 do
+        local unit = dualUnits[i]
+        local types = dualTypesByHash[ObjectGetInstanceId(unit)]
+        if types ~= nil then
+            local objectId = ObjectGetId(unit)
+            for typeName, enabled in types do
+                if result[typeName] ~= nil then
+                    result[typeName][objectId] = true
+                end
             end
         end
     end
@@ -1061,40 +1078,90 @@ function HextechRune:GetPlayerBattleEffectQuota(playerIndex, unit, unitIndex,
     return 0
 end
 
-function HextechRune:AssignNewSideBattleUnits(sideIndex, seatList,
-    typeLookup, skipObjects, seenObjects)
-    local newlyAssigned = {}
-    -- 衍生形态（_Enhanced / _Ground / _Water 等）不在 UNITLIST 里，按兵种槽并回本体后一起认领。
-    local variantUnits = self:GetSideVariantUnitsByIndex(sideIndex)
-    for unitIndex = 1, unitcountmax, 1 do
-        local units, count = g_SideFindObjects(sideIndex, nil, FilterLIST[unitIndex])
-        local candidates = {}
-        for i = 1, count, 1 do
-            tinsert(candidates, units[i])
-        end
-        local variantList = variantUnits[unitIndex]
-        if variantList ~= nil then
-            for i = 1, getn(variantList), 1 do
-                tinsert(candidates, variantList[i])
-            end
-        end
-        local newUnits = {}
-        for i = 1, getn(candidates), 1 do
-            local unit = candidates[i]
-            local objectId = ObjectGetId(unit)
-            if seenObjects ~= nil then
-                seenObjects[objectId] = true
-            end
-            local assignment = self.BattleUnitAssignments[objectId]
-            if not self:IsCurrentAssignment(unit, assignment)
-                and not self:IsPresetMapUnit(unit)
-                -- 技能召唤单位（空军元帅苏霍伊、龙船等）同模板同阵营，不能占玩家的符文名额。
-                and not IsSkillSummonedUnitId(objectId)
-                and (skipObjects == nil or skipObjects[objectId] == nil) then
-                tinsert(newUnits, unit)
-            end
-        end
+-- B3/B4（附录 A.111.9）：把「整侧合并扫描 + 哈希归类」和「按配额认领」拆成两步。
+-- 实测一回合里绝大多趟一个新单位都没有（[HPF] unit=0），此时两步之间直接早退，那 12 次扫描全省掉；只有真的出现新单位才建 typeLookup。
+function HextechRune:MarkAssignmentSkipped(unit)
+    if unit == nil then
+        return
+    end
+    local objectId = ObjectGetId(unit)
+    if objectId == nil then
+        return
+    end
+    if self.AssignmentSkipIds == nil then
+        self.AssignmentSkipIds = {}
+    end
+    -- 记 InstanceId 而不是单纯的 true：引擎会回收对象 ID，同 ID 的另一架飞机不能被误跳。
+    self.AssignmentSkipIds[objectId] = ObjectGetInstanceId(unit)
+end
 
+function HextechRune:CollectNewSideBattleUnits(sideIndex, skipObjects, seenObjects, pending)
+    local scanFilter = self:GetPoolUnitScanFilter()
+    if scanFilter == nil then
+        return
+    end
+    local variantIndex = self:GetVariantPoolIndex()
+    local slotMap = g_UnitNameToUnitIndex
+    local units, count = g_SideFindObjects(sideIndex, nil, scanFilter)
+    self:PerfAdd("scan", 1)
+    self:PerfAdd("obj", count)
+    local bySlot = {}
+    for i = 1, count, 1 do
+        local unit = units[i]
+        local instanceId = ObjectGetInstanceId(unit)
+        local unitIndex = slotMap[instanceId]
+        if unitIndex == nil then
+            unitIndex = variantIndex[instanceId]
+        end
+        if unitIndex ~= nil then
+            local list = bySlot[unitIndex]
+            if list == nil then
+                list = {}
+                bySlot[unitIndex] = list
+            end
+            tinsert(list, unit)
+        end
+    end
+    for unitIndex = 1, unitcountmax, 1 do
+        local candidates = bySlot[unitIndex]
+        if candidates ~= nil then
+            local newUnits = nil
+            for i = 1, getn(candidates), 1 do
+                local unit = candidates[i]
+                local objectId = ObjectGetId(unit)
+                local instanceId = ObjectGetInstanceId(unit)
+                if seenObjects ~= nil then
+                    seenObjects[objectId] = true
+                end
+                local assignment = self.BattleUnitAssignments[objectId]
+                if not self:IsCurrentAssignment(unit, assignment)
+                    and not self:IsPresetMapUnit(unit)
+                    -- 技能召唤单位（空军元帅苏霍伊、龙船等）同模板同阵营，不能占玩家的符文名额。
+                    and not IsSkillSummonedUnitId(objectId)
+                    and (skipObjects == nil or skipObjects[objectId] == nil)
+                    -- B7：本回合已经确认「谁都没配额/没符文可挂」的对象不再重复收集
+                    and (self.AssignmentSkipIds == nil
+                        or self.AssignmentSkipIds[objectId] ~= instanceId) then
+                    if newUnits == nil then
+                        newUnits = {}
+                    end
+                    tinsert(newUnits, unit)
+                end
+            end
+            -- 只有真的攒到候选才记一组，空的兵种槽不占 pending 位置。
+            if newUnits ~= nil then
+                tinsert(pending, { UnitIndex = unitIndex, Units = newUnits })
+            end
+        end
+    end
+end
+
+function HextechRune:ClaimPendingSideBattleUnits(seatList, typeLookup, pending,
+    newlyAssigned)
+    for groupIndex = 1, getn(pending), 1 do
+        local group = pending[groupIndex]
+        local unitIndex = group.UnitIndex
+        local newUnits = group.Units
         local claimed = {}
         for seatPos = 1, getn(seatList), 1 do
             local playerIndex = seatList[seatPos]
@@ -1115,38 +1182,46 @@ function HextechRune:AssignNewSideBattleUnits(sideIndex, seatList,
                         self.BattleUnitAssignments[ObjectGetId(unit)] = assignment
                         claimed[unitPosition] = true
                         grantedCount = grantedCount + 1
+                        self:PerfAdd("unit", 1)
                         tinsert(newlyAssigned, assignment)
                     end
                 end
             end
         end
+        for unitPosition = 1, getn(newUnits), 1 do
+            if not claimed[unitPosition] then
+                self:MarkAssignmentSkipped(newUnits[unitPosition])
+            end
+        end
     end
-    return newlyAssigned
 end
 
+-- 固定出兵和「补充军队」共用入口。
+-- 第二项返回值是实际用到的 typeLookup（早退时为 nil），调用方原样往下传，别自己再建一次。
 function HextechRune:AssignNewBattleUnits(typeLookup, skipObjects, seenObjects)
     local result = {}
     if UNITCOUNT == nil or FilterLIST == nil or unitcountmax == nil then
-        return result
+        return result, typeLookup
     end
-    typeLookup = typeLookup or self:BuildAllBattleUnitTypeLookup()
     -- 8 人：恶魔 {1,2,3,8}、天使 {4,5,7,6}，旧的 1..3 / 4..6 区间会漏掉第 4 席
     local leftSeats = g_Seat7 or { 1, 2, 3, 8 }
     local rightSeats = g_Seat8 or { 4, 5, 7, 6 }
-    local left = self:AssignNewSideBattleUnits(7, leftSeats, typeLookup, skipObjects,
-        seenObjects)
-    local right = self:AssignNewSideBattleUnits(8, rightSeats, typeLookup, skipObjects,
-        seenObjects)
-    for i = 1, getn(left), 1 do
-        tinsert(result, left[i])
+    local leftPending = {}
+    local rightPending = {}
+    self:CollectNewSideBattleUnits(7, skipObjects, seenObjects, leftPending)
+    self:CollectNewSideBattleUnits(8, skipObjects, seenObjects, rightPending)
+    if getn(leftPending) == 0 and getn(rightPending) == 0 then
+        -- 两侧都没有未认领的新单位：这一趟到此为止，连 typeLookup 都不建。
+        self:PerfAdd("skip", 1)
+        return result, typeLookup
     end
-    for i = 1, getn(right), 1 do
-        tinsert(result, right[i])
-    end
-    return result
+    typeLookup = typeLookup or self:BuildAllBattleUnitTypeLookup()
+    self:ClaimPendingSideBattleUnits(leftSeats, typeLookup, leftPending, result)
+    self:ClaimPendingSideBattleUnits(rightSeats, typeLookup, rightPending, result)
+    return result, typeLookup
 end
-
 function HextechRune:BuildAllBattleUnitTypeLookup()
+    self:PerfAdd("lookup", 1)
     local left = self:BuildSideUnitTypeLookup(7)
     local right = self:BuildSideUnitTypeLookup(8)
     local result = {}
@@ -1169,6 +1244,8 @@ function HextechRune:BuildAllBattleUnitTypeLookup()
     for sideIndex = 7, 8, 1 do
         local units, count = g_SideFindObjects(sideIndex, nil,
             self:GetInfiniteAmmoAircraftFilter())
+        self:PerfAdd("scan", 1)
+        self:PerfAdd("obj", count)
         for i = 1, count, 1 do
             infiniteAmmoAircraft[ObjectGetId(units[i])] = true
         end
@@ -1186,6 +1263,7 @@ function HextechRune:ApplyRuneToAssignment(rune, assignment, typeLookup)
     if self:ApplyPersistentRuneToUnit(assignment.PlayerIndex, rune,
         assignment.Unit, typeLookup, assignment.UnitIndex) then
         assignment.AppliedRunes[effectInstanceId] = true
+        self:PerfAdd("rune", 1)
         return true
     end
     return false
@@ -1243,12 +1321,20 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     grant_mass_production = true,
     -- 属性！/ 属性叠属性 / 属性叠属性叠属性：拿到那一刻就把锻造器次数发进队列，不逐单位挂载。
     forge_draw = true,
+    -- 锻体：拿到那一刻送 3 个锻造器，价格折扣按持有份数在市场页现算，不逐单位挂载。
+    forge_discount = true,
+    -- 掷骰狂人：纯死亡触发（17_death_triggers.lua），不逐单位挂载。
+    dice_maniac = true,
 }
 
 -- 给本次刚登记的新单位应用其归属玩家的全部持续符文。
 function HextechRune:ApplyOwnedRunesToNewAssignments(assignments, sourceName,
     excludedPlayerIndex, excludedOwnershipId, typeLookup)
+    if assignments == nil or getn(assignments) == 0 then
+        return
+    end
     typeLookup = typeLookup or self:BuildAllBattleUnitTypeLookup()
+    self:PerfAdd("assign", getn(assignments))
     -- 锻造器（交易市场 2500 购买）不是符文实例，不进 PlayerOwnedRunes（附录 A.108）
     if self.ApplyForgeBuffToAssignments ~= nil then
         self:ApplyForgeBuffToAssignments(assignments, typeLookup)
@@ -1484,6 +1570,13 @@ function HextechRune:OnRuneChosen(playerIndex, rune)
         self:GrantDefenseTower(playerIndex, "JapanKamikazeCommandTower")
     elseif rune.Effect == "tower_defense_expert" then
         self:EnableTowerDefenseExpert(playerIndex)
+    elseif rune.Effect == "forge_discount" then
+        -- 锻体：拿到时送 3 个锻造器；折扣价按持有份数现算（CenterTopBtnFuncExtra.lua 的
+        self:GrantForgeDiscount(playerIndex)
+    elseif rune.Effect == "dice_maniac" then
+        -- 掷骰狂人：纯死亡触发，必须挂上死亡观察者（否则没人拿炽燃利息时这条链路根本没注册）。
+        self:EnsureBattleDeathObserver()
+        self.DiceManiacRuneId = rune.Id
     elseif rune.Effect == "brilliant_lights" then
         self:GrantBrilliantLights(playerIndex)
     elseif rune.Effect == "ultimate_refresh" then
@@ -1587,8 +1680,9 @@ end
 
 -- 固定出兵和“补充军队”共用入口：只登记并处理本次新增单位。
 function HextechRune:ApplyNewBattleUnitEffects(sourceName, skipObjects, seenObjects)
-    local typeLookup = self:BuildAllBattleUnitTypeLookup()
-    local assignments = self:AssignNewBattleUnits(typeLookup, skipObjects, seenObjects)
+    -- B3/B4：typeLookup 由 AssignNewBattleUnits 按需创建（没有新单位就完全不建），
+    local assignments, typeLookup =
+        self:AssignNewBattleUnits(nil, skipObjects, seenObjects)
     self:ApplyOwnedRunesToNewAssignments(assignments, sourceName or "出兵",
         nil, nil, typeLookup)
     -- 敌方全体类符文不依赖混编配额，固定出兵与补充军队后扫描新对象。
@@ -1619,6 +1713,8 @@ function HextechRune:FinalizeBattleUnitAssignments(assignments)
         if not hasEffect
             and self.BattleUnitAssignments[assignment.ObjectId] == assignment then
             self.BattleUnitAssignments[assignment.ObjectId] = nil
+            -- B7：认领到了但一枚符文都没挂上（没有匹配的持续符文），后续趟次不必再为它重建 typeLookup。
+            self:MarkAssignmentSkipped(assignment.Unit)
         end
     end
 end
@@ -1626,6 +1722,7 @@ end
 -- 一次完整的符文扫描：登记新单位并依次施加各类符文。
 -- 未被本次扫描看到的对象留给后续扫描，避免重复占用究极生物的名额。
 function HextechRune:ApplyBattleUnitEffectPass(sourceName, skipObjects, seenObjects)
+    self:PerfBeginPass(sourceName)
     local assignments = self:ApplyNewBattleUnitEffects(sourceName, skipObjects,
         seenObjects)
     self:ApplyUltimateCreatures(assignments)
@@ -1635,9 +1732,14 @@ function HextechRune:ApplyBattleUnitEffectPass(sourceName, skipObjects, seenObje
     self:ApplyIllusoryWeaponPass(sourceName)
     -- 只保留真正获得了 BUFF 的单位登记；其余单位仍可被后续扫描选中。
     self:FinalizeBattleUnitAssignments(assignments)
+    self:PerfEndPass()
 end
 
 function HextechRune:ApplyRoundEffects(round)
+    if self.AssignmentSkipRound ~= round then
+        self.AssignmentSkipRound = round
+        self.AssignmentSkipIds = {}
+    end
     -- 以战养战：本回合用上一回合累计的敌方死亡数，之后重新从零累计。
     self:RollWarEfficiencyCounters()
     -- 诸神黄昏：回合开始时把被治疗抬回一半以上的单位重新压回一半。

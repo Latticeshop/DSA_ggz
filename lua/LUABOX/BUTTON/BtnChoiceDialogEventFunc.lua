@@ -385,9 +385,13 @@ function BtnChoiceDialogEventFunc_ShowMarketDialog(playerIndex)
                 autoTransferText = Localization.get("market.auto_transfer.off")
             end
             tinsert(choices, autoTransferText)
-            -- 海克斯模式下这一行换成「2500购买锻造器」：市场页已经排满，两者互斥
+            -- 锻体（棱彩符文）按持有份数打折，所以价格文案也要跟着现算的价走（附录 A.115.2）。
             if g_EnableHextechRune == 1 then
-                tinsert(choices, Localization.get("market.forge.buy"))
+                local forgePrice = g_ForgeCost
+                if g_ForgePriceForPlayer ~= nil then
+                    forgePrice = g_ForgePriceForPlayer(playerIndex)
+                end
+                tinsert(choices, Localization.get("market.forge.buy.price", forgePrice))
             else
                 tinsert(choices, nextInvestmentText)
             end

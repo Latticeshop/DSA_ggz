@@ -1,306 +1,395 @@
--- 讲解见 analysis/地图注释说明文档.md 附录 A.21
+-- 讲解见 analysis/地图注释说明文档.md 附录 A.21（数值口径）/ A.110（出生钩子改造）
 
-FilterJapanSentinelVehicle=CreateObjectFilter({
-    Rule="ANY",
+-- 模板名 → { Mods = { { "修正器名或句柄", 时长 }, ... }, Ammo = 弹药数或 nil }
+g_BalanceBuffTemplates = {}
+-- 模板哈希（ObjectGetInstanceId）→ 同一张 entry；首次使用时才建，避免依赖 FastHash 的加载时机。
+g_BalanceBuffByHash = nil
 
-    IncludeThing = {
-        "JapanSentinelVehicle","JapanAntiVehicleVehicleTech3","JapanMechaX","JapanMissileMechaAdvanced","CelestialAntiVehicleVehicleTech4","AlliedAntiVehicleVehicleTech1","CelestialAntiVehicleVehicleTech1","JapanAntiVehicleVehicleTech1","SovietHeavyAntiVehicleVehicleTech2",
-        -- 衍生形态（g_PureDrawProductionAliases）
-        "JapanAntiVehicleVehicleTech3_Movie","JapanKingOniXMecha_Enhanced","JapanMissileMechaAdvanced_Enhanced","JapanMissileMechaAdvanced_Enhanced_Water","CelestialAntiVehicleVehicleTech4_Enhanced","CelestialAntiVehicleVehicleTech4_S01","AlliedAntiVehicleVehicleTech1_Enhanced","CelestialAntiVehicleVehicleTech1_EMC","JapanAntiVehicleVehicleTech1_Naval","SovietHeavyAntiVehicleVehicleTech2_Enhanced"
-    }
-})
-
-
-function JapanSentinelVehicleBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterJapanSentinelVehicle)
-    for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], "AttributeMod_GunshipBOSSAIUnitCheat",9999)
+function g_BalanceBuffRegister(names, mods, ammo)
+    for i = 1, getn(names), 1 do
+        local entry = g_BalanceBuffTemplates[names[i]]
+        if entry == nil then
+            entry = { Mods = {}, Ammo = nil }
+            g_BalanceBuffTemplates[names[i]] = entry
+        end
+        for j = 1, getn(mods), 1 do
+            local mod = mods[j]
+            -- 同一个模板被两组名单撞到时（例如超级要塞 / 鬼王X 同时在各组名单里），
+            -- XML 同名修正器重复 load 只是刷新时长，这里直接去重，省一次引擎调用。
+            local exists = nil
+            for k = 1, getn(entry.Mods), 1 do
+                if entry.Mods[k][1] == mod[1] then
+                    exists = true
+                    break
+                end
+            end
+            if not exists then
+                tinsert(entry.Mods, mod)
+            end
+        end
+        if ammo ~= nil then
+            entry.Ammo = ammo
+        end
     end
 end
 
-FilterLONGRANGEANTIINFANT=CreateObjectFilter({
-    Rule="ANY",
+function g_BalanceBuffGetEntryByHash(templateHash)
+    if templateHash == nil then
+        return nil
+    end
+    if g_BalanceBuffByHash == nil then
+        local map = {}
+        for templateName, entry in g_BalanceBuffTemplates do
+            map[FastHash(templateName)] = entry
+        end
+        g_BalanceBuffByHash = map
+    end
+    return g_BalanceBuffByHash[templateHash]
+end
 
-    IncludeThing = {
-        "JapanInfiltrationInfantry",
-    }
-})
+-- 给一只单位挂上它这个模板该有的全部修正器。
+function g_BalanceBuffApply(objectId)
+    if objectId == nil then
+        return false
+    end
+    local templateHash = ObjectGetInstanceId(objectId)
+    local entry = g_BalanceBuffGetEntryByHash(templateHash)
+    if entry == nil then
+        return false
+    end
+    local unit = GetObjectById(objectId)
+    if unit == nil then
+        return false
+    end
+    g_BalanceBuffApplyAmmo(unit, entry.Ammo)
+    for i = 1, getn(entry.Mods), 1 do
+        local mod = entry.Mods[i]
+        if mod[2] ~= nil then
+            ObjectLoadAttributeModifier(unit, mod[1], mod[2])
+        else
+            ObjectLoadAttributeModifier(unit, mod[1])
+        end
+    end
+    return true
+end
 
---瑶光
-function LONGRANGEANTIINFANTBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterLONGRANGEANTIINFANT)
-    for i = 1 , COUNTX ,1 do
-        ObjectSetWeaponSetUpdateWeaponCurrentAmmoCount(TAR[i], 10, 10, 10, 10)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxRangeUp",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_CelestialZhuRongRapidFire",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_CelestialInterceptorRapidFire",9999)
+-- 弹药单独拆出来：出生 1 帧时武器槽可能还没初始化，出生钩子会在 20 帧后再补一次。
+function g_BalanceBuffApplyAmmo(unit, ammo)
+    if unit == nil or ammo == nil or ObjectSetWeaponSetUpdateWeaponCurrentAmmoCount == nil then
+        return
+    end
+    ObjectSetWeaponSetUpdateWeaponCurrentAmmoCount(unit, ammo, ammo, ammo, ammo)
+end
+
+-- 出生钩子：GAME/UnitCreate.lua 里逐模板 RegisterUnitCreateCallback 到这个名字。
+function g_BalanceBuffBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if SchedulerModule == nil or SchedulerModule.delay_call == nil then
+        g_BalanceBuffApply(createdObjId)
+        return
+    end
+    -- 与玄冥 / 太刀同款：等属性初始化完再挂（1 帧）。
+    SchedulerModule.delay_call(function(id)
+        if ObjectIsAlive(id) then
+            g_BalanceBuffApply(id)
+        end
+    end, 1, {createdObjId})
+    -- 弹药类（瑶光 / 渗透步兵）在出生 1 帧时武器槽可能还没就绪，20 帧后再补一次；
+    -- 重复设置弹药没有副作用。
+    SchedulerModule.delay_call(function(id)
+        if ObjectIsAlive(id) then
+            local entry = g_BalanceBuffGetEntryByHash(ObjectGetInstanceId(id))
+            if entry ~= nil and entry.Ammo ~= nil then
+                g_BalanceBuffApplyAmmo(GetObjectById(id), entry.Ammo)
+            end
+        end
+    end, 20, {createdObjId})
+end
+
+-- 0.5 扫描口径探针（附录 A.110.10）
+g_BalanceBuffProbeOn = 0
+g_BalanceBuffScanScans = 0
+g_BalanceBuffScanHits = 0
+g_BalanceBuffScanLoads = 0
+g_BalanceBuffScanFlushPending = false
+
+function g_BalanceBuffScanFlush()
+    g_BalanceBuffScanFlushPending = false
+    if g_BalanceBuffProbeOn ~= 1 then
+        return
+    end
+    if g_BalanceBuffScanScans <= 0 then
+        return
+    end
+    if exMessageAppendToMessageArea ~= nil then
+        exMessageAppendToMessageArea(format(
+            "[BAL] 全图扫描激活 | 扫描=%d 命中单位=%d 挂载=%d",
+            g_BalanceBuffScanScans, g_BalanceBuffScanHits, g_BalanceBuffScanLoads))
+    end
+    g_BalanceBuffScanScans = 0
+    g_BalanceBuffScanHits = 0
+    g_BalanceBuffScanLoads = 0
+end
+
+function g_BalanceBuffScanTick()
+    if g_BalanceBuffProbeOn ~= 1 then
+        return
+    end
+    if g_BalanceBuffScanFlushPending then
+        return
+    end
+    g_BalanceBuffScanFlushPending = true
+    if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
+        SchedulerModule.delay_call(g_BalanceBuffScanFlush, 1, {})
+    else
+        g_BalanceBuffScanFlush()
     end
 end
 
-FilterAlliedAntiStructureVehicle=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        "AlliedAntiStructureVehicle",
-        "AlliedAntiStructureVehicle_Enhanced",
-    }
-})
-
-
--- 雅典娜炮（普通 / 强化两个形态）统一吃祝融射速：攻速 >=x1.5，附带射程小幅提升。
-function AlliedAntiStructureVehicleBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterAlliedAntiStructureVehicle)
-    for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_CelestialZhuRongRapidFire",9999)
+-- 全图扫描补挂（旧 *BUFF() 入口共用）：对过滤器命中的每个对象走同一套挂载。
+function g_BalanceBuffApplyByFilter(filter)
+    if filter == nil then
+        return
+    end
+    local TAR, COUNTX = ObjectFindObjects(nil, nil, filter)
+    if TAR == nil or COUNTX == nil then
+        return
+    end
+    if g_BalanceBuffProbeOn == 1 then
+        g_BalanceBuffScanScans = g_BalanceBuffScanScans + 1
+        g_BalanceBuffScanHits = g_BalanceBuffScanHits + COUNTX
+        g_BalanceBuffScanTick()
+    end
+    for i = 1, COUNTX, 1 do
+        if g_BalanceBuffApply(ObjectGetId(TAR[i])) then
+            if g_BalanceBuffProbeOn == 1 then
+                g_BalanceBuffScanLoads = g_BalanceBuffScanLoads + 1
+            end
+        end
     end
 end
 
-FilterDamange75Percent=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        "SovietSledgehammerSPG","CelestialAlmightlyShip",
-        -- 衍生形态（g_PureDrawProductionAliases）；这条是减益，形态也必须一起减，
-        -- 否则变成「转成强化形态就躲掉 25% 伤害惩罚」。
-        "SovietSledgehammerSPG_Enhanced","CelestialAlmightlyShip_AA","CelestialAlmightlyShip_Enhanced","CelestialAlmightlyShip_FireWork","CelestialAlmightlyShip_Old"
-    }
-})
---重锤,激萌,宫女DEBUFF
-
-function JapanAntiStructureVehicleBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterDamange75Percent)
-    for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxDamageMultDown",9999)
-        -- ObjectLoadAttributeModifier(TAR[i], "HardAISinglePlayer_Bonus",9999)
-    end
-end
-
-
-FilterCelestialLongRangeMissileVehicle=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        -- 生产池里青锋是 _B（UNITLIST 里就是它），"CelestialLongRangeMissileVehicle" 是它的
-        -- 变形形态别名（见 02_data.lua 的 g_PureDrawProductionAliases 反向条目），两个都要列，
-        -- 只写裸名会让上场的那一型完全吃不到射程强化。
-        "CelestialLongRangeMissileVehicle_B","CelestialLongRangeMissileVehicle"
-    }
+-- 哨兵战车一族（多形态）：通用攻击强化。
+g_BalanceNamesSentinel = {
+    "JapanSentinelVehicle", "JapanAntiVehicleVehicleTech3", "JapanMechaX",
+    "JapanMissileMechaAdvanced", "CelestialAntiVehicleVehicleTech4",
+    "AlliedAntiVehicleVehicleTech1", "CelestialAntiVehicleVehicleTech1",
+    "JapanAntiVehicleVehicleTech1", "SovietHeavyAntiVehicleVehicleTech2",
+    -- 衍生形态（g_PureDrawProductionAliases）
+    "JapanAntiVehicleVehicleTech3_Movie", "JapanKingOniXMecha_Enhanced",
+    "JapanMissileMechaAdvanced_Enhanced", "JapanMissileMechaAdvanced_Enhanced_Water",
+    "CelestialAntiVehicleVehicleTech4_Enhanced", "CelestialAntiVehicleVehicleTech4_S01",
+    "AlliedAntiVehicleVehicleTech1_Enhanced", "CelestialAntiVehicleVehicleTech1_EMC",
+    "JapanAntiVehicleVehicleTech1_Naval", "SovietHeavyAntiVehicleVehicleTech2_Enhanced",
+}
+FilterJapanSentinelVehicle = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesSentinel,
 })
 
+-- 瑶光（长距离反步兵）：弹药上限 10 + 射程 / 两种射速强化。
+g_BalanceNamesLongRangeAntiInfantry = {
+    "JapanInfiltrationInfantry",
+}
+FilterLONGRANGEANTIINFANT = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesLongRangeAntiInfantry,
+})
 
+g_BalanceNamesAlliedAntiStructure = {
+    "AlliedAntiStructureVehicle",
+    "AlliedAntiStructureVehicle_Enhanced",
+}
+FilterAlliedAntiStructureVehicle = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesAlliedAntiStructure,
+})
 
-function CelestialLongRangeMissileVehicleBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterCelestialLongRangeMissileVehicle)
-    for i = 1 , COUNTX ,1 do
-        --ObjectLoadAttributeModifier(TAR[i], "AttributeMod_AlliedPrismAttackBoost",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxRangeUp",9999)
-    end
-end
+-- 重锤 / 激萌 / 宫女：伤害 -25%。
+g_BalanceNamesDamageDown75 = {
+    "SovietSledgehammerSPG", "CelestialAlmightlyShip",
+    -- 衍生形态（g_PureDrawProductionAliases）；这条是减益，形态也必须一起减，
+    -- 否则变成「转成强化形态就躲掉 25% 伤害惩罚」。
+    "SovietSledgehammerSPG_Enhanced", "CelestialAlmightlyShip_AA",
+    "CelestialAlmightlyShip_Enhanced", "CelestialAlmightlyShip_FireWork",
+    "CelestialAlmightlyShip_Old",
+}
+FilterDamange75Percent = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesDamageDown75,
+})
 
-
+-- 青锋：只有射程强化。
+g_BalanceNamesLongRangeMissile = {
+    "CelestialLongRangeMissileVehicle_B", "CelestialLongRangeMissileVehicle",
+}
+FilterCelestialLongRangeMissileVehicle = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesLongRangeMissile,
+})
 
 -- 鬼王X / 天狗：伤害 ×1.5（AttributeMod_AlliedPrismAttackBoost）+ 射程 ×1.25。
-FilterMIDDLEENHANCE=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        "JapanMechaX","JapanAntiAirVehicleTech1",
-        -- 衍生形态（g_PureDrawProductionAliases）
-        "JapanKingOniXMecha_Enhanced","JapanAntiAirVehicleTech1_Enhanced","JapanAntiAirVehicleTech1_Enhanced_Water"
-    }
+g_BalanceNamesMiddleEnhance = {
+    "JapanMechaX", "JapanAntiAirVehicleTech1",
+    -- 衍生形态（g_PureDrawProductionAliases）
+    "JapanKingOniXMecha_Enhanced", "JapanAntiAirVehicleTech1_Enhanced",
+    "JapanAntiAirVehicleTech1_Enhanced_Water",
+}
+FilterMIDDLEENHANCE = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesMiddleEnhance,
 })
 
--- 破甲铁卫：只剩射程 ×1.25。
-FilterCELESTIALIRONGUARD=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        "CelestialAntiVehicleInfantry",
-        -- 衍生形态（g_PureDrawProductionAliases）
-        "CelestialAntiVehicleInfantry_EMC"
-    }
+-- 岚影刺：只吃祝融射速，不叠加通用强化。
+g_BalanceNamesLanYingCi = {
+    "JapanAntiVehicleInfantryTech3",
+}
+FilterJapanAntiVehicleInfantryTech3 = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesLanYingCi,
 })
 
-FilterJapanAntiVehicleInfantryTech3=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "JapanAntiVehicleInfantryTech3"
-    }
+-- 破甲铁卫：只剩射程 ×1.25（伤害加成已整条移除）。
+g_BalanceNamesIronGuard = {
+    "CelestialAntiVehicleInfantry",
+    -- 衍生形态（g_PureDrawProductionAliases）
+    "CelestialAntiVehicleInfantry_EMC",
+}
+FilterCELESTIALIRONGUARD = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesIronGuard,
 })
 
---鬼王X
-
-
-
-function MIDDLEENHANCEBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterMIDDLEENHANCE)
-    for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], "AttributeMod_AlliedPrismAttackBoost",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxRangeUp",9999)
-    end
-
-    -- 岚影刺使用祝融射速/射程强化，不叠加上面的通用强化。
-    local LanYingCi , LanYingCiCount = ObjectFindObjects(nil, nil, FilterJapanAntiVehicleInfantryTech3)
-    for i = 1 , LanYingCiCount ,1 do
-        ObjectLoadAttributeModifier(LanYingCi[i], "AttributeModifier_CelestialZhuRongRapidFire",9999)
-    end
-
-    -- 破甲铁卫：只挂射程 ×1.25（伤害加成已整条移除）。
-    local IronGuard , IronGuardCount = ObjectFindObjects(nil, nil, FilterCELESTIALIRONGUARD)
-    for i = 1 , IronGuardCount ,1 do
-        ObjectLoadAttributeModifier(IronGuard[i], "AttributeModifier_BoxRangeUp",9999)
-    end
-
-    -- 龙炎军：伤害 ×1.25（自建，替代原来那条从未启用的 ×1.5）。
-    CELESTIALDRAGONFIREBUFF ()
-end
-
-
-
-FilterANTIGROUNDAIRCRAFT=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        "CelestialAttackerAircraft","AlliedSupportAircraft","SovietAntiGroundAircraft","SovietAntiGroundAttacker",
-        "CelestialSupportAircraft",
-        -- 衍生形态（g_PureDrawProductionAliases）
-        "AlliedSupportAircraft_Enhanced","SovietAntiGroundAircraft_Enhanced","SovietAntiGroundAttacker_Enhanced"
-    }
-})
-
---冰人
-
-function ANTIGROUNDAIRCRAFTBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterANTIGROUNDAIRCRAFT)
-    --exMessageAppendToMessageArea("COUNTX:"..COUNTX)
-    for i = 1 , COUNTX ,1 do
-        --ObjectLoadAttributeModifier(TAR[i], "AttributeMod_GunshipBOSSAIUnitCheat",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeMod_AlliedPrismAttackBoost",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxRangeUp",9999)
-    end
-end
-
--- 龙炎军（CelestialAntiInfantryInfantry）：伤害 ×1.25。
+-- 龙炎军：伤害 ×1.25。
 if not g_CelestialDragonfireDamageX125Modifier then
     g_CelestialDragonfireDamageX125Modifier =
         exAttributeModifierCreate({ DAMAGE_MULT = 1.25 }, 1)
 end
-
-FilterCELESTIALDRAGONFIRE=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        "CelestialAntiInfantryInfantry"
-    }
+g_BalanceNamesCelestialDragonfire = {
+    "CelestialAntiInfantryInfantry",
+}
+FilterCELESTIALDRAGONFIRE = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesCelestialDragonfire,
 })
 
-function CELESTIALDRAGONFIREBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterCELESTIALDRAGONFIRE)
-    for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], g_CelestialDragonfireDamageX125Modifier)
-    end
-end
-
-
-FilterLARGEENHANCE=CreateObjectFilter({
-    Rule="ANY",
-
-    IncludeThing = {
-        -- 它改吃下方的磁爆组（伤害 ×2 + 射程 ×1.25，无生命）。
-        "CelestialBomberAircraft",
-        "AlliedGunshipAircraft","CelestialAntiVehicleVehicleTech4",
-        -- 衍生形态（g_PureDrawProductionAliases）
-        "CelestialBomberAircraft_Enhanced",
-        "CelestialAntiVehicleVehicleTech4_Enhanced","CelestialAntiVehicleVehicleTech4_S01"
-        -- 先锋炮艇机的其余形态故意不列：标准型吃这里的 1.5 倍生命，其余形态由
-        -- FilterAlliedGunshipAircraftAll 统一给 2 倍（见 LARGEENHANCEBUFF 里的注释）。
-    }
+-- 对地/支援机一族：伤害 ×1.5 + 射程 ×1.25。
+g_BalanceNamesAntiGroundAircraft = {
+    "CelestialAttackerAircraft", "AlliedSupportAircraft", "SovietAntiGroundAircraft",
+    "SovietAntiGroundAttacker", "CelestialSupportAircraft",
+    -- 衍生形态（g_PureDrawProductionAliases）
+    "AlliedSupportAircraft_Enhanced", "SovietAntiGroundAircraft_Enhanced",
+    "SovietAntiGroundAttacker_Enhanced",
+}
+FilterANTIGROUNDAIRCRAFT = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesAntiGroundAircraft,
 })
 
-FilterSovietBomberAircraft=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "SovietBomberAircraft",
-        "SovietBomberAircraft_Movie"
-    }
+-- 大型强化组：攻击强化 + 特斯拉强化 + 射程 ×1.25。
+g_BalanceNamesLargeEnhance = {
+    -- 它改吃下方的磁爆组（伤害 ×2 + 射程 ×1.25，无生命）。
+    "CelestialBomberAircraft",
+    "AlliedGunshipAircraft", "CelestialAntiVehicleVehicleTech4",
+    -- 衍生形态（g_PureDrawProductionAliases）
+    "CelestialBomberAircraft_Enhanced",
+    "CelestialAntiVehicleVehicleTech4_Enhanced", "CelestialAntiVehicleVehicleTech4_S01",
+    -- 先锋炮艇机的其余形态故意不列：标准型吃这里的 1.5 倍生命，其余形态由
+    -- g_BalanceNamesAlliedGunshipAll 统一给 2 倍。
+}
+FilterLARGEENHANCE = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesLargeEnhance,
 })
 
--- 先锋武装炮艇机的普通、强化、AC-130 和信标形态统一计算。
-FilterAlliedGunshipAircraftAll=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "AlliedGunshipAircraft",
-        "AlliedGunshipAircraft_Enhanced",
-        "AlliedAC130GunshipAircraft",
-        "AlliedChronoBeacon_Harbinger"
-    }
+-- 基洛夫：200% 移速 Buff 叠加蜻蜓的 50% 减速，最终为 150% 移速。
+g_BalanceNamesSovietBomber = {
+    "SovietBomberAircraft",
+    "SovietBomberAircraft_Movie",
+}
+FilterSovietBomberAircraft = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesSovietBomber,
 })
 
-FilterSovietInterceptorAircraft=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "SovietInterceptorAircraft",
-        "SovietInterceptorAircraft_Enhanced"
-    }
+-- 先锋武装炮艇机的普通、强化、AC-130 和信标形态统一给 2 倍生命。
+g_BalanceNamesAlliedGunshipAll = {
+    "AlliedGunshipAircraft",
+    "AlliedGunshipAircraft_Enhanced",
+    "AlliedAC130GunshipAircraft",
+    "AlliedChronoBeacon_Harbinger",
+}
+FilterAlliedGunshipAircraftAll = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesAlliedGunshipAll,
 })
 
-FilterCelestialInterceptorAircraft=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "CelestialInterceptorAircraft",
-        "CelestialInterceptorAircraft_Enhanced"
-    }
+-- 苏霍伊：生命 ×2 + 特斯拉强化 + 射程 ×1.25。
+g_BalanceNamesSovietInterceptor = {
+    "SovietInterceptorAircraft",
+    "SovietInterceptorAircraft_Enhanced",
+}
+FilterSovietInterceptorAircraft = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesSovietInterceptor,
 })
 
-FilterAlliedCryoLegionnaire=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "AlliedCryoLegionnaire"
-    }
+-- 崇明截击机：射程下调 25%，保留原射程的 0.75 倍。
+g_BalanceNamesCelestialInterceptor = {
+    "CelestialInterceptorAircraft",
+    "CelestialInterceptorAircraft_Enhanced",
+}
+FilterCelestialInterceptorAircraft = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesCelestialInterceptor,
 })
 
-FilterJapanInterceptorAircraft=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "JapanInterceptorAircraft",
-        "JapanInterceptorAircraft_Ground",
-        "JapanInterceptorAircraft_WarfactoryWater"
-    }
+-- 冷冻军团：保留生命、伤害和 25% 攻速削减，不加载任何射程 Buff。
+g_BalanceNamesCryoLegionnaire = {
+    "AlliedCryoLegionnaire",
+}
+FilterAlliedCryoLegionnaire = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesCryoLegionnaire,
+})
+
+-- 樱花回天雷：覆盖空中、地面和船厂水面三种形态，生命值提升为 3 倍。
+g_BalanceNamesJapanInterceptor = {
+    "JapanInterceptorAircraft",
+    "JapanInterceptorAircraft_Ground",
+    "JapanInterceptorAircraft_WarfactoryWater",
+}
+FilterJapanInterceptorAircraft = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesJapanInterceptor,
 })
 
 --   磁爆部队：伤害 ×1.75 + 射程 ×1.25                    （FilterTeslaInfantry）
 --   磁爆坦克：伤害 ×1.75 + 射程 ×1.25 + 生命 ×1.5（同犀牛） （FilterTeslaTank）
 --   磁暴快艇：伤害 ×1.25 + 攻速 ×1.25，**不给射程**        （FilterTeslaBoat）
-FilterTeslaInfantry=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "SovietHeavyAntiVehicleInfantry","SovietHeavyAntiVehicleInfantry_Enhanced"
-    }
+g_BalanceNamesTeslaInfantry = {
+    "SovietHeavyAntiVehicleInfantry", "SovietHeavyAntiVehicleInfantry_Enhanced",
+}
+FilterTeslaInfantry = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesTeslaInfantry,
 })
 
-FilterTeslaTank=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "SovietAntiVehicleVehicleTech2"
-    }
+g_BalanceNamesTeslaTank = {
+    "SovietAntiVehicleVehicleTech2",
+}
+FilterTeslaTank = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesTeslaTank,
 })
 
-FilterTeslaBoat=CreateObjectFilter({
-    Rule="ANY",
-    IncludeThing = {
-        "SovietAntiNavyShipTech1",
-        "SovietAntiNavyShipTech1_AirAssault","SovietAntiNavyShipTech1_Enhanced"
-    }
+g_BalanceNamesTeslaBoat = {
+    "SovietAntiNavyShipTech1",
+    "SovietAntiNavyShipTech1_AirAssault", "SovietAntiNavyShipTech1_Enhanced",
+}
+FilterTeslaBoat = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesTeslaBoat,
 })
-
--- 磁爆部队专用：伤害 ×1.75 + 射程 ×1.25
-function TESLABOOSTBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterTeslaInfantry)
-    for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], g_TeslaDamageX175Modifier,9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxRangeUp",9999)
-    end
-end
 
 if not g_SukhoiHealthX2Modifier then
     g_SukhoiHealthX2Modifier = exAttributeModifierCreate({ HEALTH_MULT = 2.0 }, 1)
@@ -326,73 +415,139 @@ end
 if not g_SovietTeslaBoatRateOfFireX125Modifier then
     g_SovietTeslaBoatRateOfFireX125Modifier = exAttributeModifierCreate({ RATE_OF_FIRE = 1.25 }, 1)
 end
+-- 天火塔基础 DEBUFF（附录 A.110.11）：伤害 -50%。天火塔是协议放的塔，
+if not g_CelestialLaserTowerDamageX050Modifier then
+    g_CelestialLaserTowerDamageX050Modifier = exAttributeModifierCreate({ DAMAGE_MULT = 0.5 }, 1)
+end
 
+g_BalanceBuffRegister(g_BalanceNamesSentinel, {
+    { "AttributeMod_GunshipBOSSAIUnitCheat", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesLongRangeAntiInfantry, {
+    { "AttributeModifier_BoxRangeUp", 9999 },
+    { "AttributeModifier_CelestialZhuRongRapidFire", 9999 },
+    { "AttributeModifier_CelestialInterceptorRapidFire", 9999 },
+}, 10)
+g_BalanceBuffRegister(g_BalanceNamesAlliedAntiStructure, {
+    { "AttributeModifier_CelestialZhuRongRapidFire", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesDamageDown75, {
+    { "AttributeModifier_BoxDamageMultDown", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesLongRangeMissile, {
+    { "AttributeModifier_BoxRangeUp", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesMiddleEnhance, {
+    { "AttributeMod_AlliedPrismAttackBoost", 9999 },
+    { "AttributeModifier_BoxRangeUp", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesLanYingCi, {
+    { "AttributeModifier_CelestialZhuRongRapidFire", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesIronGuard, {
+    { "AttributeModifier_BoxRangeUp", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesCelestialDragonfire, {
+    { g_CelestialDragonfireDamageX125Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesAntiGroundAircraft, {
+    { "AttributeMod_AlliedPrismAttackBoost", 9999 },
+    { "AttributeModifier_BoxRangeUp", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesLargeEnhance, {
+    { "AttributeMod_GunshipBOSSAIUnitCheat", 9999 },
+    { "AttributeMod_AlliedTeslaBoost", 9999 },
+    { "AttributeModifier_BoxRangeUp", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesSovietBomber, {
+    { "AttributeModifier_JapanAntiVehicleVehicleTech3RushAttack", 9999 },
+    { "AttributeMod_JapanScoutInfantrySlowAttached", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesAlliedGunshipAll, {
+    { g_AlliedGunshipHealthX2Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesSovietInterceptor, {
+    { g_SukhoiHealthX2Modifier },
+    { "AttributeMod_AlliedTeslaBoost", 9999 },
+    { "AttributeModifier_BoxRangeUp", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesCelestialInterceptor, {
+    { g_CelestialInterceptorRangeX075Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesCryoLegionnaire, {
+    { "AttributeMod_GunshipBOSSAIUnitCheat", 9999 },
+    { "AttributeMod_AlliedTeslaBoost", 9999 },
+    { g_CryoLegionnaireRateOfFireX075Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesJapanInterceptor, {
+    { g_JapanInterceptorHealthX3Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesTeslaTank, {
+    { g_TeslaDamageX175Modifier, 9999 },
+    { "AttributeModifier_BoxRangeUp", 9999 },
+    { "AttributeMod_GunshipBOSSAIUnitCheat", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesTeslaBoat, {
+    { g_TeslaDamageX125Modifier },
+    { g_SovietTeslaBoatRateOfFireX125Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesTeslaInfantry, {
+    { g_TeslaDamageX175Modifier, 9999 },
+    { "AttributeModifier_BoxRangeUp", 9999 },
+})
+-- 天火塔（CelestialLaserTower）：伤害 -50%（附录 A.110.11）。
+g_BalanceBuffRegister({ "CelestialLaserTower" }, {
+    { g_CelestialLaserTowerDamageX050Modifier },
+})
 
-function LARGEENHANCEBUFF ()
-    local TAR , COUNTX = ObjectFindObjects(nil, nil, FilterLARGEENHANCE)
-    --exMessageAppendToMessageArea("COUNTX:"..COUNTX)
-    for i = 1 , COUNTX ,1 do
-        ObjectLoadAttributeModifier(TAR[i], "AttributeMod_GunshipBOSSAIUnitCheat",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeMod_AlliedTeslaBoost",9999)
-        ObjectLoadAttributeModifier(TAR[i], "AttributeModifier_BoxRangeUp",9999)
-    end
+function JapanSentinelVehicleBUFF()
+    g_BalanceBuffApplyByFilter(FilterJapanSentinelVehicle)
+end
 
-    -- 基洛夫：200% 移速 Buff 叠加蜻蜓的 50% 减速，最终为 150% 移速。
-    local Kirov , KirovCount = ObjectFindObjects(nil, nil, FilterSovietBomberAircraft)
-    for i = 1 , KirovCount ,1 do
-        ObjectLoadAttributeModifier(Kirov[i], "AttributeModifier_JapanAntiVehicleVehicleTech3RushAttack",9999)
-        ObjectLoadAttributeModifier(Kirov[i], "AttributeMod_JapanScoutInfantrySlowAttached",9999)
-    end
+function LONGRANGEANTIINFANTBUFF()
+    g_BalanceBuffApplyByFilter(FilterLONGRANGEANTIINFANT)
+end
 
-    -- 先锋全部形态加载 2 倍生命 Buff；标准型还会与上方原有 1.5 倍 Buff 叠加至 3 倍。
-    local Gunship , GunshipCount = ObjectFindObjects(nil, nil, FilterAlliedGunshipAircraftAll)
-    for i = 1 , GunshipCount ,1 do
-        ObjectLoadAttributeModifier(Gunship[i], g_AlliedGunshipHealthX2Modifier)
-    end
+function AlliedAntiStructureVehicleBUFF()
+    g_BalanceBuffApplyByFilter(FilterAlliedAntiStructureVehicle)
+end
 
-    -- 苏霍伊：保留原有伤害、射程强化，将生命值从 1.5 倍改为精确 2 倍。
-    local Sukhoi , SukhoiCount = ObjectFindObjects(nil, nil, FilterSovietInterceptorAircraft)
-    for i = 1 , SukhoiCount ,1 do
-        ObjectLoadAttributeModifier(Sukhoi[i], g_SukhoiHealthX2Modifier)
-        ObjectLoadAttributeModifier(Sukhoi[i], "AttributeMod_AlliedTeslaBoost",9999)
-        ObjectLoadAttributeModifier(Sukhoi[i], "AttributeModifier_BoxRangeUp",9999)
-    end
+function JapanAntiStructureVehicleBUFF()
+    g_BalanceBuffApplyByFilter(FilterDamange75Percent)
+end
 
-    -- 重明截击机：射程下调 25%，保留原射程的 0.75 倍。
-    local Chongming , ChongmingCount = ObjectFindObjects(nil, nil, FilterCelestialInterceptorAircraft)
-    for i = 1 , ChongmingCount ,1 do
-        ObjectLoadAttributeModifier(Chongming[i], g_CelestialInterceptorRangeX075Modifier)
-    end
+function CelestialLongRangeMissileVehicleBUFF()
+    g_BalanceBuffApplyByFilter(FilterCelestialLongRangeMissileVehicle)
+end
 
-    -- 冷冻军团：保留生命、伤害和 25% 攻速削减，不再加载任何射程 Buff。
-    local CryoLegionnaire , CryoLegionnaireCount = ObjectFindObjects(nil, nil, FilterAlliedCryoLegionnaire)
-    for i = 1 , CryoLegionnaireCount ,1 do
-        ObjectLoadAttributeModifier(CryoLegionnaire[i], "AttributeMod_GunshipBOSSAIUnitCheat",9999)
-        ObjectLoadAttributeModifier(CryoLegionnaire[i], "AttributeMod_AlliedTeslaBoost",9999)
-        ObjectLoadAttributeModifier(CryoLegionnaire[i], g_CryoLegionnaireRateOfFireX075Modifier)
-    end
+function MIDDLEENHANCEBUFF()
+    g_BalanceBuffApplyByFilter(FilterMIDDLEENHANCE)
+    g_BalanceBuffApplyByFilter(FilterJapanAntiVehicleInfantryTech3)
+    g_BalanceBuffApplyByFilter(FilterCELESTIALIRONGUARD)
+    CELESTIALDRAGONFIREBUFF()
+end
 
-    -- 樱花回天雷：覆盖空中、地面和船厂水面三种形态，生命值提升为 3 倍。
-    local SakuraMine , SakuraMineCount = ObjectFindObjects(nil, nil, FilterJapanInterceptorAircraft)
-    for i = 1 , SakuraMineCount ,1 do
-        ObjectLoadAttributeModifier(SakuraMine[i], g_JapanInterceptorHealthX3Modifier)
-    end
+function ANTIGROUNDAIRCRAFTBUFF()
+    g_BalanceBuffApplyByFilter(FilterANTIGROUNDAIRCRAFT)
+end
 
-    -- 磁爆坦克：与磁爆部队同口径 —— 伤害 ×1.75（自建倍率）+ 射程 ×1.25 + 生命 x1.5。
-    local TeslaTank , TeslaTankCount = ObjectFindObjects(nil, nil, FilterTeslaTank)
-    for i = 1 , TeslaTankCount ,1 do
-        ObjectLoadAttributeModifier(TeslaTank[i], g_TeslaDamageX175Modifier,9999)
-        ObjectLoadAttributeModifier(TeslaTank[i], "AttributeModifier_BoxRangeUp",9999)
-        ObjectLoadAttributeModifier(TeslaTank[i], "AttributeMod_GunshipBOSSAIUnitCheat",9999)
-    end
+function CELESTIALDRAGONFIREBUFF()
+    g_BalanceBuffApplyByFilter(FilterCELESTIALDRAGONFIRE)
+end
 
-    -- 磁暴快艇：伤害 ×1.25 + 攻速 ×1.25；水面与禁海模式下的陆地形态同一模板。
-    local TeslaBoat , TeslaBoatCount = ObjectFindObjects(nil, nil, FilterTeslaBoat)
-    for i = 1 , TeslaBoatCount ,1 do
-        ObjectLoadAttributeModifier(TeslaBoat[i], g_TeslaDamageX125Modifier)
-        ObjectLoadAttributeModifier(TeslaBoat[i], g_SovietTeslaBoatRateOfFireX125Modifier)
-    end
+function TESLABOOSTBUFF()
+    g_BalanceBuffApplyByFilter(FilterTeslaInfantry)
+end
 
-    -- 磁爆部队：伤害 ×2 + 射程 ×1.25。
-    TESLABOOSTBUFF ()
+function LARGEENHANCEBUFF()
+    g_BalanceBuffApplyByFilter(FilterLARGEENHANCE)
+    g_BalanceBuffApplyByFilter(FilterSovietBomberAircraft)
+    g_BalanceBuffApplyByFilter(FilterAlliedGunshipAircraftAll)
+    g_BalanceBuffApplyByFilter(FilterSovietInterceptorAircraft)
+    g_BalanceBuffApplyByFilter(FilterCelestialInterceptorAircraft)
+    g_BalanceBuffApplyByFilter(FilterAlliedCryoLegionnaire)
+    g_BalanceBuffApplyByFilter(FilterJapanInterceptorAircraft)
+    g_BalanceBuffApplyByFilter(FilterTeslaTank)
+    g_BalanceBuffApplyByFilter(FilterTeslaBoat)
+    TESLABOOSTBUFF()
 end

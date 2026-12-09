@@ -436,6 +436,17 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.gambling_addict.desc",
         Effect = "gambling_addict", ExclusiveRuneIds = { silver_easy_does_it = true },
         Icon = "Button_PlayerPower_FreeTrade" },
+    -- 掷骰狂人（棱彩）：每次单位死亡按 10‰/份 掉落一个锻造器，每回合上限 10 个；掉落只记账，回合开始才开启。
+    { Id = "prismatic_dice_maniac", Rarity = 1,
+        NameKey = "hextech.rune.dice_maniac.name",
+        DescKey = "hextech.rune.dice_maniac.desc",
+        Effect = "dice_maniac", Icon = g_HextechForgePrismaticId },
+    -- 锻体！（棱彩）：锻造器购买价 ×50%（多份按 (1/2)^份数 叠加），拿到时立刻送 3 个锻造器。
+    { Id = "prismatic_body_forging", Rarity = 1,
+        NameKey = "hextech.rune.body_forging.name",
+        DescKey = "hextech.rune.body_forging.desc",
+        Effect = "forge_discount", ForgeGrantCount = 3,
+        Icon = "JapanAVVT4Heal" },
     { Id = "prismatic_ultimate_creature", Rarity = 1,
         NameKey = "hextech.rune.ultimate_creature.name",
         DescKey = "hextech.rune.ultimate_creature.desc",
@@ -642,6 +653,10 @@ HextechRune.NonRepeatableRuneIds = {
     prismatic_pandora_box = true,
     -- 超时空突袭：一套 K 键技能 + 一份冷却，第二份没有任何额外作用，故唯一。
     prismatic_chrono_raid = true,
+    -- 掷骰狂人：概率按份数叠加，正常抽取只该给一份（继承仍可能叠到 2~4 份，见 A.115.1）。
+    prismatic_dice_maniac = true,
+    -- 锻体：价格折扣按 (1/2)^份数 叠，同样只该给一份。
+    prismatic_body_forging = true,
     -- 大生产：协议解锁类（同上面那批协议符文），第二份只会把科技锁再解一次。
     -- prismatic_mass_production = true,   -- 与池条目一起暂不启用（实测可能不光需要苏联基地车 key）
     -- prismatic_tesla_air_assault = true, -- 磁暴突袭符文：暂不启用

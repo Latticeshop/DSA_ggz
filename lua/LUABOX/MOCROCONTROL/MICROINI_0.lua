@@ -1307,6 +1307,25 @@ g_FilterBomberPrioritySelf = CreateObjectFilter({
     IncludeThing = g_BomberPriorityUnitTypes
 })
 
+-- 必须排除 UNATTACKABLE / NOT_AUTOACQUIRABLE / IGNORE_IN_AI_HUNT_TACTIC：
+-- 最近的那个「目标」如果落在这些对象上，压过去的攻击令会被引擎判无效，
+g_FilterBomberFallbackGroundEnemy = CreateObjectFilter({
+    Rule = "ANY",
+    Relationship = "ENEMIES",
+    Include = "INFANTRY VEHICLE HUGE_VEHICLE STRUCTURE",
+    Exclude = "AIRCRAFT SHIP DEBRIS UNATTACKABLE NOT_AUTOACQUIRABLE IGNORE_IN_AI_HUNT_TACTIC",
+    StatusBitFlagsExclude = "AIRBORNE_TARGET"
+})
+
+-- 就近档的第一优先：只挑有生力量，建筑留到没有部队时才打（免得轰炸机去啃墙）。
+g_FilterBomberFallbackGroundUnit = CreateObjectFilter({
+    Rule = "ANY",
+    Relationship = "ENEMIES",
+    Include = "INFANTRY VEHICLE HUGE_VEHICLE",
+    Exclude = "AIRCRAFT SHIP DEBRIS UNATTACKABLE NOT_AUTOACQUIRABLE IGNORE_IN_AI_HUNT_TACTIC",
+    StatusBitFlagsExclude = "AIRBORNE_TARGET"
+})
+
 -- 轰炸机只写 CompareFilterList、不写 CustomFilter：能打谁完全交回引擎，
 -- 轰炸机会自己飞过去，而不是先就近随便找个步兵开火。
 function ConfigureBomberPriorityTargetChooser(unit)
@@ -1426,6 +1445,12 @@ end
 -- 候选按「侧 + 帧」缓存：引擎的敌对关系是按玩家算的，同一侧所有轰炸机的可攻击集合完全相同，
 g_BomberFallbackCache = g_BomberFallbackCache or { Frame = nil, BySide = {} }
 
+-- 空转探针（附录 A.114.12）：每 15 帧最多打一行，只在真的出现「一架能锁的目标都没有」时打。
+g_BomberFallbackProbeOn = 1
+g_BomberFallbackProbeNextFrame = g_BomberFallbackProbeNextFrame or 0
+g_BomberFallbackStallBySide = g_BomberFallbackStallBySide or { [7] = 0, [8] = 0 }
+g_BomberFallbackCandidateBySide = g_BomberFallbackCandidateBySide or { [7] = 0, [8] = 0 }
+
 function GetBomberSideFallbackCandidates(self, sideIndex)
     local frame = GetFrame()
     if g_BomberFallbackCache.Frame ~= frame then
@@ -1438,13 +1463,21 @@ function GetBomberSideFallbackCandidates(self, sideIndex)
     end
     local list = {}
     local count = 0
-    if g_FilterOptimizedGroundEnemy ~= nil then
+    -- 只用「能锁得住」的过滤器（见 g_FilterBomberFallbackGroundEnemy 的注释）。
+    if g_FilterBomberFallbackGroundUnit ~= nil then
+        list, count = ObjectFindObjects(self, nil, g_FilterBomberFallbackGroundUnit)
+    end
+    if count == 0 and g_FilterBomberFallbackGroundEnemy ~= nil then
+        list, count = ObjectFindObjects(self, nil, g_FilterBomberFallbackGroundEnemy)
+    end
+    if count == 0 and g_FilterOptimizedGroundEnemy ~= nil then
         list, count = ObjectFindObjects(self, nil, g_FilterOptimizedGroundEnemy)
     end
     if count == 0 and FilterALLENEMYUNIT ~= nil then
         list, count = ObjectFindObjects(self, nil, FilterALLENEMYUNIT)
     end
     g_BomberFallbackCache.BySide[sideIndex] = { List = list, Count = count }
+    g_BomberFallbackCandidateBySide[sideIndex] = count
     return list, count
 end
 
@@ -1459,6 +1492,9 @@ end
 -- target 是这一轮「均分」下来的那个炮车目标；为 nil 表示这一轮没分到（场上没有炮车了）。
 function UpdateBomberPrioritySiegeTarget(self, target, sideIndex)
     local selfId = ObjectGetId(self)
+    if sideIndex == nil then
+        sideIndex = GetBomberSideIndex(self)
+    end
     if not BomberHasWeaponAmmo(self, selfId) then
         -- 弹药打空的轰炸机要自己飞回机场补给，这时候压攻击令会把返航顶掉。
         ReattachBomberForRearm(self, selfId)
@@ -1474,10 +1510,22 @@ function UpdateBomberPrioritySiegeTarget(self, target, sideIndex)
         -- 这一档仍由脚本压目标而不是交回引擎 —— 交回引擎就是各挑各的、全撞在同一只身上，
         -- 那正是「轰炸机有点蠢」的来源。
         target = FindNearestBomberFallbackTarget(self, sideIndex)
+        -- 粘性（附录 A.114.12）：目标还活着、还能锁、且新目标不是明显更近，就不换。
+        -- 每 3 帧换一次目标 = 每 3 帧重下一次攻击令，飞机会原地转圈，一发都投不出去。
+        if target ~= nil and current ~= nil and currentId ~= nil
+            and ObjectGetId(target) ~= currentId
+            and ObjectIsAlive(current)
+            and (g_FilterBomberFallbackGroundEnemy == nil
+                or ObjectTestTargetObjectWithFilter(self, current,
+                    g_FilterBomberFallbackGroundEnemy))
+            and ObjectsDistance2D(self, current) <= ObjectsDistance2D(self, target) * 1.5 then
+            target = current
+        end
     end
     if target == nil then
-        -- 连一个合法目标都没有：撤掉自己压过的目标、把编队还回去，让引擎的编队推进接管，
-        -- 免得摘队以后永久挂在半空（旧实现只有弹药打空才会归队）。
+        -- 让引擎的编队推进接管，免得摘队以后永久挂在半空。
+        g_BomberFallbackStallBySide[sideIndex] =
+            (g_BomberFallbackStallBySide[sideIndex] or 0) + 1
         ReattachBomberForRearm(self, selfId)
         if g_BomberPrioritySiegeTargetByUnitId[selfId] ~= nil then
             g_BomberPrioritySiegeTargetByUnitId[selfId] = nil
@@ -1583,5 +1631,21 @@ function BomberPrioritySiegeMICROCONTROL()
         local sieges, siegeCount = g_SideFindObjects(playindex, nil,
             g_FilterBomberPrioritySiegeVehicle)
         AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, playindex)
+    end
+    -- 空转探针：有窗口内出现过「一架能锁的目标都没有」就打一行（附录 A.114.12）。
+    if g_BomberFallbackProbeOn == 1 then
+        if frame >= g_BomberFallbackProbeNextFrame then
+            g_BomberFallbackProbeNextFrame = frame + 15
+            local stall7 = g_BomberFallbackStallBySide[7] or 0
+            local stall8 = g_BomberFallbackStallBySide[8] or 0
+            if (stall7 + stall8) > 0 and exMessageAppendToMessageArea ~= nil then
+                exMessageAppendToMessageArea(format(
+                    "[BMB] 无目标 侧7=%d 侧8=%d | 就近候选 侧7=%d 侧8=%d",
+                    stall7, stall8, g_BomberFallbackCandidateBySide[7] or 0,
+                    g_BomberFallbackCandidateBySide[8] or 0))
+            end
+            g_BomberFallbackStallBySide[7] = 0
+            g_BomberFallbackStallBySide[8] = 0
+        end
     end
 end

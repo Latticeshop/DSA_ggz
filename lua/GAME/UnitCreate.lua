@@ -1289,6 +1289,12 @@ for i = 1, getn(g_JapanTaidaoTech3Types), 1 do
     RegisterUnitCreateCallback(g_JapanTaidaoTech3Types[i], JapanTaidaoRangeBorn)
 end
 
+if g_BalanceBuffTemplates ~= nil and g_BalanceBuffBorn ~= nil then
+    for balanceTemplateName, balanceEntry in g_BalanceBuffTemplates do
+        RegisterUnitCreateCallback(balanceTemplateName, g_BalanceBuffBorn)
+    end
+end
+
 g_BattleUnitLifetimeDefaultRounds = 4
 
 -- 覆盖默认寿命的模板（键为模板哈希）。奥林匹斯 2 回合（2026-10-11 由 1 回合延长，原版特判为 1），
@@ -1313,6 +1319,59 @@ g_BattleUnitLifetimeExcludedTypes = {
     [FastHash("UnitCrateNew")] = true,
     [FastHash("UnitCrate")] = true,
 }
+
+-- 衍生形态补登记创建事件（附录 A.110.6）：变形出来的形态不该因为「没有创建事件」而躲掉清理。
+g_BattleVariantCreateOnlyTypes = {
+    "AlliedAC130GunshipAircraft", "AlliedAntiAirShip_Enhanced", "AlliedAntiInfantryVehicle",
+    "AlliedAntiInfantryVehicle_Ground", "AlliedAntiInfantryVehicle_Transport",
+    "AlliedAntiNavyShipTech1_Enhanced", "AlliedAntiNavyShipTech3_Enhanced",
+    "AlliedAntiStructureBomberAircraft_Enhanced", "AlliedAntiStructureShip_Enhanced",
+    "AlliedAntiStructureVehicle_Enhanced", "AlliedAntiVehicleVehicleTech1_Enhanced",
+    "AlliedAntiVehicleVehicleTech3_Enhanced", "AlliedFighterAircraft_Enhanced",
+    "AlliedFighterAircraft_WithTrailSomke", "AlliedGunshipAircraft_Enhanced",
+    "AlliedInterceptorAircraft_Enhanced", "AlliedPrismTank_Enhanced",
+    "AlliedSupportAircraft_Enhanced", "CelestialAdvanceAircraftTech4_Enhanced",
+    "CelestialAlmightlyShip_AA", "CelestialAlmightlyShip_Enhanced",
+    "CelestialAlmightlyShip_FireWork", "CelestialAlmightlyShip_Old",
+    "CelestialAntiAirShip_Enhanced", "CelestialAntiAirShip_Enhanced_Water",
+    "CelestialAntiAirShip_Water", "CelestialAntiAirVehicle", "CelestialAntiInfantryVehicle",
+    "CelestialAntiNavyShipTech3_EMC", "CelestialAntiNavyShipTech3_Enhanced",
+    "CelestialAntiNavyShipTech3_Firework", "CelestialAntiNavyShipTech3_Old",
+    "CelestialAntiStructureShip_Enhanced", "CelestialAntiStructureShip_Firework",
+    "CelestialAntiStructureShip_Firework_2024A", "CelestialAntiStructureShip_Firework_2024B",
+    "CelestialAntiStructureShip_Firework_2024C", "CelestialAntiStructureShip_Firework_2024D",
+    "CelestialAntiStructureShip_Old", "CelestialAntiStructureVehicle_Enhanced",
+    "CelestialAntiVehicleInfantry_EMC", "CelestialAntiVehicleVehicleTech1_EMC",
+    "CelestialAntiVehicleVehicleTech3_EMC", "CelestialAntiVehicleVehicleTech4_Enhanced",
+    "CelestialAntiVehicleVehicleTech4_S01", "CelestialBomberAircraft_Enhanced",
+    "CelestialFighterAircraft_WithBlueTrailSomke",
+    "CelestialFighterAircraft_WithRedTrailSomke", "CelestialFighterAircraft_WithTrailSomke",
+    "CelestialFighterAircraft_WithWhiteTrailSomke", "CelestialInfiltrationInfantry_02",
+    "CelestialInfiltrationInfantry_03", "CelestialInfiltrationInfantry_EMC",
+    "CelestialInterceptorAircraft_Enhanced", "CelestialLongRangeMissileVehicle",
+    "JapanAntiAirShip_Enhanced", "JapanAntiAirVehicleTech1_Enhanced",
+    "JapanAntiAirVehicleTech1_Enhanced_Water", "JapanAntiInfantryVehicle_Enhanced",
+    "JapanAntiInfantryVehicle_Enhanced_Water", "JapanAntiNavyShipTech3_Enhanced",
+    "JapanAntiStructureShip_Enhanced", "JapanAntiStructureVehicle_Enhanced",
+    "JapanAntiVehicleInfantry_Ambush", "JapanAntiVehicleShip_Enhanced",
+    "JapanAntiVehicleVehicleTech1_Naval", "JapanAntiVehicleVehicleTech3_Movie",
+    "JapanInterceptorAircraft_Ground", "JapanInterceptorAircraft_WarfactoryWater",
+    "JapanKingOniXMecha_Enhanced", "JapanMissileMechaAdvanced_Enhanced",
+    "JapanMissileMechaAdvanced_Enhanced_Water", "SovietAntiAirShip_Ground",
+    "SovietAntiGroundAircraft_Enhanced", "SovietAntiGroundAttacker_Enhanced",
+    "SovietAntiNavyShipTech1_AirAssault", "SovietAntiNavyShipTech1_Enhanced",
+    "SovietAntiNavyShipTech2_Enhanced", "SovietAntiStructureShip_Enhanced",
+    "SovietAntiStructureVehicle_Enhanced", "SovietAntiVehicleVehicleTech3_Enhanced",
+    "SovietAntiVehicleVehicleTech3_WOT", "SovietAntiVehicleVehicleTech4_Enhanced",
+    "SovietBomberAircraft_Movie", "SovietFighterAircraft_Enhanced",
+    "SovietHeavyAntiVehicleInfantry_Enhanced", "SovietHeavyAntiVehicleVehicleTech2_Enhanced",
+    "SovietInterceptorAircraft_Enhanced", "SovietSledgehammerSPG_Enhanced",
+    "SovietTransportAircraft_HeavyCannon",
+}
+for variantCreateOnlyIndex = 1, getn(g_BattleVariantCreateOnlyTypes), 1 do
+    -- 直接写字符串会报 bad argument #2 to 'call' (table expected, got string)。
+    call(exObjectRegisterCreateEvent, { g_BattleVariantCreateOnlyTypes[variantCreateOnlyIndex] })
+end
 
 -- 摇光：T4 解锁前只保留当前回合部署的批次，解锁后回到默认寿命。
 g_YaoguangUnitTypeHashes = {

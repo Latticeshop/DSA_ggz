@@ -400,6 +400,7 @@ function HextechRune:ApplyArmorToAssignment(assignment, typeLookup)
             end
             -- 这一档没挂上任何东西就继续看下一档（多形态单位可能同时命中两个兵种表）。
             if applied then
+                self:PerfAdd("armor", 1)
                 return true
             end
         end
@@ -1256,7 +1257,7 @@ HextechRune.IlBeaconInvulnerableAssertFrames = 30
 HextechRune.IlBeaconMarkByObjectId = HextechRune.IlBeaconMarkByObjectId or {}
 HextechRune.IlBeaconWatchIntervalFrames = 5     -- 每 5 帧查一次
 HextechRune.IlBeaconArmDelayFrames = 15         -- 出生后 1 秒内不判定
-HextechRune.IlBeaconRearmRadius = 500           -- 与 PLANEREBORN 删除返航飞机的半径同口径
+HextechRune.IlBeaconRearmRadius = 500           -- 与 PLANEREBORN 的换弹半径同口径
 HextechRune.IlBeaconWatchdogStarted = false
 -- 下回合发次数时提示重新长出来。帧级窗口会让按钮“按了没反应、其实已经放出去”，所以不用它。
 g_HextechIlBeaconUsedThisRound = g_HextechIlBeaconUsedThisRound or {}
@@ -1340,10 +1341,7 @@ function HextechRune:GetIlBeaconAircraftTeam(sideIndex)
 end
 
 -- 日冕里伊尔的空对地弹药就是「轰炸信标」本身。把弹药压到 1 发，保证一次部署只打一次信标：
--- 打完这架 AI 飞机就飞回机场，随后被空军重生流程（LUABOX/PLANEBACK/PLANEINI_0.lua）在
--- 机场附近收掉换成新的一架 —— 也就是「一回合一次信标」。
--- 弹药槽的读法照 MICROINI_0.lua: BomberHasWeaponAmmo（hardpoint 1~2 × 武器序号 1~6）。
--- 两个弹药接口任一缺失时不动，保留原生弹药，不至于把飞机改成打不出东西。
+-- 打完这架 AI 飞机就飞回机场，由下面的看门狗就地删掉 —— 「一回合一次信标」。
 function HextechRune:LimitIlBeaconAmmo(unit)
     if unit == nil then
         return
@@ -1431,7 +1429,6 @@ end
 
 -- 看门狗：只遍历 IlBeaconMarkByObjectId 里登记过的那几架，正常出兵的伊尔不受影响。
 -- 判定走位置不走弹药：这架飞机一飞回本方机场的换弹区（半径 IlBeaconRearmRadius，
--- 与 PLANEREBORN 删返航飞机同口径）就地删掉，不给空军重生流程把它补回编制的机会。
 function HextechRune:UpdateIlBeaconAircraft()
     local marks = self.IlBeaconMarkByObjectId
     local step = self.IlBeaconWatchIntervalFrames
@@ -1440,6 +1437,9 @@ function HextechRune:UpdateIlBeaconAircraft()
         local unit = GetObjectById(objectId)
         if unit == nil or not ObjectIsAlive(unit) then
             -- 被打掉 / 已经不在场上了，直接销账。
+            marks[objectId] = nil
+        elseif mark.InstanceId ~= nil
+            and ObjectGetInstanceId(unit) ~= mark.InstanceId then
             marks[objectId] = nil
         else
             mark.AgeFrames = (mark.AgeFrames or 0) + step
@@ -1641,7 +1641,8 @@ function HextechRune:SummonIlBeaconAircraft(playerIndex)
         -- 独立标记：一次性信标机单独记账，看门狗只认这张表。
         local unitId = ObjectGetId(unit)
         self.IlBeaconMarkByObjectId[unitId] =
-            { AgeFrames = 0, SideIndex = sideIndex }
+            { AgeFrames = 0, SideIndex = sideIndex,
+              InstanceId = ObjectGetInstanceId(unit) }
         -- 先切信标形态，再上 buff / 压弹药：变形会换武器组、也可能重建模型，
         -- 顺序反了会压到旧的那一组上。变形要下一帧才真正生效，所以这些都延迟 1 帧再上。
         self:EnableIlBeaconMode(unit)

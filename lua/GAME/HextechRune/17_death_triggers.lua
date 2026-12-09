@@ -185,11 +185,74 @@ function HextechRune:GetVariantPoolIndex()
     return result
 end
 
+-- B1（附录 A.111）：整侧只扫一次的过滤器 —— UNITLIST 全部模板 + 全部衍生形态。
+function HextechRune:GetPoolUnitScanFilter()
+    if self.PoolUnitScanFilter ~= nil then
+        return self.PoolUnitScanFilter
+    end
+    if UNITLIST == nil or unitcountmax == nil or g_UnitNameToUnitIndex == nil then
+        return nil
+    end
+    local names = {}
+    for i = 1, unitcountmax, 1 do
+        tinsert(names, UNITLIST[i])
+    end
+    -- 衍生形态：槽位能解析到本体的才放进过滤器（解析不到的本就不归符文管）。
+    if g_PureDrawProductionAliases ~= nil then
+        for baseType, aliases in g_PureDrawProductionAliases do
+            local poolIndex = g_UnitNameToUnitIndex[baseType]
+            if poolIndex ~= nil then
+                for i = 1, getn(aliases), 1 do
+                    tinsert(names, aliases[i])
+                end
+            end
+        end
+    end
+    for i = 1, getn(self.UnitReplacementRunes), 1 do
+        local entry = self.UnitReplacementRunes[i]
+        local poolIndex = g_UnitNameToUnitIndex[entry.ReplacementType]
+            or g_UnitNameToUnitIndex[entry.SourceType]
+        if poolIndex ~= nil then
+            tinsert(names, entry.ReplacementType)
+        end
+    end
+    for i = 1, getn(self.ExtraVariantTemplates), 1 do
+        local entry = self.ExtraVariantTemplates[i]
+        if g_UnitNameToUnitIndex[entry.Base] ~= nil then
+            tinsert(names, entry.Variant)
+        end
+    end
+    -- 要塞：UNITLIST 里只有核心（Egg），另外 3 个形态靠 FilterLIST 的自定义槽纳入。
+    if g_GigaFortressUnitNames ~= nil then
+        for i = 1, getn(g_GigaFortressUnitNames), 1 do
+            tinsert(names, g_GigaFortressUnitNames[i])
+        end
+    end
+    -- 去重：UNITLIST / 别名表 / 要塞名单之间有重叠（例如 Egg、部分本体就是别名目标），
+    -- 重复出现在 IncludeThing 里没有意义（可能让同一个对象被返回两次）。
+    local uniq = {}
+    for i = 1, getn(names), 1 do
+        uniq[FastHash(names[i])] = names[i]
+    end
+    local list = {}
+    for hashKey, unitName in uniq do
+        tinsert(list, unitName)
+    end
+    self.PoolUnitScanFilter = CreateObjectFilter({
+        Rule = "ANY",
+        Relationship = "SAME_PLAYER",
+        IncludeThing = list,
+    })
+    return self.PoolUnitScanFilter
+end
+
 -- 符文按兵种槽派发（AssignNewSideBattleUnits 只按 UNITLIST 的精确模板名扫 FilterLIST），
 function HextechRune:GetSideVariantUnitsByIndex(sideIndex)
     local result = {}
     local variantIndex = self:GetVariantPoolIndex()
     local units, count = g_SideFindObjects(sideIndex, nil, self.AllSideUnitsFilter)
+    self:PerfAdd("scan", 1)
+    self:PerfAdd("obj", count)
     for i = 1, count, 1 do
         local unit = units[i]
         local instanceId = ObjectGetInstanceId(unit)
@@ -350,7 +413,36 @@ function HextechRune:TryPayCashReward(dyingObjId, sideSeats)
     exShowFloatingIntAtObject(dyingObjId, money)
 end
 
--- 敌方战斗单位死亡时的全部奖励结算。三条效果互相独立、并行触发；利息不看兵种，律动看。
+-- 掷骰狂人（棱彩·不可重复，附录 A.115.1）：每次单位死亡按 10‰/份 判定，命中就记账一个锻造器。
+HextechRune.DiceManiacChancePerMillePerCopy = 10
+
+-- 结算：每名持有人在每次敌方死亡时各自判一次（互不影响），判中就给一个锻造器名额。
+-- 不查兵种/阶级：建筑、召唤物、任何形态的死亡都算 1 次，代码也因此只有这一小段。
+function HextechRune:ApplyDiceManiacDrop(dyingObjInstanceId, sideSeats)
+    if sideSeats == nil then
+        return
+    end
+    local chance = self.DiceManiacChancePerMillePerCopy
+    if chance == nil or chance <= 0 then
+        return
+    end
+    for seatPos = 1, getn(sideSeats), 1 do
+        local playerIndex = sideSeats[seatPos]
+        local copies = 0
+        if self.GetOwnedRuneCountByEffect ~= nil then
+            copies = self:GetOwnedRuneCountByEffect(playerIndex, "dice_maniac")
+        end
+        if copies > 0 then
+            -- GetRandomNumber() 返回 [0,1)，取 1~1000 的整数与阈值比较（千分位）。
+            if floor(GetRandomNumber() * 1000) + 1 <= chance * copies then
+                if g_ForgeQueueDiceManiacDrop ~= nil then
+                    g_ForgeQueueDiceManiacDrop(playerIndex)
+                end
+            end
+        end
+    end
+end
+
 function HextechRune:OnDeathRewardUnitDie(dyingObjId, dyingObjInstanceId, ownerPlayerName)
     -- 死亡单位的归属登记当场清掉：句柄可能已被引擎回收复用。
     self.BattleUnitAssignments[dyingObjId] = nil
@@ -369,6 +461,8 @@ function HextechRune:OnDeathRewardUnitDie(dyingObjId, dyingObjInstanceId, ownerP
     local sideSeats = self:GetSidePlayerRange(sideIndex)
     self:PayCombustionInterest(dyingObjId, sideSeats)
     self:TryPayCashReward(dyingObjId, sideSeats)
+    -- 掷骰狂人：与利息 / 现金奖励同一条死亡转发，各自独立判定。
+    self:ApplyDiceManiacDrop(dyingObjInstanceId, sideSeats)
 
     local deadTypes = self.BattleUnitTypeByInstance[dyingObjInstanceId]
     if deadTypes == nil and deadSideIndex ~= nil

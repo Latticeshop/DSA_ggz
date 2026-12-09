@@ -1063,12 +1063,9 @@ end
 -- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
 -- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
 HextechRune.OpeningTestRuneIds = {
-    -- 2026-12：测试目标换成三张「送锻造器」的新符文（属性！/ 属性叠属性 / 属性叠属性叠属性，
-    -- 见 01_rune_pool.lua 与附录 A.109）。想测概率叠加就把 OpeningTestRounds 改成 2，
-    -- 连着拿两张「属性叠属性 + 属性叠属性叠属性」应得 30/35/35。
-    "silver_forge_draw",            -- 白银 属性！：3 次锻造器，基础 50/40/10
-    "gold_forge_draw",              -- 黄金 属性叠属性：6 次，40/45/15（可叠加）
-    "prismatic_forge_draw",         -- 棱彩 属性叠属性叠属性：10 次，40/30/30
+    "prismatic_dice_maniac",        -- 掷骰狂人：死亡掉落锻造器、回合开始开启（附录 A.115.1）
+    "gold_forge_draw",              -- 属性叠属性：送 6 个锻造器（测锻造器连摆队列）
+    "prismatic_forge_draw",         -- 属性叠属性叠属性：送 10 个锻造器（测连摆 + 10 上限）
 }
 
 -- 测试用目标覆盖：符文 Id → 固定目标单位模板名。只作用于开局测试卡，正式流程不受影响。
@@ -1787,6 +1784,16 @@ function HextechRune:OnRoundBegin(round)
     end
     -- 单人遭遇战：开局评估一次并播报（消息区小字），此后重随不限次数；多人局不播也不放开。
     self:InitSoloUnlimitedReroll()
+    -- 掷骰狂人：把上回合攒下的锻造器掉落整套挪进队列并展开一次（实现在 CenterTopBtnFuncExtra.lua）。
+    -- 放在开局测试那个 return 之前：测试回合也要结算。
+    if g_ForgeRollDiceManiacDrops ~= nil then
+        g_ForgeRollDiceManiacDrops()
+    end
+    -- 死亡观察者补挂：首回合可能因为 UNITLIST/unitcountmax 还没建好而被跳过，
+    -- 而所有死亡触发类符文（掷骰狂人 / 炽燃利息 / 狩猎律动 / 以战养战）都依赖它。
+    if self.EnsureBattleDeathObserver ~= nil then
+        self:EnsureBattleDeathObserver()
+    end
     -- 开发测试：开局前几回合的固定三选一必须先于正式事件判断。
     if g_EnableHextechRune == 1 and self.EnableOpeningRealTest
         and round <= self.OpeningTestRounds

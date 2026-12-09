@@ -200,6 +200,16 @@ g_LocalizationExtraText = {
     ["hextech.rune.tesla_air_assault.desc"] = { zh = "获得磁暴突袭协议。", en = "Unlock the Tesla Air Assault protocol." },
     ["hextech.rune.tower_defense_expert.name"] = { zh = "塔防专家", en = "Tower Defense Expert" },
     ["hextech.rune.tower_defense_expert.desc"] = { zh = "你购买防御塔时无视数量限制，并且价格降低 50％。", en = "Ignore defense tower limits and pay 50％ less when buying them." },
+    ["hextech.rune.dice_maniac.name"] = { zh = "掷骰狂人", en = "Dice Maniac" },
+    ["hextech.rune.dice_maniac.desc"] = {
+        zh = "敌军在死亡时有几率掉落一个锻造器。回合开始时开启锻造器。",
+        en = "Enemy units have a chance to drop a Forge when they die. The Forges open at the start of the next round."
+    },
+    ["hextech.rune.body_forging.name"] = { zh = "锻体！", en = "Body Forging!" },
+    ["hextech.rune.body_forging.desc"] = {
+        zh = "你购买锻造器的价格降低 50％，并获得 3 个锻造器。",
+        en = "You buy Forges at 50％ of the price, and gain 3 Forges."
+    },
     ["hextech.rune.ultimate_refresh.name"] = { zh = "终极刷新", en = "Ultimate Refresh" },
     ["hextech.rune.ultimate_refresh.desc"] = { zh = "第一和第二技能的使用次数各增加 1 次。", en = "Increase the maximum uses of the first and second skills by 1." },
     ["hextech.rune.gambling_addict.name"] = { zh = "赌怪", en = "Gambling Addict" },
@@ -404,12 +414,16 @@ g_LocalizationExtraText = {
     -- === 锻造器（交易市场 2500 购买；海克斯模式下顶掉「投资 100」那一行）===
     -- 讲解见 analysis/地图注释说明文档.md 附录 A.108
     ["market.forge.buy"] = { zh = "2500购买锻造器", en = "2500: Buy a Forge" },
+    -- 锻体让价格变化后改用带参数的这一条（旧 key 保留，非海克斯/无符文时还是原样）。
+    ["market.forge.buy.price"] = { zh = "%d购买锻造器", en = "%d: Buy a Forge" },
     ["market.forge.name.silver"] = { zh = "白银锻造器", en = "Silver Forge" },
     ["market.forge.name.gold"] = { zh = "黄金锻造器", en = "Gold Forge" },
     ["market.forge.name.prismatic"] = { zh = "棱彩锻造器", en = "Prismatic Forge" },
     -- 买到那一刻的队内播报（走买塔同一条 g_BroadcastToSideSeats）：%d 玩家号、%s 锻造器名。
     ["market.forge.bought"] = { zh = "$p%dName购买了%s！", en = "$p%dName bought a %s!" },
     ["market.forge.failed.insufficient"] = { zh = "资金不足：购买锻造器需要 2500", en = "Not enough money: a Forge costs 2500" },
+    -- 锻体打折后用这一条（%d = 当前实际价格）。
+    ["market.forge.failed.insufficient.price"] = { zh = "资金不足：购买锻造器需要 %d", en = "Not enough money: a Forge costs %d" },
     -- 卡片标题的数值段：卡面标题 = 这一行 + "\n" + 兵种名（与带兵种的符文标题同排版）。
     ["market.forge.stat.damage"] = { zh = "+%s%%伤害", en = "+%s%% Damage" },
     ["market.forge.stat.rate_of_fire"] = { zh = "+%s%%攻速", en = "+%s%% Attack Speed" },
@@ -432,6 +446,8 @@ g_LocalizationExtraText = {
     -- 超时兜底与空池提示（单位卡的到货播报走回收端的 draw.unit_received，见 A.108.14）。
     ["market.forge.timeout"] = { zh = "锻造器选择超时，已自动选择：%s", en = "Forge selection timed out; auto-picked：%s" },
     ["market.forge.no_unit"] = { zh = "锻造器：当前禁兵种设置下没有可用的随机单位", en = "Forge：no random unit is available under the current ban settings" },
+    -- 掷骰狂人播报，附录 A.115.1。
+    ["market.forge.dice_maniac.gained"] = { zh = "上回合“掷骰狂人”获得了 %d 个锻造器！", en = "Last round “Dice Maniac” granted %d Forge(s)!" },
     -- 回收按钮上的累计展示（每类按钮只显示本兵种的锻造器数值）。
     ["recycle.forge.prefix"] = { zh = "锻造器：%s", en = "Forge：%s" },
     ["recycle.forge.power"] = { zh = "小电+%d", en = "Power +%d" },
