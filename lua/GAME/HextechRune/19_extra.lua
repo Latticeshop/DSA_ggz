@@ -240,6 +240,259 @@ function HextechRune:PickOneRune(playerIndex, rarity)
     return pool[self:RandomIndex(getn(pool))]
 end
 
+-- 「来个好伙计」：本次候选里随机一张升一阶（白银档 → 一张黄金、黄金档 → 一张棱彩）。
+function HextechRune:ApplyRuneTierLiftToOptions(playerIndex, options, rarity)
+    if options == nil or rarity == nil or rarity <= 1 then
+        return false
+    end
+    if not self:HasOwnedRuneEffect(playerIndex, "rune_tier_lift") then
+        return false
+    end
+    local count = getn(options)
+    if count < 1 then
+        return false
+    end
+    -- 洗一个 1..count 的尝试顺序（Lua 4.0 没有 table.shuffle，手写一遍 Fisher-Yates）。
+    local order = {}
+    for i = 1, count, 1 do
+        order[i] = i
+    end
+    for i = count, 2, -1 do
+        local j = self:RandomIndex(i)
+        local swap = order[i]
+        order[i] = order[j]
+        order[j] = swap
+    end
+    for k = 1, count, 1 do
+        local optionIndex = order[k]
+        local pool = self:BuildFilteredPool(playerIndex, rarity - 1)
+        local replacement = nil
+        local rolls = 0
+        while getn(pool) > 0 and rolls < 32 do
+            rolls = rolls + 1
+            local pickIndex = self:RandomIndex(getn(pool))
+            local candidate = pool[pickIndex]
+            tremove(pool, pickIndex)
+            if not self:IsRuneInCurrentOptions(options, candidate, optionIndex) then
+                replacement = candidate
+                break
+            end
+        end
+        if replacement ~= nil then
+            options[optionIndex] = replacement
+            return true
+        end
+    end
+    return false
+end
+
+--「重置！」潘多拉魔盒的同族（换符文），区别是**品质不变**：面板上每张符文按它自己原来的稀有度重掷
+-- 连「重置！」自己也算在内（它自己是黄金 → 换出一张随机黄金）。
+HextechRune.ResetRunesMaxRolls = 64
+
+-- 从指定稀有度的池子里随机抽一张：排除重置自己，其余照正式筛池口径。
+function HextechRune:PickResetRune(playerIndex, rarity)
+    local pool = self:BuildFilteredPool(playerIndex, rarity)
+    local candidates = {}
+    local count = 0
+    for i = 1, getn(pool), 1 do
+        -- 重置自己已经在 NonRepeatableRuneIds 里、正常抽不到，这里双保险。
+        if pool[i].Effect ~= "reset_runes" then
+            count = count + 1
+            candidates[count] = pool[i]
+        end
+    end
+    if count < 1 then
+        return nil
+    end
+    return candidates[self:RandomIndex(count)]
+end
+
+function HextechRune:ApplyResetRunes(playerIndex, rune, slotIndex)
+    if self.RemoveVisibleSlotOwnedRunes == nil then
+        return
+    end
+    if slotIndex == nil then
+        slotIndex = self.CurrentGrantSlot[playerIndex]
+    end
+    -- 槽位不明就什么都不换（与潘多拉同一口径：只替换它所属的那一条槽位）。
+    if slotIndex == nil then
+        return
+    end
+    self:EnsureRuneSlotState(slotIndex)
+    -- 先记下每张被换掉的符文自己的稀有度：换出来的张数按这张表来。
+    local slotRunes = self.PlayerSlotOwnedRunes[slotIndex]
+    local rarities = {}
+    local convertCount = 0
+    for i = 1, getn(slotRunes), 1 do
+        if not self:IsPanelHiddenRune(slotRunes[i]) then
+            convertCount = convertCount + 1
+            rarities[convertCount] = slotRunes[i].Rarity
+        end
+    end
+    if convertCount < 1 then
+        return
+    end
+    -- 先作废面板可见的那几张（各自的效果/挂起次数由 DetachOwnedRune 一起清），再逐张换出同阶符文。
+    self:RemoveVisibleSlotOwnedRunes(playerIndex, slotIndex)
+    self.PlayerOwnedRuneIds[playerIndex][self:GetRuneOwnershipId(rune)] = true
+    local granted = 0
+    local rolls = 0
+    while granted < convertCount and rolls < self.ResetRunesMaxRolls do
+        rolls = rolls + 1
+        local candidate = self:PickResetRune(playerIndex, rarities[granted + 1])
+        if candidate == nil then
+            -- 这一档的池子被阵营/兵种/唯一符文掏空了：跳过这一张，继续换下一档。
+            rarities[granted + 1] = nil
+            granted = granted + 1
+        elseif self:AddOwnedRune(playerIndex, candidate, slotIndex) then
+            -- 换出来的符文走完整入池 + 生效链路（赠送单位/建筑、协议、一次性技能都照常触发）。
+            granted = granted + 1
+            self:OnRuneChosen(playerIndex, candidate)
+        end
+    end
+    -- 全图播报一句：换了几个。
+    exAddTextToPublicBoard(Localization.get("hextech.rune.reset_runes.broadcast",
+        playerIndex, granted), 10)
+end
+
+-- 「报纸壳壳」敌方指定兵种血量 -35%（HEALTH_MULT 0.65），**可重复获取**：同一兵种再拿一份就再乘一次 0.65。
+if not g_HextechEnemyHealthX065Modifier then
+    g_HextechEnemyHealthX065Modifier = exAttributeModifierCreate({ HEALTH_MULT = 0.65 }, 1)
+end
+
+HextechRune.NewspaperShellApplied = HextechRune.NewspaperShellApplied or {}
+
+function HextechRune:ApplyNewspaperShell(playerIndex, rune, sourceName)
+    if rune == nil or rune.UnitType == nil then
+        return
+    end
+    local filter = self.UnitTypeFilters[rune.UnitType]
+    if filter == nil then
+        return
+    end
+    local enemySideIndex = self:GetEnemySideIndex(playerIndex)
+    local effectInstanceId = "P" .. tostring(playerIndex) .. ":"
+        .. self:GetRuneEffectInstanceId(rune)
+    if self.NewspaperShellApplied[effectInstanceId] == nil then
+        self.NewspaperShellApplied[effectInstanceId] = {}
+    end
+    local applied = self.NewspaperShellApplied[effectInstanceId]
+    local units, count = g_SideFindObjects(enemySideIndex, nil, filter)
+    for i = 1, count, 1 do
+        local unit = units[i]
+        local objectId = ObjectGetId(unit)
+        local previous = applied[objectId]
+        if not self:IsPresetMapUnit(unit)
+            and (previous == nil or previous ~= unit) then
+            ObjectLoadAttributeModifier(unit, g_HextechEnemyHealthX065Modifier,
+                self.PersistentBuffDuration)
+            applied[objectId] = unit
+        end
+    end
+end
+
+-- 新单位出场后补挂：与 ApplyAllBroadbandJamming 同一处调用
+function HextechRune:ApplyAllNewspaperShell(sourceName)
+    for playerIndex = 1, 8, 1 do
+        self:EnsurePlayerRuneState(playerIndex)
+        local owned = self.PlayerOwnedRunes[playerIndex]
+        for runeIndex = 1, getn(owned), 1 do
+            local rune = owned[runeIndex]
+            if rune.Effect == "newspaper_shell" then
+                self:ApplyNewspaperShell(playerIndex, rune, sourceName)
+            end
+        end
+    end
+end
+
+-- ===== 兵临城下（棱彩 · 可重复 · 不占用购买名额）=====
+function HextechRune:GrantMarketPoplarTower(playerIndex)
+    if g_GetMarketTowerPos == nil then
+        return nil
+    end
+    local playerOwn = "PlyrCivilian"
+    local pos = g_GetMarketTowerPos(playerIndex, -84.5, 2900, 3018)
+    if g_IsAngelSeat(playerIndex) then
+        playerOwn = "PlyrCreeps"
+        pos = g_GetMarketTowerPos(playerIndex, -84.5, 4150, 3018)
+    end
+    local id = exCreateObject({
+        ObjectType = FastHash("SovietHeavyAntiAirMissileTurret"),
+        TeamName = playerOwn .. "/team" .. playerOwn,
+        Position = { X = pos.X, Y = pos.Y, Z = 210 },
+        Angle = 0,
+        Health = 9000,
+    })
+    if id == nil then
+        return nil
+    end
+    local tower = GetObjectById(id)
+    ObjectLoadAttributeModifier(tower, "AttributeModifier_MAP_Area_FireSpeed_Up", 999999)
+    ObjectLoadAttributeModifier(tower, "AttributeModifier_JapanNanoEnhanceDroneReinforcement", 999999)
+    if not g_SovietHeavyAntiAirMissileTurretRangeX15Modifier then
+        g_SovietHeavyAntiAirMissileTurretRangeX15Modifier = exAttributeModifierCreate(
+            { RANGE = 1.5, VISION = 1.5 }, 1)
+    end
+    ObjectLoadAttributeModifier(tower, g_SovietHeavyAntiAirMissileTurretRangeX15Modifier)
+    BtnChoiceDialogEventFunc_FinishMarketTower(id)
+    return id
+end
+
+function HextechRune:GrantCitySiegeTowers(playerIndex)
+    self:GrantDefenseTower(playerIndex, "JapanPointShieldControlTower")
+    self:GrantDefenseTower(playerIndex, "JapanKamikazeCommandTower")
+    self:GrantMarketPoplarTower(playerIndex)
+    if BtnChoiceDialogEventFunc_CreateCelestialRailgun ~= nil then
+        BtnChoiceDialogEventFunc_CreateCelestialRailgun(playerIndex)
+    end
+    -- 埃奎斯 ×2：与安全感同一条路（左右各一个，独立台账）
+    self:GrantSafetyAegisTowers(playerIndex)
+end
+
+-- ===== 以一当二：选中后弹单位卡自己挑=====
+-- 与「虚幻武器」共用同一套单位卡流程（17_death_triggers.lua 的 IllusoryPending + Stage 3），
+function HextechRune:BuildOneEqualsTwoTargetPool(playerIndex)
+    if g_PlayerSide == nil or g_RecycleBtnsMapByFaction == nil
+        or g_UnitNameToUnitIndex == nil then
+        return nil
+    end
+    local factionPool = g_RecycleBtnsMapByFaction[g_PlayerSide[playerIndex]]
+    if factionPool == nil then
+        return nil
+    end
+    -- 与原来的随机指派同口径：替换型双向排除 + 策划禁圈 + 只留本阵营可生产单位。
+    local excluded, ownedReplacement = self:GetReplacementTargetFilter(playerIndex)
+    for unitType, banned in self.RuneTargetExcludedTypes do
+        excluded[unitType] = true
+    end
+    local producible, aliasOnly = self:BuildBuyTwoGetOneTargetFilter()
+    local candidates = self:CollectBuyTwoGetOneCandidates(factionPool, producible,
+        aliasOnly, excluded, ownedReplacement)
+    if getn(candidates) == 0 then
+        -- 生产池数据缺失时退回不带白名单的那一档，保证卡面还是弹得出来。
+        candidates = self:CollectBuyTwoGetOneCandidates(factionPool, nil, nil,
+            excluded, ownedReplacement)
+    end
+    local types = {}
+    for i = 1, getn(candidates), 1 do
+        tinsert(types, candidates[i].Type)
+    end
+    return types
+end
+
+-- 选中符文后调用：延迟 3 帧弹单位卡（等符文卡面拆掉，与虚幻武器同一节奏）。
+function HextechRune:StartOneEqualsTwoSelection(playerIndex, rune)
+    if rune == nil then
+        return false
+    end
+    self.IllusoryPending[playerIndex] = { Stage = 3, Rune = rune }
+    SchedulerModule.delay_call(function(startPlayerIndex)
+        HextechRune:ShowIllusoryCards(startPlayerIndex, 3)
+    end, 3, { playerIndex })
+    return true
+end
+
 function HextechRune:AddOwnedRune(playerIndex, rune, slotIndex)
     -- 槽位展示数据：正常选择时槽位就是玩家自己；退出继承后的额外选择由调用方传 slotIndex。
     if slotIndex == nil then
@@ -274,6 +527,10 @@ function HextechRune:AddOwnedRune(playerIndex, rune, slotIndex)
     end
     if rune.Effect == "pandora_box" and self.ApplyPandoraBox ~= nil then
         self:ApplyPandoraBox(playerIndex, rune, slotIndex)
+    end
+    -- 重置！：同族的「换符文」，区别是每张按自己原来的稀有度重掷（见 04_buff.lua）。
+    if rune.Effect == "reset_runes" and self.ApplyResetRunes ~= nil then
+        self:ApplyResetRunes(playerIndex, rune, slotIndex)
     end
     -- 这张符文没有选卡步骤，所以拿到就装钩子并立刻补一次，实现见 17_death_triggers.lua。
     if rune.Effect == "one_equals_two" then
@@ -350,6 +607,7 @@ end
 
 HextechRune.OpeningTestUnitTypes = {
     gold_ragnarok = "aircraft",
+    gold_newspaper_shell = "infantry",
     -- 上一轮用过的留档：prismatic_scope = "vehicle"（己方载具射程 +50%）。
 }
 

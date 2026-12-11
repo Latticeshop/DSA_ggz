@@ -1284,6 +1284,8 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     -- 工厂维护：K 键技能（18_basics_exchange.lua），不逐单位挂载。
     grant_factory_maintenance = true,
     grant_giga_fortress = true, grant_dongfeng_express = true, safety = true,
+    -- 兵临城下：即时赠送建筑，不逐单位挂载。
+    grant_city_siege_towers = true,
     grant_shield_tower = true, grant_sakura_well = true,
     tower_defense_expert = true, cash_reward = true, brilliant_lights = true,
     grant_cryo_satellite = true, grant_chrono_rift = true,
@@ -1325,6 +1327,14 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     forge_discount = true,
     -- 掷骰狂人：纯死亡触发（17_death_triggers.lua），不逐单位挂载。
     dice_maniac = true,
+    -- 重置！：换符文的一次性动作（同潘多拉，见 ApplyResetRunes），不逐单位挂载。
+    reset_runes = true,
+    -- 来个好伙计：只在「摆候选」那一刻起作用（02_event.lua 的 ShowRuneOptionsForPlayer）。
+    rune_tier_lift = true,
+    -- 不计代价：只改锻造器品质权重、并且让锻造器改走「不开面板直接给」，不逐单位挂载。
+    forge_no_choice = true,
+    -- 报纸壳壳：敌方全体按兵种挂血量削减，与全频段阻塞干扰同一条路，不逐单位挂载。
+    newspaper_shell = true,
 }
 
 -- 给本次刚登记的新单位应用其归属玩家的全部持续符文。
@@ -1559,6 +1569,9 @@ function HextechRune:OnRuneChosen(playerIndex, rune)
         self:GrantDongfengExpress(playerIndex)
     elseif rune.Effect == "safety" then
         self:GrantSafetyAegisTowers(playerIndex)
+    elseif rune.Effect == "grant_city_siege_towers" then
+        -- 兵临城下：交易市场全部氪金塔各一个，埃奎斯给两个（实现在 19_extra.lua）。
+        self:GrantCitySiegeTowers(playerIndex)
     elseif rune.Effect == "grant_railgun" then
         -- 赠送逻辑与市场购买共用，放在 BtnChoiceDialogEventFunc 的塔族里。
         BtnChoiceDialogEventFunc_CreateCelestialRailgun(playerIndex)
@@ -1597,6 +1610,10 @@ function HextechRune:OnRuneChosen(playerIndex, rune)
         self:GrantOilDerricks(playerIndex, 1)
     elseif rune.Effect == "buy_two_get_one" then
         self:EnableBuyTwoGetOne(playerIndex, rune)
+    elseif rune.Effect == "one_equals_two" then
+        if self.StartOneEqualsTwoSelection ~= nil then
+            self:StartOneEqualsTwoSelection(playerIndex, rune)
+        end
     elseif rune.Effect == "starting_funds" then
         self:GrantStartingFunds(playerIndex)
     elseif rune.Effect == "fortified" then
@@ -1606,6 +1623,8 @@ function HextechRune:OnRuneChosen(playerIndex, rune)
             + GetHextechRecycleBonusRate()
     elseif rune.Effect == "broadband_jamming" then
         self:ApplyBroadbandJamming(playerIndex, rune, "选择符文")
+    elseif rune.Effect == "newspaper_shell" then
+        self:ApplyNewspaperShell(playerIndex, rune, "选择符文")
     elseif rune.Effect == "divine_intervention" then
         self:EnsureDivineInterventionScheduler()
         self:ApplyDivineInterventionToSide(self:GetPlayerSideIndex(playerIndex), "选择符文")
@@ -1687,6 +1706,8 @@ function HextechRune:ApplyNewBattleUnitEffects(sourceName, skipObjects, seenObje
         nil, nil, typeLookup)
     -- 敌方全体类符文不依赖混编配额，固定出兵与补充军队后扫描新对象。
     self:ApplyAllBroadbandJamming(sourceName or "出兵")
+    -- 报纸壳壳同理：敌方新出场的那一批也要补上血量削减。
+    self:ApplyAllNewspaperShell(sourceName or "出兵")
     -- 以战养战同理：本方兵种全体都要吃到本轮数值，不占单位池配额。
     self:ApplyAllWarEfficiencyBuffs()
     -- 致命节奏同理：持有者的全部兵种单位都要带上固定 +40% 攻速与祝融速射。

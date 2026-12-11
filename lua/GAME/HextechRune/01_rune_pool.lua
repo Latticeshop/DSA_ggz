@@ -145,7 +145,8 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.solar_laser_sweep.name",
         DescKey = "hextech.rune.solar_laser_sweep.desc", Effect = "grant_celestial_laser_sweep",
         Icon = "CelestialSatelliteLaserSweep_Lv2" },
-    { Id = "silver_chicken_soup", Rarity = 2,
+    -- 由黄金降为白银：效果不动，只跟着白银档的权重走。
+    { Id = "silver_chicken_soup", Rarity = 3,
         NameKey = "hextech.rune.chicken_soup.name",
         DescKey = "hextech.rune.chicken_soup.desc", Effect = "irradiate_enemy_vehicle",
         -- 目标口径 = 引擎意义上的载具 / 舰船：只要载具、海军还有一个没被禁就能抽到，
@@ -169,11 +170,12 @@ HextechRune.RunePool = {
         ExclusiveRuneIds = { gold_oblivion_bomb = true, gold_los_strike = true,
             prismatic_chrono_raid = true },
         Icon = "Portrait_CelestialForkLiftVehicle" },
-    -- 属性！：一次送 3 次锻造器（品质概率沿用基础 50/40/10），可以重复获取、次数叠加。
+    -- 属性！：一次送 4 次锻造器（品质概率沿用基础 50/40/10），可以重复获取、次数叠加。
+    -- 2026-12 由 3 次提到 4 次（用户要求）。
     { Id = "silver_forge_draw", Rarity = 3,
         NameKey = "hextech.rune.forge_draw.silver.name",
         DescKey = "hextech.rune.forge_draw.silver.desc",
-        Effect = "forge_draw", ForgeDrawCount = 3,
+        Effect = "forge_draw", ForgeDrawCount = 4,
         Icon = g_HextechForgeSilverId },
 
     -- 黄金
@@ -248,11 +250,11 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.big_sakura_well.name",
         DescKey = "hextech.rune.big_sakura_well.desc", Effect = "grant_sakura_well",
         Icon = "Button_JapanKamikazeCommandTower" },
-    -- 协议授予·金·霜冻地带：盟军「冷冻卫星3级」。
-    { Id = "gold_frost_zone", Rarity = 2,
+    -- 协议授予·银·霜冻地带：盟军「冷冻卫星2级」。
+    { Id = "gold_frost_zone", Rarity = 3,
         NameKey = "hextech.rune.frost_zone.name",
         DescKey = "hextech.rune.frost_zone.desc", Effect = "grant_cryo_satellite",
-        Icon = "Button_PlayerPower_CryoSatellite3" },
+        Icon = "Button_PlayerPower_CryoSatellite2" },
     -- 协议授予·金·八门金锁：神州「八门金锁3级」。
     -- 2026-12 用户要求：**符文**整条下架
     -- 要恢复就把下面这一段和 NonRepeatableRuneIds 里的同名项一起放开。
@@ -331,6 +333,31 @@ HextechRune.RunePool = {
         Effect = "forge_draw", ForgeDrawCount = 6,
         ForgeRarityShift = { -10, 5, 5 },
         Icon = g_HextechForgeGoldId },
+    -- 重置！：把「自身 + 当前槽位面板上看得见的符文」按**各自原来的稀有度**
+    -- 随机换成新符文（白银换白银、黄金换黄金），整池重掷但品质不变。代价是 2000 的资金门槛。在第2、 3 次正式选择里出现。
+    { Id = "gold_reset_runes", Rarity = 2,
+        NameKey = "hextech.rune.reset_runes.name",
+        DescKey = "hextech.rune.reset_runes.desc", Effect = "reset_runes",
+        ExcludeOnFirstFormalSelection = true,
+        ExcludeFromFormalSelectionCount = 3,
+        RequiresPlayerMoney = 2000,
+        Icon = "Button_PlayerPowerAlliedChronoAccelerate" },
+    -- 来个好伙计）：之后每次摆符文候选时，随机把其中一张升一阶
+    { Id = "gold_rune_tier_lift", Rarity = 2,
+        NameKey = "hextech.rune.rune_tier_lift.name",
+        DescKey = "hextech.rune.rune_tier_lift.desc", Effect = "rune_tier_lift",
+        Icon = "Button_SovietEngineer_small" },
+    -- 不计代价：锻造器品质整体升一阶 —— 白银档的概率整份均分给黄金与棱彩，代价是买锻造器不再展开三选一面板，随机直接给一项
+    { Id = "gold_forge_no_choice", Rarity = 2,
+        NameKey = "hextech.rune.forge_no_choice.name",
+        DescKey = "hextech.rune.forge_no_choice.desc", Effect = "forge_no_choice",
+        Icon = "SUA_Kirov_Afterburners" },
+    -- 报纸壳壳：敌方指定兵种血量 -35%，**可重复获取**（同一兵种再拿一份则再乘一次
+    { Id = "gold_newspaper_shell", Rarity = 2,
+        NameKey = "hextech.rune.newspaper_shell.name",
+        DescKey = "hextech.rune.newspaper_shell.desc", Effect = "newspaper_shell",
+        NeedsUnitType = true,
+        Icon = "Button_AlliedAntiVehicleVehicleTech1_on" },
 
     -- 棱彩
     -- 属性叠属性叠属性：送 10 次锻造器，品质概率 -10 / -10 / +20（白银 40、黄金 30、棱彩 30）。
@@ -350,7 +377,7 @@ HextechRune.RunePool = {
     { Id = "prismatic_one_equals_two", Rarity = 1,
         NameKey = "hextech.rune.one_equals_two.name",
         DescKey = "hextech.rune.one_equals_two.desc",
-        Effect = "one_equals_two", Icon = "AUA_Pacifier_Artillery" },
+        Effect = "one_equals_two", Icon = "CelestialHuntingMissileOff" },
     -- 最后的轻语：同族「敌方兵种」的削甲符文，可重复获取。削的是敌方该兵种的**护甲值**
     { Id = "prismatic_last_whisper", Rarity = 1,
         NameKey = "hextech.rune.last_whisper.name",
@@ -411,7 +438,14 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.space_elevator.name",
         DescKey = "hextech.rune.space_elevator.desc",
         Effect = "grant_magnetic_satellite",
+        AllowOwnFactionProtocol = true,
         Icon = "Button_PlayerPower_MagneticSatellite3" },
+    -- 兵临城下（棱彩 · 可重复 · 不占用交易市场的购买名额）：氪金塔各送一个，埃奎斯护盾发生器送 2 个。
+    { Id = "prismatic_city_siege", Rarity = 1,
+        NameKey = "hextech.rune.city_siege.name",
+        DescKey = "hextech.rune.city_siege.desc",
+        Effect = "grant_city_siege_towers",
+        Icon = "Portrait_SovietHighTechStructure" },
     { Id = "prismatic_divine_intervention", Rarity = 1,
         NameKey = "hextech.rune.divine_intervention.name",
         DescKey = "hextech.rune.divine_intervention.desc", Effect = "divine_intervention",
@@ -446,7 +480,7 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.body_forging.name",
         DescKey = "hextech.rune.body_forging.desc",
         Effect = "forge_discount", ForgeGrantCount = 3,
-        Icon = "JapanAVVT4Heal" },
+        Icon = "JapanAVVT4Missile" },
     { Id = "prismatic_ultimate_creature", Rarity = 1,
         NameKey = "hextech.rune.ultimate_creature.name",
         DescKey = "hextech.rune.ultimate_creature.desc",
@@ -511,7 +545,7 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.free_trade.name",
         DescKey = "hextech.rune.free_trade.desc",
         Effect = "grant_free_trade", ExcludedFaction = 1,
-        Icon = "Button_PlayerPower_FreeTrade" },
+        Icon = "SUA_Harvester_NormalMode" },
     -- 落墨（银）：协议点 + 协议层数。可重复 —— 每多一份就再 +1 点、再往下开一层，
     { Id = "silver_ink_drop", Rarity = 3,
         NameKey = "hextech.rune.ink_drop.name",
@@ -657,6 +691,12 @@ HextechRune.NonRepeatableRuneIds = {
     prismatic_dice_maniac = true,
     -- 锻体：价格折扣按 (1/2)^份数 叠，同样只该给一份。
     prismatic_body_forging = true,
+    -- 重置！：整槽符文一次性全体重掷，第二份只在原地多掷一次，等于白送一轮，故唯一。
+    gold_reset_runes = true,
+    -- 来个好伙计：不消耗次数、永久生效，第二份没有任何额外作用，故唯一。
+    gold_rune_tier_lift = true,
+    -- 不计代价：白银概率已经归零，第二份无从再扣，故唯一。
+    gold_forge_no_choice = true,
     -- 大生产：协议解锁类（同上面那批协议符文），第二份只会把科技锁再解一次。
     -- prismatic_mass_production = true,   -- 与池条目一起暂不启用（实测可能不光需要苏联基地车 key）
     -- prismatic_tesla_air_assault = true, -- 磁暴突袭符文：暂不启用
@@ -1094,7 +1134,8 @@ function HextechRune:IsRuneFactionAvailable(playerIndex, rune, ignoreFaction)
     -- ProtocolGrants[rune.Effect].Faction，新增协议符文只改那张表就自动生效。
     if faction ~= nil and rune.Effect ~= nil and self.ProtocolGrants ~= nil then
         local grant = self.ProtocolGrants[rune.Effect]
-        if grant ~= nil and grant.Faction == faction then
+        if grant ~= nil and grant.Faction == faction
+            and not rune.AllowOwnFactionProtocol then
             return false
         end
     end
@@ -1130,9 +1171,9 @@ function HextechRune:CreateRuneCandidateForPlayer(playerIndex, rune, unitType,
         candidate.UnitType = types[buffIndex]
         candidate.UnitType2 = types[debuffIndex]
     end
+    -- 以一当二（2026-12 改）：不再在摇卡这一刻随机圈单位，改成选中后弹单位卡让玩家自己挑
     if candidate.Effect == "buy_two_get_one" or candidate.Effect == "ascension"
-        or candidate.Effect == "ultimate_creature"
-        or candidate.Effect == "one_equals_two" then
+        or candidate.Effect == "ultimate_creature" then
         -- 替换型符文的双向排除：未持有的升级形态造不出来，持有的原形态不再入池。
         local excluded, ownedReplacement = self:GetReplacementTargetFilter(playerIndex)
         -- “买二送一”可重复选择，但同一个玩家的两个买二送一不能圈同一个单位；
@@ -1143,15 +1184,14 @@ function HextechRune:CreateRuneCandidateForPlayer(playerIndex, rune, unitType,
                 excluded[targetType] = true
             end
         end
-        -- 登神 / 究极生物 / 以一当二额外剔掉策划裁决不圈的单位（买二送一不受影响）。
-        if candidate.Effect == "ascension" or candidate.Effect == "ultimate_creature"
-            or candidate.Effect == "one_equals_two" then
+        -- 登神 / 究极生物额外剔掉策划裁决不圈的单位（买二送一不受影响）。
+        if candidate.Effect == "ascension" or candidate.Effect == "ultimate_creature" then
             for unitType, banned in self.RuneTargetExcludedTypes do
                 excluded[unitType] = true
             end
         end
         -- 究极生物的目标不走阵营回收表，改用策划表 T3/T4 的独立名单，且不分阵营；
-        -- 以一当二与买二送一同口径：走本阵营的回收表（= 玩家可生产的单位）。
+        -- 买二送一同口径：走本阵营的回收表（= 玩家可生产的单位）。
         local target
         if candidate.Effect == "ultimate_creature" then
             target = self:PickUltimateCreatureTarget(excluded)
@@ -1344,6 +1384,10 @@ function HextechRune:GetRuneDescriptionBase(rune, playerIndex)
         if rune.Stage == 1 then
             return Localization.get("hextech.illusory.card.chassis")
         end
+        -- Stage 3 = 以一当二的单位卡（与虚幻武器共用同一套卡面与点选流程）。
+        if rune.Stage == 3 then
+            return Localization.get("hextech.one_equals_two.card")
+        end
         return Localization.get("hextech.illusory.card.turret")
     end
     if rune.UnitType ~= nil then
@@ -1369,6 +1413,10 @@ function HextechRune:GetRuneDescriptionBase(rune, playerIndex)
         return Localization.get(rune.DescKey, label)
     elseif rune.Effect == "buy_two_get_one" or rune.Effect == "ascension"
         or rune.Effect == "one_equals_two" then
+        -- 以一当二：选中后才弹单位卡让玩家自己挑，卡面阶段还没有单位名。
+        if rune.Effect == "one_equals_two" and rune.TargetUnitName == nil then
+            return Localization.get("hextech.rune.one_equals_two.desc_pending")
+        end
         local targetName = rune.TargetUnitName or rune.TargetUnitType or "?"
         if rune.Effect == "ascension" then
             -- 登神每回收一只只随机命中一维，各档数值相同，按目标单位阶级显示。

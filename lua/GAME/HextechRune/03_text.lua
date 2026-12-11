@@ -114,8 +114,11 @@ g_LocalizationExtraText = {
     -- 四维顺序固定为 血量 / 伤害 / 攻速 / 射程；目标是带弹药的飞机时多一维弹药，单开一条。
     ["hextech.rune.bonus_values"] = { zh = "(%d％血量,%d％伤害,%d％攻速,%d％射程)", en = "(%d％ hp, %d％ dmg, %d％ rof, %d％ rng)" },
     ["hextech.rune.bonus_values_ammo"] = { zh = "(%d％血量,%d％伤害,%d％攻速,%d％射程,%d％弹药)", en = "(%d％ hp, %d％ dmg, %d％ rof, %d％ rng, %d％ ammo)" },
-    ["hextech.rune.free_trade.name"] = { zh = "自由贸易", en = "Free Trade" },
-    ["hextech.rune.free_trade.desc"] = { zh = "获得自由贸易协议。", en = "Gain the Free Trade protocol." },
+    -- 2026-12 改名「钱钱！」：效果仍是自由贸易协议（盟军电厂额外收入）。
+    ["hextech.rune.free_trade.name"] = { zh = "钱钱！", en = "Money Money!" },
+    ["hextech.rune.free_trade.desc"] =
+        { zh = "你的小电获得额外收入（获得自由贸易协议）。",
+            en = "Your small power plant gains extra income (grants the Free Trade protocol)." },
     ["hextech.rune.at_field.name"] = { zh = "AT立场", en = "AT Field" },
     ["hextech.rune.at_field.desc"] = { zh = "回合开始时，你的 %s 单位获得纳米护盾。", en = "At the start of each round, your %s units gain a nano shield." },
     ["hextech.rune.at_field.ship"] = { zh = "海军", en = "Navy" },
@@ -127,10 +130,10 @@ g_LocalizationExtraText = {
     ["hextech.rune.cash_reward.desc"] = { zh = "获得现金奖励协议。", en = "Gain the Cash Bounty protocol." },
     ["hextech.rune.cryo_satellite.name"] = { zh = "冷冻卫星", en = "Cryo Satellite" },
     ["hextech.rune.cryo_satellite.desc"] = { zh = "获得冷冻卫星协议。", en = "Gain the Cryo Satellite protocol." },
-    -- 霜冻地带 = 冷冻卫星协议的黄金档（3 级），沿用上面「冷冻卫星」那套协议授予链路。
+    -- 霜冻地带 = 冷冻卫星协议的白银档（2 级），沿用上面「冷冻卫星」那套协议授予链路。
     ["hextech.rune.frost_zone.name"] = { zh = "霜冻地带", en = "Frost Zone" },
     ["hextech.rune.frost_zone.desc"] =
-        { zh = "获得三级冷冻卫星协议。", en = "Gain the Rank-3 Cryo Satellite protocol." },
+        { zh = "获得二级冷冻卫星协议。", en = "Gain the Rank-2 Cryo Satellite protocol." },
     -- 日本的两条协议符文。科技名是 EmperorsRage / BalloonAttack，技能名见 16_cryo_satellite.lua。
     ["hextech.rune.emperors_rage.name"] = { zh = "天皇之怒", en = "Emperor's Rage" },
     ["hextech.rune.emperors_rage.desc"] =
@@ -163,6 +166,11 @@ g_LocalizationExtraText = {
     ["hextech.rune.mass_production.desc"] = { zh = "获得大生产协议。", en = "Gain the Mass Production protocol." },
     ["hextech.rune.safety.name"] = { zh = "安全感", en = "Sense of Security" },
     ["hextech.rune.safety.desc"] = { zh = "获得 2 个埃奎斯护盾发生器。", en = "Gain 2 Aegis Shield Generators." },
+    -- 兵临城下（棱彩 · 可重复）：交易市场全部氪金塔各一个，埃奎斯护盾发生器两个（一边一个）。
+    ["hextech.rune.city_siege.name"] = { zh = "兵临城下", en = "Besieged" },
+    ["hextech.rune.city_siege.desc"] =
+        { zh = "获得交易市场的全部防御塔各一个，埃奎斯护盾发生器为 2 个。",
+            en = "Gain one of every market defense tower, and 2 Aegis Shield Generators." },
     ["hextech.rune.railgun_duel.name"] = { zh = "中门对狙", en = "Mid-Door Sniper Duel" },
     ["hextech.rune.railgun_duel.desc"] = { zh = "获得一个天门神弓。", en = "Gain one Tianmen Bow." },
 ["hextech.rune.safe_suit.name"] = { zh = "安全套", en = "Safety Suit" },
@@ -275,7 +283,7 @@ g_LocalizationExtraText = {
             en = "Gain 10 random units, at least one of which is tier 4 or above." },
     ["hextech.rune.lethal_tempo.name"] = { zh = "致命节奏", en = "Lethal Tempo" },
     ["hextech.rune.lethal_tempo.desc"] =
-        { zh = "你的单位+40％攻速，且攻击会越打越快。",
+        { zh = "你的单位+40％攻速，且攻速会越打越快。",
             en = "Your units gain +40％ attack speed, and keep attacking faster and faster." },
     ["hextech.rune.poach.no_source"] =
         { zh = "挖角：敌方卡池为空，本次未获得单位。",
@@ -315,9 +323,16 @@ g_LocalizationExtraText = {
     -- 以一当二（棱彩 · 可重复获取）：随机指向一只可生产单位，效果复用虚幻武器的执行链路
     -- （`GetIllusoryPairs` 在 17_death_triggers.lua 里把「底座 = 炮台 = 该单位」配成一对）。
     ["hextech.rune.one_equals_two.name"] = { zh = "以一当二", en = "One as Two" },
+    -- 2026-12：改成选中后弹单位卡让玩家自己挑（与虚幻武器同一套流程），单位名进括号。
     ["hextech.rune.one_equals_two.desc"] =
-        { zh = "你的 %s 单位的武器翻倍。",
-            en = "Your %s units gain a second copy of their weapon." },
+        { zh = "你该单位的武器翻倍（单位：%s)",
+            en = "Your unit gains a second copy of its weapon (unit: %s)." },
+    ["hextech.rune.one_equals_two.desc_pending"] =
+        { zh = "选中后由你指定一个单位，使其武器翻倍。",
+            en = "After taking it, choose a unit to gain a second copy of its weapon." },
+    ["hextech.one_equals_two.hint"] = { zh = "请选择单位。", en = "Choose a unit." },
+    ["hextech.one_equals_two.card"] =
+        { zh = "选择它作为受益单位。", en = "Choose it as the unit that benefits." },
     ["hextech.rune.tulip_mortar.name"] = { zh = "花来！", en = "Bring Flowers!" },
     ["hextech.rune.tulip_mortar.desc"] =
         { zh = "你的V4导弹发射车会升级为郁金香自行迫击炮。",
@@ -421,13 +436,16 @@ g_LocalizationExtraText = {
     ["market.forge.name.prismatic"] = { zh = "棱彩锻造器", en = "Prismatic Forge" },
     -- 买到那一刻的队内播报（走买塔同一条 g_BroadcastToSideSeats）：%d 玩家号、%s 锻造器名。
     ["market.forge.bought"] = { zh = "$p%dName购买了%s！", en = "$p%dName bought a %s!" },
+    -- 「不计代价」专用：不开面板直接给属性，所以播报要把这次拿到的属性一起带上。
+    ["market.forge.bought_with_stat"] =
+        { zh = "$p%dName购买了%s！%s！", en = "$p%dName bought a %s! %s!" },
     ["market.forge.failed.insufficient"] = { zh = "资金不足：购买锻造器需要 2500", en = "Not enough money: a Forge costs 2500" },
     -- 锻体打折后用这一条（%d = 当前实际价格）。
     ["market.forge.failed.insufficient.price"] = { zh = "资金不足：购买锻造器需要 %d", en = "Not enough money: a Forge costs %d" },
     -- 卡片标题的数值段：卡面标题 = 这一行 + "\n" + 兵种名（与带兵种的符文标题同排版）。
     ["market.forge.stat.damage"] = { zh = "+%s%%伤害", en = "+%s%% Damage" },
     ["market.forge.stat.rate_of_fire"] = { zh = "+%s%%攻速", en = "+%s%% Attack Speed" },
-    ["market.forge.stat.health"] = { zh = "+%s%%生命", en = "+%s%% Health" },
+    ["market.forge.stat.health"] = { zh = "+%s%%血量", en = "+%s%% Health" },
     ["market.forge.stat.speed"] = { zh = "+%s%%移速", en = "+%s%% Move Speed" },
     ["market.forge.stat.range"] = { zh = "+%s%%射程", en = "+%s%% Range" },
     ["market.forge.stat.armor"] = { zh = "+%s护甲", en = "+%s Armor" },
@@ -436,8 +454,8 @@ g_LocalizationExtraText = {
     ["market.forge.power"] = { zh = "小电额外收入\n+1", en = "Power Plant\nIncome +1" },
     -- 悬浮详情（完整句子）。
     ["market.forge.desc.damage"] = { zh = "%s单位造成的伤害提高 %s%%。", en = "%s units deal %s%% more damage." },
-    ["market.forge.desc.rate_of_fire"] = { zh = "%s单位的攻击速度提高 %s%%。", en = "%s units fire %s%% faster." },
-    ["market.forge.desc.health"] = { zh = "%s单位的生命值提高 %s%%。", en = "%s units gain %s%% more health." },
+    ["market.forge.desc.rate_of_fire"] = { zh = "%s单位的攻速提高 %s%%。", en = "%s units fire %s%% faster." },
+    ["market.forge.desc.health"] = { zh = "%s单位的血量提高 %s%%。", en = "%s units gain %s%% more health." },
     ["market.forge.desc.speed"] = { zh = "%s单位的移动速度提高 %s%%。", en = "%s units move %s%% faster." },
     ["market.forge.desc.range"] = { zh = "%s单位的射程提高 %s%%。", en = "%s units gain %s%% more range." },
     ["market.forge.desc.armor"] = { zh = "%s单位获得 %s 点护甲。", en = "%s units gain %s armor." },
@@ -453,10 +471,23 @@ g_LocalizationExtraText = {
     ["recycle.forge.power"] = { zh = "小电+%d", en = "Power +%d" },
     -- ===== 送锻造器的三张符文（Effect = "forge_draw"，附录 A.109）=====
     ["hextech.rune.forge_draw.silver.name"] = { zh = "属性！", en = "Attributes!" },
-    ["hextech.rune.forge_draw.silver.desc"] = { zh = "获得3个随机阶锻造器", en = "Gain 3 random-tier Forges" },
+    ["hextech.rune.forge_draw.silver.desc"] = { zh = "获得4个随机阶锻造器", en = "Gain 4 random-tier Forges" },
     ["hextech.rune.forge_draw.gold.name"] = { zh = "属性叠属性", en = "Attributes on Attributes" },
     ["hextech.rune.forge_draw.gold.desc"] = { zh = "获得6个随机阶锻造器，并有更高几率开出黄金或棱彩锻造器", en = "Gain 6 random-tier Forges, with a higher chance of Gold or Prismatic ones" },
     ["hextech.rune.forge_draw.prismatic.name"] = { zh = "属性叠属性叠属性", en = "Attributes Cubed" },
     ["hextech.rune.forge_draw.prismatic.title"] = { zh = "属性叠属性\n叠属性", en = "Attributes on\nAttributes on Attributes" },
     ["hextech.rune.forge_draw.prismatic.desc"] = { zh = "获得10个随机阶锻造器，并有更高几率开出棱彩锻造器", en = "Gain 10 random-tier Forges, with a much higher chance of Prismatic ones" },
+    -- 重置！：潘多拉魔盒的同族（换符文），区别是「品质不变」——每张按自己原来的稀有度重掷。
+    ["hextech.rune.reset_runes.name"] = { zh = "重置！", en = "Reset!" },
+    ["hextech.rune.reset_runes.desc"] = { zh = "将你当前符文全部替换为随机符文，稀有度不变。", en = "Replace all of your current runes with random runes of the same rarity." },
+    ["hextech.rune.reset_runes.broadcast"] = { zh = "$p%dName选择了“重置！”：当前符文被替换为 %d 个随机符文", en = "$p%dName picked “Reset!”：current runes were replaced by %d random runes" },
+    -- 来个好伙计：只影响「摆候选」那一刻，不消耗次数、可以和其他升阶效果并存。
+    ["hextech.rune.rune_tier_lift.name"] = { zh = "来个好伙计", en = "A Good Buddy" },
+    ["hextech.rune.rune_tier_lift.desc"] = { zh = "你后续符文选择中的一项会提升一阶。", en = "One of the options in each of your later rune selections is upgraded by one tier." },
+    -- 不计代价：锻造器品质整体升一阶，代价是不再展开三选一面板。
+    ["hextech.rune.forge_no_choice.name"] = { zh = "不计代价", en = "At All Costs" },
+    ["hextech.rune.forge_no_choice.desc"] = { zh = "你的锻造器品质会提升一阶，但你无法进行选择。", en = "Your Forges are one tier better, but you no longer get to choose their stat." },
+    -- 报纸壳壳（金·可重复）：敌方指定兵种血量 -35%，同一兵种可再拿一份继续叠。
+    ["hextech.rune.newspaper_shell.name"] = { zh = "报纸壳壳", en = "Paper Shell" },
+    ["hextech.rune.newspaper_shell.desc"] = { zh = "敌方 %s 单位血量降低 35％。", en = "Enemy %s units lose 35％ health." },
 }

@@ -1,17 +1,18 @@
 # 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
 > **最新状态：源码里又贴回来了（2026-12 本轮测试态，未发版）。**
-> 本轮卡组 = **超级要塞 + 超时空突袭（K 键版） + 一言九鼎**
-> `OpeningTestRuneIds = { "silver_giga_fortress", "prismatic_chrono_raid", "prismatic_nine_words" }`
-> —— 把上一轮的「万能瞄准镜」换成「超级要塞」，用来复现「拿符文后兵表冒出两只超级要塞」
-> 并验证要塞全形态回收（见 `地图注释说明文档.md` D.22）。
-> 三张测试卡都不带兵种，所以 `19_extra.lua` 的 `OpeningTestUnitTypes` 现在是空表，
-> 上一轮那行 `prismatic_scope = "vehicle"` 只留作注释存档。
-> **发版前仍需整段删除**，判据同下（`grep` 无输出）；删除后 `02_event.lua` 体积约 59567 B。
+> 本轮卡组 = **来个好伙计 + 兵临城下 + 钱钱！**（见《地图注释说明文档》A.121）
+> `OpeningTestRuneIds = { "gold_rune_tier_lift", "prismatic_city_siege", "gold_free_trade" }`
+> —— 一次测试同时覆盖：①来个好伙计（本页随机一张卡升一阶）；②兵临城下（交易市场 5 座氪金塔
+> 各一个、埃奎斯两个、不占购买名额、可重复）；③钱钱！（自由贸易协议，测试卡跳过阵营判定）。
+> 上一轮的「虚幻武器 / 报纸壳壳」测试卡已下架（代码都在，只是不作为测试卡出现）。
+> **发版前需整段删除**：`OpeningTestRuneIds`、`OpeningTestUnitTypes`、`OpeningTestTargetOverrides`、
+> `ShowOpeningTestEvent`（`grep OpeningTest` 应无输出）。
 >
-> 本轮贴回后的实际体积：`02_event.lua` payload **63792 B**（`sync_scriptsdata.py` 自动去注释后，
-> 上限 65536 B，**余量仅 1744 B**）、`19_extra.lua` 约 18.6 KB（余 46 KB）。
-> 也就是说这轮测试态下 `02_event.lua` 几乎吃满预算，别往这个节点再加东西；删掉开局测试段即可回血。
+> 本轮贴回后的实际体积（`sync_scriptsdata.py` 自动去注释后，硬上限 65536 B）：
+> `02_event.lua` **64979 B**（余 557）、`04_buff.lua` **64973 B**（余 563）、
+> `CenterTopBtnFunc.lua` 64480 B、`19_extra.lua` 约 34 KB。
+> **别往 `02_event.lua` / `04_buff.lua` 再加东西**（能挪的挪去 `19_extra.lua`）。
 >
 > 上一版（发版态）记录：**已删除**，最后验证通过的版本是**四选一**，四张候选是
 > `silver_prepare_backpack`（准备背包）/ `silver_easy_does_it`（顺手的事）/

@@ -413,8 +413,8 @@ function HextechRune:TryPayCashReward(dyingObjId, sideSeats)
     exShowFloatingIntAtObject(dyingObjId, money)
 end
 
--- 掷骰狂人（棱彩·不可重复，附录 A.115.1）：每次单位死亡按 10‰/份 判定，命中就记账一个锻造器。
-HextechRune.DiceManiacChancePerMillePerCopy = 10
+-- 掷骰狂人（棱彩·不可重复，附录 A.115.1）：每次单位死亡按 6‰/份 判定，命中就记账一个锻造器。
+HextechRune.DiceManiacChancePerMillePerCopy = 6
 
 -- 结算：每名持有人在每次敌方死亡时各自判一次（互不影响），判中就给一个锻造器名额。
 -- 不查兵种/阶级：建筑、召唤物、任何形态的死亡都算 1 次，代码也因此只有这一小段。
@@ -972,9 +972,6 @@ end
 -- 稀有度口径沿用 GetIllusoryCardRarity（T1/T2 = 白银 3、T3 = 黄金 2、T4+ = 棱彩 1）。
 HextechRune.IllusoryTurretRarityWeights = { { 3, 90 }, { 2, 8 }, { 1, 2 } }
 
--- 底座卡的阶级权重（用户裁定 2026-11-16）：T1 2% / T2 8% / T3 及以上 90%。
-HextechRune.IllusoryChassisTierWeights = { { 1, 2 }, { 2, 8 }, { 3, 90 } }
-
 -- 按权重摇一个 key：weights = { { key, 权重 }, ... }
 function HextechRune:RollIllusoryWeightedKey(weights, defaultKey)
     if weights == nil then
@@ -1002,55 +999,19 @@ function HextechRune:RollIllusoryTurretRarity()
     return self:RollIllusoryWeightedKey(HextechRune.IllusoryTurretRarityWeights, 3)
 end
 
-function HextechRune:RollIllusoryChassisTierGroup()
-    return self:RollIllusoryWeightedKey(HextechRune.IllusoryChassisTierWeights, 3)
-end
-
--- 阶级组：T1 → 1、T2 → 2、T3 及以上 → 3（查不到阶级的按 3 记，底座池全是可生产单位）。
-function HextechRune:GetIllusoryTierGroup(unitType)
-    local tier = self:GetIllusoryUnitTier(unitType)
-    if tier == nil or tier >= 3 then
-        return 3
-    end
-    if tier < 1 then
-        return 1
-    end
-    return tier
-end
-
 function HextechRune:PickIllusoryChassisCandidates(pool, drawCount)
-    local buckets = { {}, {}, {} }
+    local candidates = {}
     for i = 1, getn(pool), 1 do
-        local unitType = pool[i]
-        local bucket = buckets[self:GetIllusoryTierGroup(unitType)]
-        if bucket == nil then
-            bucket = buckets[3]
-        end
-        tinsert(bucket, unitType)
+        tinsert(candidates, pool[i])
     end
     local picked = {}
     for i = 1, drawCount, 1 do
-        local candidates = buckets[self:RollIllusoryChassisTierGroup()]
-        local chosen = nil
-        if candidates ~= nil and getn(candidates) > 0 then
-            local index = self:RandomIndex(getn(candidates))
-            chosen = candidates[index]
-            tremove(candidates, index)
-        else
-            local fallbackOrder = { 3, 2, 1 }
-            for k = 1, getn(fallbackOrder), 1 do
-                local other = buckets[fallbackOrder[k]]
-                if chosen == nil and other ~= nil and getn(other) > 0 then
-                    local index = self:RandomIndex(getn(other))
-                    chosen = other[index]
-                    tremove(other, index)
-                end
-            end
-        end
-        if chosen == nil then
+        if getn(candidates) < 1 then
             break
         end
-        tinsert(picked, chosen)
+        local index = self:RandomIndex(getn(candidates))
+        tinsert(picked, candidates[index])
+        tremove(candidates, index)
     end
     return picked
 end
@@ -1122,6 +1083,9 @@ function HextechRune:ShowIllusoryCards(playerIndex, stage)
     local pool = nil
     if stage == 1 then
         pool = self:BuildIllusoryChassisPool(playerIndex)
+    elseif stage == 3 then
+        -- 以一当二（Stage 3）：本阵营可生产单位，与原来的随机指派共用同一个收集器。
+        pool = self:BuildOneEqualsTwoTargetPool(playerIndex)
     else
         pool = self:BuildIllusoryTurretPool(playerIndex)
     end
@@ -1143,8 +1107,8 @@ function HextechRune:ShowIllusoryCards(playerIndex, stage)
         drawCount = getn(pool)
     end
     local cards = nil
-    if stage == 1 then
-        -- 底座卡按阶级权重抽（T1 2% / T2 8% / T3+ 90%）。
+    if stage == 1 or stage == 3 then
+        -- 底座卡 / 以一当二的选单位卡：池子里纯随机（无阶级权重）。
         cards = self:SetIllusoryCardOptions(playerIndex,
             self:PickIllusoryChassisCandidates(pool, drawCount), stage)
     else
@@ -1169,6 +1133,8 @@ function HextechRune:ShowIllusoryHint(playerIndex, stage)
     local key = "hextech.illusory.hint.turret"
     if stage == 1 then
         key = "hextech.illusory.hint.chassis"
+    elseif stage == 3 then
+        key = "hextech.one_equals_two.hint"
     end
     local content = Localization.get(key)
     -- 实机反馈：字号要更大，并且按「再往右一个字宽」才正好居中、再往上半个字。
@@ -1225,6 +1191,29 @@ function HextechRune:HandleIllusoryCardClick(playerIndex, optionIndex)
         SchedulerModule.delay_call(function(nextPlayerIndex)
             HextechRune:ShowIllusoryCards(nextPlayerIndex, 2)
         end, 3, { playerIndex })
+        return true
+    end
+    if pending.Stage == 3 then
+        -- 以一当二：玩家点定的这张单位卡就是受益单位（替代原来摇卡那一刻的随机圈定）。
+        local rune = pending.Rune
+        self.IllusoryPending[playerIndex] = nil
+        if rune == nil or card.UnitTypeName == nil then
+            return true
+        end
+        rune.TargetUnitType = card.UnitTypeName
+        rune.TargetUnitName = card.UnitDisplayName
+        local targetUnitIndex = self:LookupUnitPoolIndex(card.UnitTypeName)
+        if targetUnitIndex ~= nil then
+            rune.TargetUnitIndex = targetUnitIndex
+        end
+        if self.EnsureIllusoryRoundHook ~= nil then
+            self:EnsureIllusoryRoundHook()
+        end
+        self:RefreshIllusoryBindings()
+        if self.PanelVisible ~= nil and self.PanelVisible[playerIndex] then
+            self:HidePanel(playerIndex)
+            self:ShowPanel(playerIndex)
+        end
         return true
     end
     -- 第二张：炮台。落到符文实例上，然后立刻给场上已有的底座补炮台。

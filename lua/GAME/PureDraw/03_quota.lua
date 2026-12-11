@@ -67,11 +67,6 @@ function PureDrawCanEnableUnit(playerIndex, info)
     if info.LockPlayerProduction then
         return false
     end
-    if info.Type == "CelestialAntiInfantryInfantryAdvanced"
-        and EvaluateCondition("PLAYER_HAS_OBJECT_COMPARISON",
-            "Player_" .. playerIndex, "==", 0, "CelestialTechStructure") then
-        return false
-    end
     -- 禁用模式：被禁兵种不参与抽卡（双形态需全部兵种被禁，见 UNITCOUNTERINI_0.lua）。
     if BanModeIsNameBanned(info.Type) == 1 then
         return false

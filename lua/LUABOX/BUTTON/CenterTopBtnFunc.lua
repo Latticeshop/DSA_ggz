@@ -1596,3 +1596,70 @@ g_HuoHuo_ImageId = exPackedTextureImageCreate({
     -- 旋转角度
     Rotated = 0
 })
+
+-- ===== 海克斯面板按钮「一直闪」提醒=====
+-- 让技能栏里那个海克斯面板按钮一直闪，直到玩家真的把面板打开（HextechRune:ShowPanel 里调停）。
+g_HextechPanelBtnIndex = 5             -- 顶部按钮 5 
+g_HextechPanelBlinkIntervalFrames = 6  -- 6 帧 ≈ 0.4 秒切换一次
+g_HextechPanelBlinkToken = {}
+g_HextechPanelBlinkStep = {}
+g_HextechPanelBlinkSchedulerId = {}
+
+-- 每次切换：奇数次点亮、偶数次熄灭。令牌变了（来了新选择 / 已经停手）就让这一串自己失效。
+function g_HextechPanelBlinkTick(playerIndex, token)
+    if g_HextechPanelBlinkToken[playerIndex] ~= token then
+        return
+    end
+    local step = (g_HextechPanelBlinkStep[playerIndex] or 0) + 1
+    g_HextechPanelBlinkStep[playerIndex] = step
+    local on = 1
+    if mod(step, 2) == 0 then
+        on = 0
+    end
+    exCenterTopBtnToggleHighLightForPlayer("Player_" .. playerIndex,
+        g_HextechPanelBtnIndex, on)
+end
+
+function CenterTopBtnFunc_BlinkHextechPanelButton(playerIndex)
+    if playerIndex == nil or playerIndex < 1 or playerIndex > 8 then
+        return false
+    end
+    if g_EnableHextechRune ~= 1 then
+        return false
+    end
+    if SchedulerModule == nil or SchedulerModule.call_every_x_frame == nil then
+        return false
+    end
+    -- 已经在闪：换令牌把上一串停掉（无限循环不会自己结束，不回收会白烧调度器）。
+    CenterTopBtnFunc_StopHextechPanelBlink(playerIndex)
+    local token = (g_HextechPanelBlinkToken[playerIndex] or 0) + 1
+    g_HextechPanelBlinkToken[playerIndex] = token
+    g_HextechPanelBlinkStep[playerIndex] = 0
+    -- repeat_num 传 nil = 无限次：一直闪到玩家开面板为止。
+    g_HextechPanelBlinkSchedulerId[playerIndex] =
+        SchedulerModule.call_every_x_frame(g_HextechPanelBlinkTick,
+            g_HextechPanelBlinkIntervalFrames, nil, { playerIndex, token })
+    return true
+end
+
+-- 停手：面板打开了、或者玩家已经不缺提醒时调用（幂等，重复调用没有副作用）。
+function CenterTopBtnFunc_StopHextechPanelBlink(playerIndex)
+    if playerIndex == nil or playerIndex < 1 or playerIndex > 8 then
+        return false
+    end
+    local id = g_HextechPanelBlinkSchedulerId[playerIndex]
+    if id == nil and g_HextechPanelBlinkToken[playerIndex] == nil then
+        return false
+    end
+    -- 令牌置空 = 让这一串的回调立刻失效（即使暂停调用没生效也不会再点亮）。
+    g_HextechPanelBlinkToken[playerIndex] = nil
+    g_HextechPanelBlinkStep[playerIndex] = nil
+    g_HextechPanelBlinkSchedulerId[playerIndex] = nil
+    if id ~= nil and SchedulerModule ~= nil
+        and SchedulerModule.pause_scheduler ~= nil then
+        SchedulerModule.pause_scheduler(id)
+    end
+    exCenterTopBtnToggleHighLightForPlayer("Player_" .. playerIndex,
+        g_HextechPanelBtnIndex, 0)
+    return true
+end

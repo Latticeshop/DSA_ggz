@@ -713,6 +713,10 @@ function HextechRune:ShowSelectionHint(playerIndex)
         AlignX = "left",
         AlignY = "top",
     })
+    -- 刚拿到一次符文选择（先挂提示、等玩家按 J 展开）：海克斯面板按钮闪四下提醒。
+    if CenterTopBtnFunc_BlinkHextechPanelButton ~= nil then
+        CenterTopBtnFunc_BlinkHextechPanelButton(playerIndex)
+    end
 end
 
 function HextechRune:GetOblivionHintTextIndex(playerIndex)
@@ -785,7 +789,12 @@ end
 function HextechRune:HandleSelectionHotKey(playerName)
     for playerIndex = 1, 8, 1 do
         if playerName == "Player_" .. playerIndex then
-            return self:ToggleSelectionPage(playerIndex)
+            local shown = self:ToggleSelectionPage(playerIndex)
+            -- 玩家按了 J（展开或收起选择界面）都算「已经看到提醒」：按钮上的闪烁到此为止。
+            if CenterTopBtnFunc_StopHextechPanelBlink ~= nil then
+                CenterTopBtnFunc_StopHextechPanelBlink(playerIndex)
+            end
+            return shown
         end
     end
     return false
@@ -975,6 +984,10 @@ function HextechRune:ShowRuneOptionsForPlayer(playerIndex, rarity, slotIndex)
     end
     self.PlayerOptionCount[playerIndex] = getn(options)
     self.PlayerOptionRarity[playerIndex] = shownRarity
+    -- 来个好伙计：本页随机一张卡升一阶（棱彩档不生效、不消耗次数，见 19_extra.lua）。
+    if self.ApplyRuneTierLiftToOptions ~= nil then
+        self:ApplyRuneTierLiftToOptions(playerIndex, options, shownRarity)
+    end
     self.PlayerOptions[playerIndex] = options
     self:ResetRerollState(playerIndex, options)
     if shownRarity ~= rarity then
@@ -982,8 +995,10 @@ function HextechRune:ShowRuneOptionsForPlayer(playerIndex, rarity, slotIndex)
     end
     for i = 1, getn(options), 1 do
         local rune = options[i]
-        self:CreateOptionBox(playerIndex, i, shownRarity,
-            self.RarityFrameImageIds[shownRarity], rune)
+        -- 被「来个好伙计」升上去的那张会直接显示成更高一阶的框。
+        local cardRarity = rune.Rarity or shownRarity
+        self:CreateOptionBox(playerIndex, i, cardRarity,
+            self.RarityFrameImageIds[cardRarity], rune)
         self:CreateRerollButton(playerIndex, i)
     end
     -- 顺手的事：本次选择里多给一次点击机会（只剩一张候选时兑现不了，留着给下一次）。
@@ -996,6 +1011,10 @@ function HextechRune:ShowRuneOptionsForPlayer(playerIndex, rarity, slotIndex)
     end
     self.PlayerSelectionVisible[playerIndex] = true
     self:HideSelectionHint(playerIndex)
+    -- 现在有选择可做：让海克斯面板按钮闪四下提醒（实现在 CenterTopBtnFuncExtra.lua）。
+    if CenterTopBtnFunc_BlinkHextechPanelButton ~= nil then
+        CenterTopBtnFunc_BlinkHextechPanelButton(playerIndex)
+    end
     return true
 end
 
@@ -1063,9 +1082,9 @@ end
 -- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
 -- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
 HextechRune.OpeningTestRuneIds = {
-    "prismatic_dice_maniac",        -- 掷骰狂人：死亡掉落锻造器、回合开始开启（附录 A.115.1）
-    "gold_forge_draw",              -- 属性叠属性：送 6 个锻造器（测锻造器连摆队列）
-    "prismatic_forge_draw",         -- 属性叠属性叠属性：送 10 个锻造器（测连摆 + 10 上限）
+    "gold_rune_tier_lift",          -- 来个好伙计（金）：本页随机一张卡升一阶（测卡框/高阶池）
+    "prismatic_city_siege",         -- 兵临城下（棱彩·可重复）：交易市场全部氪金塔各一个，埃奎斯两个
+    "gold_free_trade",              -- 钱钱！（金）：自由贸易协议（非盟军阵营才抽得到，测试卡豁免）
 }
 
 -- 测试用目标覆盖：符文 Id → 固定目标单位模板名。只作用于开局测试卡，正式流程不受影响。
@@ -1503,6 +1522,10 @@ end
 function HextechRune:ShowPanel(playerIndex)
     local playerName = "Player_" .. playerIndex
     self:EnsurePlayerRuneState(playerIndex)
+    -- 面板真的打开了：按钮上那个「有东西要选」的提醒闪烁可以停了
+    if CenterTopBtnFunc_StopHextechPanelBlink ~= nil then
+        CenterTopBtnFunc_StopHextechPanelBlink(playerIndex)
+    end
     -- 底板（最底层）：上边角内凹的深色板 + 三层金边 + 标题带，颜色与
     -- 「海克斯面板」金渐变标题都已烘在贴图里，不再染色、也不再画引擎标题文字。
     exCreateCustomImageForPlayer(playerName, {

@@ -195,15 +195,6 @@ FilterLONGRANGEANTIINFANT = CreateObjectFilter({
     IncludeThing = g_BalanceNamesLongRangeAntiInfantry,
 })
 
-g_BalanceNamesAlliedAntiStructure = {
-    "AlliedAntiStructureVehicle",
-    "AlliedAntiStructureVehicle_Enhanced",
-}
-FilterAlliedAntiStructureVehicle = CreateObjectFilter({
-    Rule = "ANY",
-    IncludeThing = g_BalanceNamesAlliedAntiStructure,
-})
-
 -- 重锤 / 激萌 / 宫女：伤害 -25%。
 g_BalanceNamesDamageDown75 = {
     "SovietSledgehammerSPG", "CelestialAlmightlyShip",
@@ -271,6 +262,30 @@ FilterCELESTIALDRAGONFIRE = CreateObjectFilter({
     Rule = "ANY",
     IncludeThing = g_BalanceNamesCelestialDragonfire,
 })
+
+-- 迅雷天罡（神州 T3 步兵）：伤害 ×1.75 + 射程 ×1.5（视野必须同倍率，否则会在射程边缘停下却看不见目标）。
+if not g_CelestialThunderGangModifier then
+    g_CelestialThunderGangModifier = exAttributeModifierCreate({
+        DAMAGE_MULT = 1.75,
+        RANGE = 1.5,
+        VISION = 1.5,
+    }, 1)
+end
+g_BalanceNamesCelestialThunderGang = {
+    "CelestialAntiInfantryInfantryAdvanced",
+}
+FilterCELESTIALTHUNDERGANG = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesCelestialThunderGang,
+})
+
+-- 祝融雷铳（神州 T3 防空战车）：基础伤害 ×1.5（= +50%）。
+if not g_CelestialHeavyAntiAirDamageX15Modifier then
+    g_CelestialHeavyAntiAirDamageX15Modifier = exAttributeModifierCreate({ DAMAGE_MULT = 1.5 }, 1)
+end
+g_BalanceNamesCelestialHeavyAntiAir = {
+    "CelestialHeavyAntiAirVehicleTech3",
+}
 
 -- 对地/支援机一族：伤害 ×1.5 + 射程 ×1.25。
 g_BalanceNamesAntiGroundAircraft = {
@@ -343,6 +358,17 @@ FilterCelestialInterceptorAircraft = CreateObjectFilter({
     IncludeThing = g_BalanceNamesCelestialInterceptor,
 })
 
+-- 阿瑞斯截击机：攻速 ×1.5（2026-12 新增基础 BUFF）。派生形态必须逐字写全 —— 判定走引擎侧
+g_BalanceNamesAlliedInterceptor = {
+    "AlliedInterceptorAircraft",
+    "AlliedInterceptorAircraft_Enhanced",
+    "AlliedInterceptorAircraftTech3",
+}
+FilterAlliedInterceptorAircraft = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesAlliedInterceptor,
+})
+
 -- 冷冻军团：保留生命、伤害和 25% 攻速削减，不加载任何射程 Buff。
 g_BalanceNamesCryoLegionnaire = {
     "AlliedCryoLegionnaire",
@@ -397,6 +423,10 @@ end
 if not g_CelestialInterceptorRangeX075Modifier then
     g_CelestialInterceptorRangeX075Modifier = exAttributeModifierCreate({ RANGE = 0.75 }, 1)
 end
+if not g_AlliedInterceptorRateOfFireX15Modifier then
+    g_AlliedInterceptorRateOfFireX15Modifier = exAttributeModifierCreate(
+        { RATE_OF_FIRE = 1.5 }, 1)
+end
 if not g_CryoLegionnaireRateOfFireX075Modifier then
     g_CryoLegionnaireRateOfFireX075Modifier = exAttributeModifierCreate({ RATE_OF_FIRE = 0.75 }, 1)
 end
@@ -428,9 +458,6 @@ g_BalanceBuffRegister(g_BalanceNamesLongRangeAntiInfantry, {
     { "AttributeModifier_CelestialZhuRongRapidFire", 9999 },
     { "AttributeModifier_CelestialInterceptorRapidFire", 9999 },
 }, 10)
-g_BalanceBuffRegister(g_BalanceNamesAlliedAntiStructure, {
-    { "AttributeModifier_CelestialZhuRongRapidFire", 9999 },
-})
 g_BalanceBuffRegister(g_BalanceNamesDamageDown75, {
     { "AttributeModifier_BoxDamageMultDown", 9999 },
 })
@@ -449,6 +476,12 @@ g_BalanceBuffRegister(g_BalanceNamesIronGuard, {
 })
 g_BalanceBuffRegister(g_BalanceNamesCelestialDragonfire, {
     { g_CelestialDragonfireDamageX125Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesCelestialThunderGang, {
+    { g_CelestialThunderGangModifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesCelestialHeavyAntiAir, {
+    { g_CelestialHeavyAntiAirDamageX15Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesAntiGroundAircraft, {
     { "AttributeMod_AlliedPrismAttackBoost", 9999 },
@@ -473,6 +506,9 @@ g_BalanceBuffRegister(g_BalanceNamesSovietInterceptor, {
 })
 g_BalanceBuffRegister(g_BalanceNamesCelestialInterceptor, {
     { g_CelestialInterceptorRangeX075Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesAlliedInterceptor, {
+    { g_AlliedInterceptorRateOfFireX15Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesCryoLegionnaire, {
     { "AttributeMod_GunshipBOSSAIUnitCheat", 9999 },
@@ -508,10 +544,6 @@ function LONGRANGEANTIINFANTBUFF()
     g_BalanceBuffApplyByFilter(FilterLONGRANGEANTIINFANT)
 end
 
-function AlliedAntiStructureVehicleBUFF()
-    g_BalanceBuffApplyByFilter(FilterAlliedAntiStructureVehicle)
-end
-
 function JapanAntiStructureVehicleBUFF()
     g_BalanceBuffApplyByFilter(FilterDamange75Percent)
 end
@@ -539,6 +571,10 @@ function TESLABOOSTBUFF()
     g_BalanceBuffApplyByFilter(FilterTeslaInfantry)
 end
 
+function ALLIEDINTERCEPTORBUFF()
+    g_BalanceBuffApplyByFilter(FilterAlliedInterceptorAircraft)
+end
+
 function LARGEENHANCEBUFF()
     g_BalanceBuffApplyByFilter(FilterLARGEENHANCE)
     g_BalanceBuffApplyByFilter(FilterSovietBomberAircraft)
@@ -549,5 +585,6 @@ function LARGEENHANCEBUFF()
     g_BalanceBuffApplyByFilter(FilterJapanInterceptorAircraft)
     g_BalanceBuffApplyByFilter(FilterTeslaTank)
     g_BalanceBuffApplyByFilter(FilterTeslaBoat)
+    g_BalanceBuffApplyByFilter(FilterAlliedInterceptorAircraft)
     TESLABOOSTBUFF()
 end
