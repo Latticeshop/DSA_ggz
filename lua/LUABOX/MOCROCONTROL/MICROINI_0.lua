@@ -1445,12 +1445,6 @@ end
 -- 候选按「侧 + 帧」缓存：引擎的敌对关系是按玩家算的，同一侧所有轰炸机的可攻击集合完全相同，
 g_BomberFallbackCache = g_BomberFallbackCache or { Frame = nil, BySide = {} }
 
--- 空转探针（附录 A.114.12）：每 15 帧最多打一行，只在真的出现「一架能锁的目标都没有」时打。
-g_BomberFallbackProbeOn = 1
-g_BomberFallbackProbeNextFrame = g_BomberFallbackProbeNextFrame or 0
-g_BomberFallbackStallBySide = g_BomberFallbackStallBySide or { [7] = 0, [8] = 0 }
-g_BomberFallbackCandidateBySide = g_BomberFallbackCandidateBySide or { [7] = 0, [8] = 0 }
-
 function GetBomberSideFallbackCandidates(self, sideIndex)
     local frame = GetFrame()
     if g_BomberFallbackCache.Frame ~= frame then
@@ -1477,7 +1471,6 @@ function GetBomberSideFallbackCandidates(self, sideIndex)
         list, count = ObjectFindObjects(self, nil, FilterALLENEMYUNIT)
     end
     g_BomberFallbackCache.BySide[sideIndex] = { List = list, Count = count }
-    g_BomberFallbackCandidateBySide[sideIndex] = count
     return list, count
 end
 
@@ -1524,8 +1517,6 @@ function UpdateBomberPrioritySiegeTarget(self, target, sideIndex)
     end
     if target == nil then
         -- 让引擎的编队推进接管，免得摘队以后永久挂在半空。
-        g_BomberFallbackStallBySide[sideIndex] =
-            (g_BomberFallbackStallBySide[sideIndex] or 0) + 1
         ReattachBomberForRearm(self, selfId)
         if g_BomberPrioritySiegeTargetByUnitId[selfId] ~= nil then
             g_BomberPrioritySiegeTargetByUnitId[selfId] = nil
@@ -1631,21 +1622,5 @@ function BomberPrioritySiegeMICROCONTROL()
         local sieges, siegeCount = g_SideFindObjects(playindex, nil,
             g_FilterBomberPrioritySiegeVehicle)
         AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, playindex)
-    end
-    -- 空转探针：有窗口内出现过「一架能锁的目标都没有」就打一行（附录 A.114.12）。
-    if g_BomberFallbackProbeOn == 1 then
-        if frame >= g_BomberFallbackProbeNextFrame then
-            g_BomberFallbackProbeNextFrame = frame + 15
-            local stall7 = g_BomberFallbackStallBySide[7] or 0
-            local stall8 = g_BomberFallbackStallBySide[8] or 0
-            if (stall7 + stall8) > 0 and exMessageAppendToMessageArea ~= nil then
-                exMessageAppendToMessageArea(format(
-                    "[BMB] 无目标 侧7=%d 侧8=%d | 就近候选 侧7=%d 侧8=%d",
-                    stall7, stall8, g_BomberFallbackCandidateBySide[7] or 0,
-                    g_BomberFallbackCandidateBySide[8] or 0))
-            end
-            g_BomberFallbackStallBySide[7] = 0
-            g_BomberFallbackStallBySide[8] = 0
-        end
     end
 end

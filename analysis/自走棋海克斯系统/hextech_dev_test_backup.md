@@ -1,15 +1,28 @@
 # 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
-> **最新状态：源码里又贴回来了（2026-12 本轮测试态，未发版）。**
-> 本轮卡组 = **来个好伙计 + 兵临城下 + 钱钱！**（见《地图注释说明文档》A.121）
+> **最新状态：2026-12 发版态 —— 源码里已全部删净（本轮删除，未回贴）。**
+> 删除清单（`02_event.lua` / `19_extra.lua`，用 `analysis/tools/strip_opening_test.py` 一次删完）：
+> `EnableOpeningRealTest` / `OpeningTestRounds` / `OpeningTestTriggered`（02_event 顶部开关）、
+> `OpeningTestRuneIds` + `OpeningTestTargetOverrides` + `BuildOpeningTestFallbackCandidate` +
+> `ApplyOpeningTestTargetOverride` + `ShowOpeningTestEvent`（02_event 整段）、
+> `OnRoundBegin` 里的测试派发分支、`19_extra.lua` 的 `FindRuneById` / `OpeningTestUnitTypes` /
+> `GetOpeningTestUnitType`。
+> 判据（应无任何输出）：
+> `grep -rn "OpeningTest\|EnableOpeningRealTest\|ShowOpeningTestEvent\|FindRuneById" lua/`
+> 顺带把「空转探针」整段删了（不是关掉）：`lua/LUABOX/MOCROCONTROL/MICROINI_0.lua` 里
+> `g_BomberFallbackProbeOn` / `g_BomberFallbackProbeNextFrame` / `g_BomberFallbackStallBySide` /
+> `g_BomberFallbackCandidateBySide` 四个全局与 `[BMB]` 打点块全部删除（实测正常，测试遗留，
+> 见《地图注释说明文档》A.124.2）。
+> 删除后去注释体积：`02_event.lua` 已从 64979 B 降到 6 万出头（不再挤在榜首），
+> 目前最紧的是 `04_buff.lua` **64973 B**（余 563）。
+> **要再测就照抄 §1 把四处一起贴回**，再跑一次 `sync_scriptsdata.py`。
+>
+> 上一轮（发版前最后一测）卡组 = **来个好伙计 + 兵临城下 + 钱钱！**（见《地图注释说明文档》A.121）
 > `OpeningTestRuneIds = { "gold_rune_tier_lift", "prismatic_city_siege", "gold_free_trade" }`
 > —— 一次测试同时覆盖：①来个好伙计（本页随机一张卡升一阶）；②兵临城下（交易市场 5 座氪金塔
 > 各一个、埃奎斯两个、不占购买名额、可重复）；③钱钱！（自由贸易协议，测试卡跳过阵营判定）。
 > 上一轮的「虚幻武器 / 报纸壳壳」测试卡已下架（代码都在，只是不作为测试卡出现）。
-> **发版前需整段删除**：`OpeningTestRuneIds`、`OpeningTestUnitTypes`、`OpeningTestTargetOverrides`、
-> `ShowOpeningTestEvent`（`grep OpeningTest` 应无输出）。
->
-> 本轮贴回后的实际体积（`sync_scriptsdata.py` 自动去注释后，硬上限 65536 B）：
+> 那一轮的实际体积（`sync_scriptsdata.py` 自动去注释后，硬上限 65536 B）：
 > `02_event.lua` **64979 B**（余 557）、`04_buff.lua` **64973 B**（余 563）、
 > `CenterTopBtnFunc.lua` 64480 B、`19_extra.lua` 约 34 KB。
 > **别往 `02_event.lua` / `04_buff.lua` 再加东西**（能挪的挪去 `19_extra.lua`）。

@@ -18,12 +18,6 @@ HextechRune.RarityFrameImageIds = {
     [3] = g_HextechFrameSilverId,
 }
 
--- 开发测试开关：开局前几回合固定显示指定的三张符文（发版前整段删除）。
--- OpeningTestRounds = 1 表示只在第 1 回合发一次同一组三张卡（实测发 2 次会连着弹两轮，只测一次就够了）。
-HextechRune.EnableOpeningRealTest = true
-HextechRune.OpeningTestRounds = 1
-HextechRune.OpeningTestTriggered = {}
-
 -- PlayerOptions / PlayerOwnedRunes / PlayerOwnedRuneIds 由 01_rune_pool.lua 初始化。
 
 -- 正式事件已触发的回合（防止重复触发）
@@ -1078,112 +1072,6 @@ function HextechRune:ShowFormalEvent(round)
     self:ShowRuneEvent(round)
 end
 
--- 开发测试：第 1 回合固定**三选一**，展示 OpeningTestRuneIds 指定的三张符文。候选直接由符文模板
--- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
--- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
-HextechRune.OpeningTestRuneIds = {
-    "gold_rune_tier_lift",          -- 来个好伙计（金）：本页随机一张卡升一阶（测卡框/高阶池）
-    "prismatic_city_siege",         -- 兵临城下（棱彩·可重复）：交易市场全部氪金塔各一个，埃奎斯两个
-    "gold_free_trade",              -- 钱钱！（金）：自由贸易协议（非盟军阵营才抽得到，测试卡豁免）
-}
-
--- 测试用目标覆盖：符文 Id → 固定目标单位模板名。只作用于开局测试卡，正式流程不受影响。
-HextechRune.OpeningTestTargetOverrides = {
-    gold_ascension = "AlliedAntiInfantryVehicle",
-}
-
--- 目标抽取失败时的兜底：测试卡按固定目标自己造一张，别让卡凭空少一张
--- （正常流程不会走到这里，只有回收表/生产池还没就绪导致 PickBuyTwoGetOneTarget 返回 nil 时才会）。
-function HextechRune:BuildOpeningTestFallbackCandidate(template)
-    local overrides = self.OpeningTestTargetOverrides
-    if template == nil or overrides == nil or template.Id == nil then
-        return nil
-    end
-    if overrides[template.Id] == nil then
-        return nil
-    end
-    local candidate = self:CopyRuneForCandidate(template, nil)
-    self:ApplyOpeningTestTargetOverride(candidate)
-    if candidate.TargetUnitIndex == nil then
-        return nil
-    end
-    return candidate
-end
-
--- 把测试卡的目标改成指定单位；模板查不到就保留原来的随机目标。
-function HextechRune:ApplyOpeningTestTargetOverride(candidate)
-    local overrides = self.OpeningTestTargetOverrides
-    if candidate == nil or overrides == nil or candidate.Id == nil then
-        return
-    end
-    local targetType = overrides[candidate.Id]
-    if targetType == nil then
-        return
-    end
-    local unitIndex = self:LookupUnitPoolIndex(targetType)
-    if unitIndex == nil then
-        return
-    end
-    candidate.TargetUnitType = targetType
-    candidate.TargetUnitIndex = unitIndex
-    local displayName = nil
-    if Localization ~= nil and Localization.recycle ~= nil then
-        displayName = Localization.recycle("unit." .. targetType)
-    end
-    if displayName ~= nil then
-        candidate.TargetUnitName = displayName
-    end
-end
-
-function HextechRune:ShowOpeningTestEvent()
-    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位摆同一组卡；
-    -- 没有建筑的座席自动跳过。旧版 3v3 备份里这里是 `for playerIndex = 1, 6, 1`。
-    for playerIndex = 1, 8, 1 do
-        local playerName = "Player_" .. playerIndex
-        local previous = SetWorldBuilderThisPlayer(1)
-        local structures, structureCount = CopyPlayerRegisteredObjectSet(playerName, "STRUCTURES")
-        SetWorldBuilderThisPlayer(previous)
-        if structureCount > 0 then
-            local options = {}
-            for i = 1, getn(self.OpeningTestRuneIds), 1 do
-                local template = self:FindRuneById(self.OpeningTestRuneIds[i])
-                -- 第 4 个参数跳过阵营判定：非对应阵营座席也能拿到这张卡。
-                local candidate = nil
-                if template ~= nil then
-                    -- 没登记的就按当前可抽兵种随机一个（正式流程与这张表无关）。
-                    local unitType = nil
-                    if template.NeedsUnitType and self.GetOpeningTestUnitType ~= nil then
-                        unitType = self:GetOpeningTestUnitType(playerIndex, template)
-                    end
-                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, unitType, true)
-                    if candidate == nil then
-                        candidate = self:BuildOpeningTestFallbackCandidate(template)
-                    end
-                end
-                if candidate ~= nil then
-                    self:ApplyOpeningTestTargetOverride(candidate)
-                    tinsert(options, candidate)
-                end
-            end
-            if getn(options) > 0 then
-                self.PlayerOptionCount[playerIndex] = getn(options)
-                self.PlayerOptions[playerIndex] = options
-                self:ResetRerollState(playerIndex, options)
-                for i = 1, getn(options), 1 do
-                    self:CreateOptionBox(playerIndex, i, options[i].Rarity,
-                        self.RarityFrameImageIds[options[i].Rarity], options[i])
-                    self:CreateRerollButton(playerIndex, i)
-                end
-                self.PlayerSelectionVisible[playerIndex] = true
-                self:HideSelectionHint(playerIndex)
-            else
-                exAddTextToPublicBoardForPlayer(playerName,
-                    Localization.get("hextech.error.not_enough_candidates"), 10)
-            end
-        end
-    end
-end
-
 -- 退出继承：退出者名下的全部符文（含之前继承来的）并进继承者的效果聚合；
 -- 各槽位的展示列表保持原样，只把槽位归属名字改成继承者。
 function HextechRune:TransferPlayerSlotRunes(fromIndex, toIndex)
@@ -1808,7 +1696,7 @@ function HextechRune:OnRoundBegin(round)
     -- 单人遭遇战：开局评估一次并播报（消息区小字），此后重随不限次数；多人局不播也不放开。
     self:InitSoloUnlimitedReroll()
     -- 掷骰狂人：把上回合攒下的锻造器掉落整套挪进队列并展开一次（实现在 CenterTopBtnFuncExtra.lua）。
-    -- 放在开局测试那个 return 之前：测试回合也要结算。
+    -- 放在正式事件判断之前：每个回合开头都要结算。
     if g_ForgeRollDiceManiacDrops ~= nil then
         g_ForgeRollDiceManiacDrops()
     end
@@ -1816,14 +1704,6 @@ function HextechRune:OnRoundBegin(round)
     -- 而所有死亡触发类符文（掷骰狂人 / 炽燃利息 / 狩猎律动 / 以战养战）都依赖它。
     if self.EnsureBattleDeathObserver ~= nil then
         self:EnsureBattleDeathObserver()
-    end
-    -- 开发测试：开局前几回合的固定三选一必须先于正式事件判断。
-    if g_EnableHextechRune == 1 and self.EnableOpeningRealTest
-        and round <= self.OpeningTestRounds
-        and not self.OpeningTestTriggered[round] then
-        self.OpeningTestTriggered[round] = true
-        self:ShowOpeningTestEvent()
-        return
     end
     -- 正式海克斯事件：按配置次数截取的回合触发（全场统一稀有度）
     if g_EnableHextechRune == 1 and not self.FormalTriggered[round] and self:IsFormalRound(round) then

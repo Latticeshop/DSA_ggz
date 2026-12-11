@@ -77,6 +77,7 @@ g_SovietProductionCostFactor = {
     [1] = 0.75,
     [2] = 0.7,
     [3] = 0.65,
+    [4] = 0.6,
 }
 
 function GetBaseRecycleRate(economicMultiplier)
@@ -155,7 +156,12 @@ function GetRecycleRate(playerIndex)
         return GetBaseRecycleRate()
     end
     local productionBonusCount = GetTeamSovietProductionBonusCount(playerIndex)
-    return GetBaseRecycleRate() * g_SovietProductionCostFactor[productionBonusCount]
+    -- 查不到这一档就退回最高档：乘法里出现 nil 会抛
+    local costFactor = g_SovietProductionCostFactor[productionBonusCount]
+    if costFactor == nil then
+        costFactor = g_SovietProductionCostFactor[4] or g_SovietProductionCostFactor[3] or 1
+    end
+    return GetBaseRecycleRate() * costFactor
 end
 
 g_ProductionBonus_JapanWeaponEnable = {
