@@ -169,15 +169,15 @@ function g_BalanceBuffApplyByFilter(filter)
 end
 
 -- 哨兵战车一族（多形态）：通用攻击强化。
+-- 破军金甲 / 鬼王X 的基础 BUFF 已清空，不再列入本组。
 g_BalanceNamesSentinel = {
-    "JapanSentinelVehicle", "JapanAntiVehicleVehicleTech3", "JapanMechaX",
-    "JapanMissileMechaAdvanced", "CelestialAntiVehicleVehicleTech4",
+    "JapanSentinelVehicle", "JapanAntiVehicleVehicleTech3",
+    "JapanMissileMechaAdvanced",
     "AlliedAntiVehicleVehicleTech1", "CelestialAntiVehicleVehicleTech1",
     "JapanAntiVehicleVehicleTech1", "SovietHeavyAntiVehicleVehicleTech2",
     -- 衍生形态（g_PureDrawProductionAliases）
-    "JapanAntiVehicleVehicleTech3_Movie", "JapanKingOniXMecha_Enhanced",
+    "JapanAntiVehicleVehicleTech3_Movie",
     "JapanMissileMechaAdvanced_Enhanced", "JapanMissileMechaAdvanced_Enhanced_Water",
-    "CelestialAntiVehicleVehicleTech4_Enhanced", "CelestialAntiVehicleVehicleTech4_S01",
     "AlliedAntiVehicleVehicleTech1_Enhanced", "CelestialAntiVehicleVehicleTech1_EMC",
     "JapanAntiVehicleVehicleTech1_Naval", "SovietHeavyAntiVehicleVehicleTech2_Enhanced",
 }
@@ -218,11 +218,11 @@ FilterCelestialLongRangeMissileVehicle = CreateObjectFilter({
     IncludeThing = g_BalanceNamesLongRangeMissile,
 })
 
--- 鬼王X / 天狗：伤害 ×1.5（AttributeMod_AlliedPrismAttackBoost）+ 射程 ×1.25。
+-- 天狗：伤害 ×1.5（AttributeMod_AlliedPrismAttackBoost）+ 射程 ×1.25。
 g_BalanceNamesMiddleEnhance = {
-    "JapanMechaX", "JapanAntiAirVehicleTech1",
+    "JapanAntiAirVehicleTech1",
     -- 衍生形态（g_PureDrawProductionAliases）
-    "JapanKingOniXMecha_Enhanced", "JapanAntiAirVehicleTech1_Enhanced",
+    "JapanAntiAirVehicleTech1_Enhanced",
     "JapanAntiAirVehicleTech1_Enhanced_Water",
 }
 FilterMIDDLEENHANCE = CreateObjectFilter({
@@ -263,12 +263,12 @@ FilterCELESTIALDRAGONFIRE = CreateObjectFilter({
     IncludeThing = g_BalanceNamesCelestialDragonfire,
 })
 
--- 迅雷天罡（神州 T3 步兵）：伤害 ×1.75 + 射程 ×1.5（视野必须同倍率，否则会在射程边缘停下却看不见目标）。
+-- 迅雷天罡（神州 T3 步兵）：伤害 ×1.75 + 射程 ×1.75（视野必须同倍率）。
 if not g_CelestialThunderGangModifier then
     g_CelestialThunderGangModifier = exAttributeModifierCreate({
         DAMAGE_MULT = 1.75,
-        RANGE = 1.5,
-        VISION = 1.5,
+        RANGE = 1.75,
+        VISION = 1.75,
     }, 1)
 end
 g_BalanceNamesCelestialThunderGang = {
@@ -277,6 +277,20 @@ g_BalanceNamesCelestialThunderGang = {
 FilterCELESTIALTHUNDERGANG = CreateObjectFilter({
     Rule = "ANY",
     IncludeThing = g_BalanceNamesCelestialThunderGang,
+})
+
+-- 雅典娜炮（含强化/时空信标衍生）：基础伤害 ×0.75（-25%）。
+if not g_AlliedAntiStructureVehicleDamageX075Modifier then
+    g_AlliedAntiStructureVehicleDamageX075Modifier =
+        exAttributeModifierCreate({ DAMAGE_MULT = 0.75 }, 1)
+end
+g_BalanceNamesAlliedAntiStructureVehicle = {
+    "AlliedAntiStructureVehicle", "AlliedAntiStructureVehicle_Enhanced",
+    "AlliedAntiStructureVehicleChronoBeacon_Enhanced",
+}
+FilterAlliedAntiStructureVehicle = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesAlliedAntiStructureVehicle,
 })
 
 -- 祝融雷铳（神州 T3 防空战车）：基础伤害 ×1.5（= +50%）。
@@ -304,16 +318,43 @@ FilterANTIGROUNDAIRCRAFT = CreateObjectFilter({
 g_BalanceNamesLargeEnhance = {
     -- 它改吃下方的磁爆组（伤害 ×2 + 射程 ×1.25，无生命）。
     "CelestialBomberAircraft",
-    "AlliedGunshipAircraft", "CelestialAntiVehicleVehicleTech4",
+    "AlliedGunshipAircraft",
     -- 衍生形态（g_PureDrawProductionAliases）
     "CelestialBomberAircraft_Enhanced",
-    "CelestialAntiVehicleVehicleTech4_Enhanced", "CelestialAntiVehicleVehicleTech4_S01",
     -- 先锋炮艇机的其余形态故意不列：标准型吃这里的 1.5 倍生命，其余形态由
     -- g_BalanceNamesAlliedGunshipAll 统一给 2 倍。
 }
 FilterLARGEENHANCE = CreateObjectFilter({
     Rule = "ANY",
     IncludeThing = g_BalanceNamesLargeEnhance,
+})
+
+-- 新旧联盟（新联盟坦克 / 旧联盟重型坦克，含衍生）：仅血量 ×1.5（+50%）。
+if not g_AllianceHPX15Modifier then
+    g_AllianceHPX15Modifier = exAttributeModifierCreate({ HEALTH_MULT = 1.5 }, 1)
+end
+g_BalanceNamesAllianceHP = {
+    "SovietAntiVehicleVehicleTech4", "SovietAntiVehicleVehicleTech4_Enhanced",
+    "Overlordtank", "Overlordtank_SpitfireEngineer",
+}
+FilterAllianceHP = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesAllianceHP,
+})
+
+-- 破军金甲（含衍生）：基础伤害 ×0.35（-65%）。
+if not g_CelestialArmybreakerDamageX035Modifier then
+    g_CelestialArmybreakerDamageX035Modifier =
+        exAttributeModifierCreate({ DAMAGE_MULT = 0.35 }, 1)
+end
+g_BalanceNamesCelestialArmybreakerDamageDown = {
+    "CelestialAntiVehicleVehicleTech4",
+    "CelestialAntiVehicleVehicleTech4_Enhanced",
+    "CelestialAntiVehicleVehicleTech4_S01",
+}
+FilterCelestialArmybreakerDamageDown = CreateObjectFilter({
+    Rule = "ANY",
+    IncludeThing = g_BalanceNamesCelestialArmybreakerDamageDown,
 })
 
 -- 基洛夫：200% 移速 Buff 叠加蜻蜓的 50% 减速，最终为 150% 移速。
@@ -480,6 +521,9 @@ g_BalanceBuffRegister(g_BalanceNamesCelestialDragonfire, {
 g_BalanceBuffRegister(g_BalanceNamesCelestialThunderGang, {
     { g_CelestialThunderGangModifier },
 })
+g_BalanceBuffRegister(g_BalanceNamesAlliedAntiStructureVehicle, {
+    { g_AlliedAntiStructureVehicleDamageX075Modifier },
+})
 g_BalanceBuffRegister(g_BalanceNamesCelestialHeavyAntiAir, {
     { g_CelestialHeavyAntiAirDamageX15Modifier },
 })
@@ -491,6 +535,12 @@ g_BalanceBuffRegister(g_BalanceNamesLargeEnhance, {
     { "AttributeMod_GunshipBOSSAIUnitCheat", 9999 },
     { "AttributeMod_AlliedTeslaBoost", 9999 },
     { "AttributeModifier_BoxRangeUp", 9999 },
+})
+g_BalanceBuffRegister(g_BalanceNamesAllianceHP, {
+    { g_AllianceHPX15Modifier },
+})
+g_BalanceBuffRegister(g_BalanceNamesCelestialArmybreakerDamageDown, {
+    { g_CelestialArmybreakerDamageX035Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesSovietBomber, {
     { "AttributeModifier_JapanAntiVehicleVehicleTech3RushAttack", 9999 },

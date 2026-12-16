@@ -318,6 +318,9 @@ index = index + 1 ;
 UNITLIST [index] = "SovietPineElectronicRadarTruck"
 index = index + 1 ;
 step6= index-1
+-- 将军刽子手（战役单位，需地图预设）：独立回收计数槽，不进入 step1..step6 常规出兵批次。
+UNITLIST [index] = "JapanMechaKing"
+index = index + 1 ;
 unitcountmax = index-1
 -----------------------------------------
 for playindex = 1 , 8 , 1 do

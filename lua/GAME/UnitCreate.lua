@@ -683,6 +683,19 @@ g_KamikazeBonzaiEnemyRange = 300
 g_AutoAbilityTargetCheckInterval = 3
 g_ArmybreakerAutoAbilityInterval = 15 * 10
 
+-- 白虎「虎啸六合」/ 金甲「裂云破阵势」：有攻击目标时，把地点技能放到目标位置。
+-- 地点技能用 waypoint 下发；n53/n54/n61/n62 是当前 44 图里未使用的 waypoint。
+g_WhiteTigerAutoCommand = "Command_ActivateCelestialQuantumBreakSpecialPower"
+g_WhiteTigerAutoPower = "SpecialPower_CelestialQuantumBreak"
+g_WhiteTigerAutoWaypoint = {}
+g_WhiteTigerAutoWaypoint[7] = "n53"
+g_WhiteTigerAutoWaypoint[8] = "n54"
+g_ArmybreakerAutoDebuffCommand = "Command_CelestialAVVT4ResistDebuff"
+g_ArmybreakerAutoDebuffPower = "SpecialPower_CelestialAVVT4ResistDebuff"
+g_ArmybreakerAutoDebuffWaypoint = {}
+g_ArmybreakerAutoDebuffWaypoint[7] = "n61"
+g_ArmybreakerAutoDebuffWaypoint[8] = "n62"
+
 -- TargetChooser 负责筛选、距离排序和目标死亡后的重选。
 -- 此处不再做范围搜索，只读取单位已有目标并尝试触发技能。
 function TrackJapanKamikazeAutoBonzai(id)
@@ -731,11 +744,18 @@ function TrackCelestialArmybreakerAutoCharge(id, unitReferenceName)
     )
 end
 
+-- 有当前攻击目标且技能冷却已好时，把「指定地点」技能放到目标位置。
+-- 每 3 帧把专用 waypoint 移到目标脚下，再对单位下发 AT_WAYPOINT 指令。
 function CelestialArmybreakerBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
     if not IsAutoChessAIPlayer(ownerPlayerName) then
         return
     end
-    SchedulerModule.delay_call(function(id)
+    local sideIndex = 7
+    if ownerPlayerName == "PlyrCreeps" then
+        sideIndex = 8
+    end
+    local autoDebuffWaypoint = g_ArmybreakerAutoDebuffWaypoint[sideIndex]
+    SchedulerModule.delay_call(function(id, waypointName)
         if ObjectIsAlive(id) then
             local unit = GetObjectById(id)
             ObjectSetCustomTargetChooserData(unit, {
@@ -751,9 +771,12 @@ function CelestialArmybreakerBorn(createdObjId, createdObjInstanceId, ownerPlaye
             ObjectSetTargetChooserNextAutoAcquireDelay(unit, 0)
             local unitReferenceName = "ArmybreakerAutoFUnit_" .. id
             ExecuteAction("SET_UNIT_REFERENCE", unitReferenceName, unit)
+            TrackCelestialAutoLocationAbility(id, unitReferenceName,
+                g_ArmybreakerAutoDebuffCommand,
+                g_ArmybreakerAutoDebuffPower, waypointName)
             TrackCelestialArmybreakerAutoCharge(id, unitReferenceName)
         end
-    end, 1, {createdObjId})
+    end, 1, {createdObjId, autoDebuffWaypoint})
 end
 
 function NatashaPriorityTargetChooserBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
@@ -841,6 +864,7 @@ g_FarthestNoChaseFilterByInstanceId = {
     [FastHash("PrismTank")] = g_FilterOptimizedGroundEnemy,
     [FastHash("AlliedPrismTank_Enhanced")] = g_FilterOptimizedGroundEnemy,
     [FastHash("JapanMechaX")] = g_FilterOptimizedGroundEnemy,
+    [FastHash("JapanKingOniXMecha_Enhanced")] = g_FilterOptimizedGroundEnemy,
     [FastHash("AlliedAntiVehicleVehicleTech1")] = g_FilterOptimizedGroundEnemy,
     [FastHash("AlliedAntiVehicleVehicleTech1_Enhanced")] = g_FilterOptimizedGroundEnemy,
     [FastHash("CelestialHeavyAntiAirVehicleTech3")] = g_FilterOptimizedGroundEnemy,
@@ -889,6 +913,50 @@ function PrioritySiegeTargetChooserBorn(createdObjId, createdObjInstanceId, owne
             end
         end
     end, 1, {createdObjId, playindex})
+end
+
+g_WhiteTigerAutoQuantumBreakBorn = function(createdObjId, createdObjInstanceId, ownerPlayerName)
+    PrioritySiegeTargetChooserBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if not IsAutoChessAIPlayer(ownerPlayerName) then
+        return
+    end
+    local sideIndex = 7
+    if ownerPlayerName == "PlyrCreeps" then
+        sideIndex = 8
+    end
+    local referenceName = "WhiteTigerAutoFUnit_" .. createdObjId
+    local waypointName = g_WhiteTigerAutoWaypoint[sideIndex]
+    SchedulerModule.delay_call(function(id, refName, wpName)
+        if ObjectIsAlive(id) then
+            local unit = GetObjectById(id)
+            if unit ~= nil then
+                ExecuteAction("SET_UNIT_REFERENCE", refName, unit)
+                TrackWhiteTigerAutoQuantumBreak(id, refName,
+                    g_WhiteTigerAutoCommand,
+                    g_WhiteTigerAutoPower, wpName)
+            end
+        end
+    end, 1, {createdObjId, referenceName, waypointName})
+end
+
+g_MechaXAutoFBorn = function(createdObjId, createdObjInstanceId, ownerPlayerName)
+    FarthestTargetChooserBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if not IsAutoChessAIPlayer(ownerPlayerName) then
+        return
+    end
+    local waypointName = "sd61"
+    if ownerPlayerName == "PlyrCreeps" then
+        waypointName = "sd62"
+    end
+    local referenceName = "MechaXAutoF_" .. createdObjId
+    SchedulerModule.delay_call(function(id, refName, wpName)
+        if ObjectIsAlive(id) then
+            ExecuteAction("SET_UNIT_REFERENCE", refName, GetObjectById(id))
+            TrackCelestialAutoLocationAbility(id, refName,
+                "Command_TriggerMechaXMissileStrike",
+                "SpecialPower_TriggerMechaXMissileStrike", wpName)
+        end
+    end, 1, {createdObjId, referenceName, waypointName})
 end
 
 g_AirHunterTargetByUnitId = g_AirHunterTargetByUnitId or {}
@@ -1076,7 +1144,15 @@ g_UnitCreateEventFunc[FastHash("JapanMissileMechaAdvanced_Enhanced")] = JapanAIA
 -- 配置坦克统一在射程内优先选择最远目标。
 g_UnitCreateEventFunc[FastHash("PrismTank")] = FarthestTargetChooserBorn
 g_UnitCreateEventFunc[FastHash("AlliedPrismTank_Enhanced")] = FarthestTargetChooserBorn
-g_UnitCreateEventFunc[FastHash("JapanMechaX")] = FarthestTargetChooserBorn
+g_UnitCreateEventFunc[FastHash("JapanMechaX")] = g_MechaXAutoFBorn
+g_UnitCreateEventFunc[FastHash("JapanKingOniXMecha_Enhanced")] = g_MechaXAutoFBorn
+-- 动员兵：出生事件基础生命 ×1.5。
+RegisterUnitCreateCallback("SovietAntiInfantryInfantry", SovietConscriptHealthX15Born)
+-- 鬼王X（含 JapanKingOniXMecha_Enhanced）：出生事件基础伤害 ×0.85。
+RegisterUnitCreateCallback("JapanMechaX", JapanMechaXDamageX085Born)
+RegisterUnitCreateCallback("JapanKingOniXMecha_Enhanced", JapanMechaXDamageX085Born)
+RegisterUnitCreateCallback("JapanMechaKing", JapanMechaKingNoCollisionBorn)
+RegisterUnitCreateCallback("AlliedFutureTank", function(a,b,c) g_FutureTankAutoLaserBorn(a,b,c) end)
 g_UnitCreateEventFunc[FastHash("CelestialHeavyAntiAirVehicleTech3")] = FarthestTargetChooserBorn
 g_UnitCreateEventFunc[FastHash("CelestialAntiVehicleVehicleTech3_EMC")] = FarthestTargetChooserBorn
 g_UnitCreateEventFunc[FastHash("CelestialAntiAirVehicleTech3")] = FarthestTargetChooserBorn
@@ -1116,8 +1192,9 @@ function ScatterShellFormBorn(createdObjId, createdObjInstanceId, ownerPlayerNam
 end
 
 -- 阵营攻城车与箱子炮车（郁金香、菊花）叠加 坦克 > 步兵 > 建筑 的优先级。
-g_UnitCreateEventFunc[FastHash("CelestialAntiStructureVehicle")] = PrioritySiegeTargetChooserBorn
-g_UnitCreateEventFunc[FastHash("CelestialAntiStructureVehicle_Enhanced")] = PrioritySiegeTargetChooserBorn
+-- 白虎在 PrioritySiege 的基础上，额外挂「有目标就把虎啸六合放到目标位置」。
+g_UnitCreateEventFunc[FastHash("CelestialAntiStructureVehicle")] = g_WhiteTigerAutoQuantumBreakBorn
+g_UnitCreateEventFunc[FastHash("CelestialAntiStructureVehicle_Enhanced")] = g_WhiteTigerAutoQuantumBreakBorn
 g_UnitCreateEventFunc[FastHash("SovietAntiStructureVehicle")] =
     { PrioritySiegeTargetChooserBorn, ScatterShellFormBorn }
 g_UnitCreateEventFunc[FastHash("SovietAntiStructureVehicle_Enhanced")] =

@@ -223,6 +223,19 @@ HextechRune.RunePool = {
         -- 摇光是 UNITLIST 槽 103（飞机段），按纯空军算：禁空军时这张符文不入池。
         RequiresType = "aircraft",
         Icon = "Button_CelestialAdvancedAircraftTech4" },
+    -- 将军刽子手（银）：赠一个将军刽子手，可重复；和变形重组器一样第一次正式选择不发。
+    { Id = "gold_general_executioner", Rarity = 3,
+        NameKey = "hextech.rune.general_executioner.name",
+        DescKey = "hextech.rune.general_executioner.desc",
+        Effect = "grant_mecha_king", RequiresType = "vehicle",
+        ExcludeOnFirstFormalSelection = true,
+        Icon = "Button_JapanMechaKing" },
+    -- 虎啸六合（金，唯一）：按符文拥有者 UNITLIST 的白虎数量，每回合共享 F 次数。
+    { Id = "gold_white_tiger_roar", Rarity = 2,
+        NameKey = "hextech.rune.white_tiger_roar.name",
+        DescKey = "hextech.rune.white_tiger_roar.desc",
+        Effect = "white_tiger_roar", RequiredFaction = 4, RequiresType = "vehicle",
+        Icon = "CelestialQuantumBreak" },
     { Id = "gold_oil_king", Rarity = 2, NameKey = "hextech.rune.oil_king.name",
         DescKey = "hextech.rune.oil_king.desc", Effect = "oil_king",
         Icon = "Button_PlayerPower_FreeTrade" },
@@ -488,7 +501,8 @@ HextechRune.RunePool = {
     { Id = "prismatic_sea_overlord", Rarity = 1,
         NameKey = "hextech.rune.sea_overlord.name",
         DescKey = "hextech.rune.sea_overlord.desc", Effect = "grant_olympus_carrier",
-        RequiresSea = true, Icon = "Button_AlliedGaintAircraftCarrier" },
+        RequiresSea = true, ExcludeOnFirstFormalSelection = true,
+        Icon = "Button_AlliedGaintAircraftCarrier" },
     { Id = "prismatic_dongfeng_express", Rarity = 1,
         NameKey = "hextech.rune.dongfeng_express.name",
         DescKey = "hextech.rune.dongfeng_express.desc",
@@ -511,7 +525,7 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.goliath.name",
         DescKey = "hextech.rune.goliath.desc",
         Effect = "goliath", NeedsUnitType = true,
-        Icon = "Button_JapanMechaKing" },
+        Icon = "Button_CelestialAntiVehicleVehicleTech4" },
     { Id = "prismatic_back_to_basics", Rarity = 1,
         NameKey = "hextech.rune.back_to_basics.name",
         DescKey = "hextech.rune.back_to_basics.desc",
@@ -628,6 +642,7 @@ HextechRune.NonRepeatableRuneIds = {
     silver_battle_fortress = true,
     -- 元神互锁：同步组只有一组，第二份没有额外作用，故唯一。
     gold_soul_interlock = true,
+    gold_white_tiger_roar = true,
     -- 烧福瑞：队友各持一份按 25/50/75% 叠加，同一名玩家第二份不再加档。
     gold_burn_furry = true,
     -- 生异形 / 钓鱼佬 / 火箭飞行兵（原樱落）：与烧福瑞同口径，队友各持一份按 25/50/75% 叠加，第二份不再加档。
@@ -1572,10 +1587,12 @@ function HextechRune:GetRuneDescription(rune, playerIndex)
     return desc
 end
 
--- 神圣干预与时间裂隙共用：份数 → 文案里的名义秒数（1/2/3 份 = 3/4.5/6 秒）。
--- 实际帧数各自按「基础 45 帧 + 每份 23 帧」向上取整（45/68/91 帧），文案只写名义值。
-function HextechRune:GetRuneBuffDurationText(copies)
-    local seconds = 3 + 1.5 * (copies - 1)
+-- 份数 → 文案里的名义秒数。默认口径是神圣干预：基础 3 秒、每多一份 +1.5 秒；
+-- 时间裂隙单独传基础 4 秒、每多一份 +2 秒（1/2/3 份 = 4/6/8 秒）。
+function HextechRune:GetRuneBuffDurationText(copies, baseSeconds, perCopySeconds)
+    baseSeconds = baseSeconds or 3
+    perCopySeconds = perCopySeconds or 1.5
+    local seconds = baseSeconds + perCopySeconds * (copies - 1)
     if seconds == floor(seconds) then
         return format("%d", seconds)
     end
@@ -1673,4 +1690,3 @@ function HextechRune:GetRuneTitleFontSize(rune, cardSize)
     end
     return result
 end
-

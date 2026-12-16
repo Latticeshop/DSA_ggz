@@ -187,6 +187,7 @@ function LandArmySpawn()
     UNITSPST (1,step1,INFANTSP,INFANTTEAM,INFANTATTACK,INFANTSPCH)
     SpawnLightVehicleBatch(UNITSPST)
     UNITSPST (step2+1,step3,HEAVYVEHSP,HEAVYVEHTEAM,HEAVYVEHATTACK,HEAVYVEHSPCH)
+    SpawnJapanMechaKingDirect()
 
     SpawnLandUnit()
 
@@ -218,4 +219,259 @@ function LandArmySpawn()
     exEnableWBScript('PlyrCreeps/ATTACKSHIP__8')
     exEnableWBScript('BUFFACTONCE')
     exEnableWBScript('ShrinkMode_Trigger')
+end
+
+-- 将军刽子手不进常规迅雷车装载，按 UNITCOUNT 在重装出生点坐标直接 CREATE_OBJECT 登场。
+function SpawnJapanMechaKingDirect()
+    if g_UnitNameToUnitIndex == nil or UNITCOUNT == nil then
+        return
+    end
+    local kingIndex = g_UnitNameToUnitIndex["JapanMechaKing"]
+    if kingIndex == nil or BanModeSpawnCount(kingIndex, 1) == 0 then
+        return
+    end
+    for sideIndex = 7, 8, 1 do
+        local seats = g_SideSeatsOf(sideIndex)
+        local points = HEAVYVEHSP[sideIndex]
+        local teams = HEAVYVEHATTACK[sideIndex]
+        if seats ~= nil and points ~= nil and teams ~= nil then
+            local spindex = 1
+            local angle = "0"
+            if sideIndex == 8 then
+                angle = "180"
+            end
+            for seatPos = 1, getn(seats), 1 do
+                local seat = seats[seatPos]
+                local count = UNITCOUNT[seat][kingIndex] or 0
+                for i = 1, count, 1 do
+                    g_SpawnUnitAtPoint(HEAVYVEHSP, sideIndex, HEAVYVEHATTACK,
+                        spindex, "JapanMechaKing", angle)
+                    if spindex < 6 then
+                        spindex = spindex + 1
+                    else
+                        spindex = 1
+                    end
+                end
+            end
+        end
+    end
+end
+
+g_ReinforceClearArmyFilter = g_ReinforceClearArmyFilter or nil
+
+-- 补充军队改为「救场」：先清掉本方剩余作战单位（保留守护神、技能召唤单位和 MCV），再刷新整批。
+function g_ClearReinforceArmy(sideIndex)
+    if g_ReinforceClearArmyFilter == nil then
+        g_ReinforceClearArmyFilter = CreateObjectFilter({
+            Rule = "ANY",
+            Relationship = "SAME_PLAYER",
+            Include = "SELECTABLE",
+            Exclude = "STRUCTURE",
+            ExcludeThing = g_CollectTargetNames({ "MCV" }),
+        })
+    end
+    local units, count = g_SideFindObjects(sideIndex, nil, g_ReinforceClearArmyFilter)
+    if units == nil then
+        return
+    end
+    for i = 1, count, 1 do
+        local unit = units[i]
+        if unit ~= nil and ObjectIsAlive(unit) then
+            local objectId = ObjectGetId(unit)
+            local keep = false
+            if g_IsPresetGuardianUnitId ~= nil and g_IsPresetGuardianUnitId(objectId) then
+                keep = true
+            end
+            if not keep and IsSkillSummonedUnitId ~= nil and IsSkillSummonedUnitId(objectId) then
+                keep = true
+            end
+            if not keep and IsAirMarshalAircraft ~= nil and IsAirMarshalAircraft(unit) then
+                keep = true
+            end
+            if not keep then
+                ExecuteAction("NAMED_KILL", unit)
+            end
+        end
+    end
+end
+
+-- 将军刽子手用 exCreateObject 生成：依次尝试玩家队/本方 AI 重装进攻队，
+-- 以及超级要塞同款基地出生点与本方重装出生点，避免某个队伍或落点不接受巨型单位。
+function g_TrySpawnMechaKingForPlayer(playerIndex)
+    local sideIndex = 7
+    if g_SeatSideTable ~= nil and g_SeatSideTable[playerIndex] == 8 then
+        sideIndex = 8
+    end
+    local playerTeam = format("Player_%d/teamPlayer_%d", playerIndex, playerIndex)
+    local aiRoot = "PlyrCivilian"
+    if sideIndex == 8 then
+        aiRoot = "PlyrCreeps"
+    end
+    local positions = {}
+    if HextechRune ~= nil and HextechRune.GetPlayerHomeSpawnPosition ~= nil then
+        tinsert(positions, HextechRune:GetPlayerHomeSpawnPosition(playerIndex, 120, 0))
+    end
+    if HEAVYVEHSP ~= nil and HEAVYVEHSP[sideIndex] ~= nil
+        and HEAVYVEHSP[sideIndex][1] ~= nil then
+        local sx, sy, sz = ObjectGetPosition(HEAVYVEHSP[sideIndex][1])
+        if sx ~= nil then
+            tinsert(positions, { X = sx, Y = sy, Z = sz })
+        end
+    end
+    local teams = { playerTeam,
+        aiRoot .. "/HEAVYVEHATTACK1", aiRoot .. "/ATTACK",
+        aiRoot .. "/team" .. aiRoot }
+    if AI ~= nil and AI[playerIndex] == 1 then
+        -- 电脑席位的符文刽子手优先归场地 AI 攻击队，才能按 AI 单位登记存活周期。
+        teams = { aiRoot .. "/HEAVYVEHATTACK1", aiRoot .. "/ATTACK",
+            aiRoot .. "/team" .. aiRoot, playerTeam }
+    end
+    for teamIndex = 1, getn(teams), 1 do
+        for posIndex = 1, getn(positions), 1 do
+            local objectId = exCreateObject({
+                ObjectType = FastHash("JapanMechaKing"),
+                TeamName = teams[teamIndex],
+                Position = positions[posIndex],
+                Angle = 0,
+            })
+            if objectId ~= nil and objectId ~= 0 then
+                local spawned = GetObjectById(objectId)
+                if spawned ~= nil then
+                    ExecuteAction("UNIT_CHANGE_OBJECT_STATUS", spawned, "NO_COLLISIONS", true)
+                    return spawned
+                end
+            end
+        end
+    end
+    -- 再兜底一次 0.936 商店的带脚本名生成（可能 exCreateObject 不接受该模板）。
+    g_MechaKingSpawnSerial = (g_MechaKingSpawnSerial or 0) + 1
+    for teamIndex = 1, getn(teams), 1 do
+        for posIndex = 1, getn(positions), 1 do
+            local referenceName = "MechaKingSpawn_" .. playerIndex .. "_"
+                .. g_MechaKingSpawnSerial .. "_" .. teamIndex .. "_" .. posIndex
+            ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", referenceName,
+                "JapanMechaKing", teams[teamIndex], positions[posIndex], 0)
+            local spawned = GetObjectByScriptName(referenceName)
+            if spawned ~= nil then
+                ExecuteAction("UNIT_CHANGE_OBJECT_STATUS", spawned, "NO_COLLISIONS", true)
+                return spawned
+            end
+        end
+    end
+    return nil
+end
+
+function TrackCelestialAutoLocationAbility(id, unitReferenceName, commandName,
+    powerName, waypointName)
+    if not ObjectIsAlive(id) then
+        return
+    end
+    local unit = GetObjectById(id)
+    local target = ObjectGetTarget(unit)
+    local protocolKey = nil
+    if powerName == "SpecialPower_CelestialAVVT4ResistDebuff" then
+        protocolKey = "armybreaker"
+    elseif powerName == "SpecialPower_TriggerMechaXMissileStrike" then
+        protocolKey = "mechax"
+    end
+    if target ~= nil and ObjectIsAlive(target)
+        and (protocolKey == nil or (g_AIHasUnitProtocol ~= nil
+            and g_AIHasUnitProtocol(unit, protocolKey))) then
+        local countdown = 0
+        if exObjectGetSpecialCountDownFrame ~= nil then
+            countdown = exObjectGetSpecialCountDownFrame(ObjectGetId(unit), powerName)
+            if countdown == nil then
+                countdown = 0
+            end
+        end
+        if countdown <= 0 then
+            local x, y, z = ObjectGetPosition(target)
+            exWaypointSetPos(waypointName, floor(x), floor(y), floor(z))
+            ExecuteAction("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT",
+                unitReferenceName, commandName, waypointName)
+        end
+    end
+    SchedulerModule.delay_call(
+        TrackCelestialAutoLocationAbility,
+        g_AutoAbilityTargetCheckInterval,
+        {id, unitReferenceName, commandName, powerName, waypointName}
+    )
+end
+
+-- 毕方、朱雀、双刃（含双刃衍生）地面索敌：
+-- 400 范围内选择最近的陆地目标；当前目标失效或超出 400 时清掉并重新指派最近目标。
+NearestGroundAircraftFilter = nil
+function NearestGroundAircraftMICROCONTROL()
+    if NearestGroundAircraftFilter == nil then
+        NearestGroundAircraftFilter = CreateObjectFilter({
+            Rule = "ANY",
+            Relationship = "SAME_PLAYER",
+            IncludeThing = {
+                "CelestialSupportAircraft",
+                "CelestialAttackerAircraft",
+                "SovietAntiGroundAircraft",
+                "SovietAntiGroundAircraft_Enhanced",
+            },
+        })
+    end
+    for playindex = 7, 8, 1 do
+        local units, count = g_SideFindObjects(playindex, nil, NearestGroundAircraftFilter)
+        for i = 1, count, 1 do
+            local self = units[i]
+            if ObjectIsAlive(self) then
+                local x, y, z = ObjectGetPosition(self)
+                local groundTargets, groundTargetCount = g_SideFindObjects(playindex, {
+                    X = x, Y = y, Z = z, Radius = 400, DistType = "CENTER_2D"
+                }, FilterLAND)
+                local currentTarget = ObjectGetTarget(self)
+                ConfigureNearestNoChaseTargetChooser(self, g_FilterOptimizedGroundEnemy)
+                local currentGroundTargetIsValid = currentTarget ~= nil
+                    and ObjectIsAlive(currentTarget)
+                    and ObjectTestTargetObjectWithFilter(self, currentTarget,
+                        g_FilterOptimizedGroundEnemy)
+                    and ObjectsDistance2D(self, currentTarget) <= 400
+                if groundTargetCount > 0 then
+                    if not currentGroundTargetIsValid then
+                        ClearVXTarget(self)
+                        AssignVXNearestTarget(self, groundTargets, groundTargetCount)
+                    end
+                elseif currentTarget ~= nil then
+                    ClearVXTarget(self)
+                end
+            end
+        end
+    end
+end
+
+function SovietConscriptHealthX15Born(createdObjId)
+    if g_ConscriptHealthX15Modifier == nil and exAttributeModifierCreate ~= nil then
+        g_ConscriptHealthX15Modifier =
+            exAttributeModifierCreate({ HEALTH_MULT = 1.5 }, 1)
+    end
+    if g_ConscriptHealthX15Modifier ~= nil then
+        local unit = GetObjectById(createdObjId)
+        if unit ~= nil then
+            ObjectLoadAttributeModifier(unit, g_ConscriptHealthX15Modifier)
+        end
+    end
+end
+function JapanMechaXDamageX085Born(createdObjId)
+    if g_JapanMechaXDamageX085Modifier == nil and exAttributeModifierCreate ~= nil then
+        g_JapanMechaXDamageX085Modifier =
+            exAttributeModifierCreate({ DAMAGE_MULT = 0.85 }, 1)
+    end
+    if g_JapanMechaXDamageX085Modifier ~= nil then
+        local unit = GetObjectById(createdObjId)
+        if unit ~= nil then
+            ObjectLoadAttributeModifier(unit, g_JapanMechaXDamageX085Modifier)
+        end
+    end
+end
+
+-- 将军刽子手（全获取路径）：出生即为无碰撞基础单位，参考 a自走棋测试的 ShopCV_AfterSpawn。
+function JapanMechaKingNoCollisionBorn(createdObjId)
+    local unit = GetObjectById(createdObjId)
+    if unit ~= nil then
+        ExecuteAction("UNIT_CHANGE_OBJECT_STATUS", unit, "NO_COLLISIONS", true)
+    end
 end

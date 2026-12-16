@@ -190,6 +190,7 @@ HextechRune.NonProductionUnitTier = {
     CelestialDF41 = 5,                     -- 东风洲际导弹发射车
     AlliedGaintAirCraftCarrier_B = 5,      -- 奥林匹斯级航空母舰
     JapanYumiAircraftCarrier = 5,          -- 千鸟特攻母舰
+    JapanMechaKing = 5,                    -- 将军刽子手（T5 隐藏单位）
 }
 
 -- 生产别名形态默认继承来源单位的阶级，重炮纤夫按策划表比来源高一级，

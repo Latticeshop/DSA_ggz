@@ -3,7 +3,9 @@ JapanTorpedoShipSpreadMICROCONTROL ()
 -- 狂热武士由出生事件配置引擎索敌，并使用按单位的轻量技能触发器。
 AntiAirAircraftHunterMICROCONTROL ()
 JapanAntiAirVehicleTech1MICROCONTROL ()
+NearestGroundAircraftMICROCONTROL ()
 PrioritySiegeAttackMoveMICROCONTROL ()
+AlliedPacifierFavMICROCONTROL ()
 -- 轰炸机（维护者 / 伊尔 / 金乌 / 樱花回天雷）优先打陆地炮车，并按机群均分目标；
 -- 炮车清空后退化为最近目标。TGMICRO 每 3 帧跑一次：
 BomberPrioritySiegeWatchdog ()

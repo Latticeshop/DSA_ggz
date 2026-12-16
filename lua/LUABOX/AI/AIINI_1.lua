@@ -333,6 +333,7 @@ g_UnitTierAtLeastFour = {
     JapanYumiAircraftCarrier = true,
     JapanGigaFortressShip = true, JapanGigaFortressShipEgg = true,
     JapanFortressShip = true, JapanGigaFortress_Land = true,
+    JapanMechaKing = true,
 }
 
 -- 单位阶级（1..4）。顺序与 05_ultimate_creature 的 GetUltimateCreatureUnitTier 对齐：

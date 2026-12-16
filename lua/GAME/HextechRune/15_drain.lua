@@ -9,6 +9,7 @@ HextechRune.DrainCount = 10
 -- 超级要塞走独立计数槽、没有槽位，本来就不会被吸，不需要保护条目。
 HextechRune.DrainRuneGiftUnits = {
     grant_yaoguang = { { "CelestialAdvanceAircraftTech4", 1 } },
+    grant_mecha_king = { { "JapanMechaKing", 1 } },
     grant_olympus_carrier = {
         { "AlliedGaintAirCraftCarrier_B", 1 },
         { "JapanYumiAircraftCarrier", 1 },

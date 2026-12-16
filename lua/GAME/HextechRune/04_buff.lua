@@ -1283,7 +1283,8 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     grant_il_beacon = true,
     -- 工厂维护：K 键技能（18_basics_exchange.lua），不逐单位挂载。
     grant_factory_maintenance = true,
-    grant_giga_fortress = true, grant_dongfeng_express = true, safety = true,
+    grant_giga_fortress = true, grant_dongfeng_express = true, grant_mecha_king = true,
+    white_tiger_roar = true, safety = true,
     -- 兵临城下：即时赠送建筑，不逐单位挂载。
     grant_city_siege_towers = true,
     grant_shield_tower = true, grant_sakura_well = true,
@@ -1565,6 +1566,10 @@ function HextechRune:OnRuneChosen(playerIndex, rune)
         self:RefreshFactoryMaintenanceHint(playerIndex)
     elseif rune.Effect == "grant_giga_fortress" then
         self:GrantGigaFortress(playerIndex)
+    elseif rune.Effect == "grant_mecha_king" then
+        self:GrantMechaKing(playerIndex)
+    elseif rune.Effect == "white_tiger_roar" then
+        self:RefreshWhiteTigerRuneUses(g_SeatSideTable[playerIndex])
     elseif rune.Effect == "grant_dongfeng_express" then
         self:GrantDongfengExpress(playerIndex)
     elseif rune.Effect == "safety" then

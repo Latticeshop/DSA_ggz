@@ -846,6 +846,14 @@ function HextechRune:GrantYaoguang(playerIndex)
         self:GetPlayerHomeSpawnPosition(playerIndex, 120, 80), 0)
 end
 
+-- 出生点仍与超级要塞相同（偏移 120, 0）。
+function HextechRune:GrantMechaKing(playerIndex)
+    if g_TrySpawnMechaKingForPlayer == nil then
+        return
+    end
+    g_TrySpawnMechaKingForPlayer(playerIndex)
+end
+
 function HextechRune:GrantOlympusCarrier(playerIndex)
     self:MarkNextSpawnAsKnownPureDrawUnit()
     ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "",
@@ -1017,9 +1025,9 @@ g_ForgeRarityRolls = {
 g_ForgeRarityBase = { 50, 40, 10 }
 -- 1 倍经济口径；Rarity 3=白银 2=黄金 1=棱彩（与 HextechRune.RarityNames 同号）。棱彩没有移速档。
 g_ForgeStatTable = {
-    [3] = { dmg = 5, as = 5, hp = 10, spd = 10, rng = 2, armor = 4, unitTier = 2 },
-    [2] = { dmg = 10, as = 10, hp = 20, spd = 20, rng = 4, armor = 10, unitTier = 3 },
-    [1] = { dmg = 20, as = 20, hp = 40, spd = 0, rng = 10, armor = 16, unitTier = 4 },
+    [3] = { dmg = 5, as = 5, hp = 5, spd = 10, rng = 2, armor = 4, unitTier = 2 },
+    [2] = { dmg = 10, as = 10, hp = 10, spd = 20, rng = 4, armor = 10, unitTier = 3 },
+    [1] = { dmg = 20, as = 20, hp = 20, spd = 0, rng = 10, armor = 16, unitTier = 4 },
 }
 g_ForgeRarityNameKey = {
     [3] = "market.forge.name.silver",
@@ -1952,4 +1960,3 @@ function HextechRune.GrantForgeDraws(self, playerIndex, rune)
         g_ForgeShowNextInQueue(playerIndex)
     end
 end
-

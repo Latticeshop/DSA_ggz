@@ -116,7 +116,7 @@ function HextechRune:BuildFilteredPool(playerIndex, rarity)
     for i = 1, getn(self.RunePool), 1 do
         local rune = self.RunePool[i]
         local factionAllowed = self:IsRuneFactionAvailable(playerIndex, rune)
-        if rune.Rarity == rarity and factionAllowed
+        if rune.Rarity == rarity and factionAllowed and not rune.Disabled
             and (not rune.RequiresSea or BanModeIsTypeEnabled("navy") == 1)
             -- 通用兵种约束：只对某个兵种有效的符文（含 grant_* 直接生成单位的），该兵种被禁
             -- 时就不入池 —— 赠送路径不过出兵函数，漏声明会绕过整套禁用判定（见 §4.5.1）。
@@ -723,3 +723,77 @@ function HextechRune:TransferChronoRaidCooldown(fromIndex, toIndex)
     self:RefreshChronoRaidHint(toIndex)
 end
 
+-- 开发测试用：按 Id 直接取符文池里的原始模板，绕过筛池（发版前与开局测试事件一并删除）。
+function HextechRune:FindRuneById(runeId)
+    for i = 1, getn(self.RunePool), 1 do
+        if self.RunePool[i].Id == runeId then
+            return self.RunePool[i]
+        end
+    end
+    return nil
+end
+
+-- 虎啸六合：每回合按符文持有者 UNITLIST 里的白虎数量，给该阵营总计 F 次数。
+HextechRune.WhiteTigerRuneId = "gold_white_tiger_roar"
+HextechRune.WhiteTigerRemainingUses = HextechRune.WhiteTigerRemainingUses or {}
+
+function HextechRune:RefreshWhiteTigerRuneUses(sideIndex)
+    if self.WhiteTigerRemainingUses == nil then
+        self.WhiteTigerRemainingUses = {}
+    end
+    local uses = 0
+    local unitIndex = nil
+    if g_UnitNameToUnitIndex ~= nil then
+        unitIndex = g_UnitNameToUnitIndex["CelestialAntiStructureVehicle"]
+    end
+    if unitIndex ~= nil and UNITCOUNT ~= nil then
+        local sideSeats = self:GetSidePlayerRange(sideIndex)
+        for seatPos = 1, getn(sideSeats), 1 do
+            local slotIndex = sideSeats[seatPos]
+            self:EnsureRuneSlotState(slotIndex)
+            if self.PlayerSlotOwnedRuneIds[slotIndex][self.WhiteTigerRuneId] then
+                local pool = UNITCOUNT[slotIndex]
+                if pool ~= nil then
+                    uses = uses + (pool[unitIndex] or 0)
+                end
+            end
+        end
+    end
+    self.WhiteTigerRemainingUses[sideIndex] = uses
+    return uses
+end
+
+function TrackWhiteTigerAutoQuantumBreak(id, unitReferenceName, commandName,
+    powerName, waypointName)
+    if not ObjectIsAlive(id) then
+        return
+    end
+    local unit = GetObjectById(id)
+    local sideIndex = 7
+    if ObjectPlayerScriptName(unit) == "PlyrCreeps" then
+        sideIndex = 8
+    end
+    local remaining = 0
+    if HextechRune ~= nil and HextechRune.WhiteTigerRemainingUses ~= nil then
+        remaining = HextechRune.WhiteTigerRemainingUses[sideIndex] or 0
+    end
+    if remaining > 0 then
+        local target = ObjectGetTarget(unit)
+        if target ~= nil and ObjectIsAlive(target) then
+            local countdown = 0
+            if exObjectGetSpecialCountDownFrame ~= nil then
+                countdown = exObjectGetSpecialCountDownFrame(id, powerName) or 0
+            end
+            if countdown <= 0 then
+                local x, y, z = ObjectGetPosition(target)
+                exWaypointSetPos(waypointName, floor(x), floor(y), floor(z))
+                ExecuteAction("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT",
+                    unitReferenceName, commandName, waypointName)
+                HextechRune.WhiteTigerRemainingUses[sideIndex] = remaining - 1
+            end
+        end
+    end
+    SchedulerModule.delay_call(TrackWhiteTigerAutoQuantumBreak,
+        g_AutoAbilityTargetCheckInterval,
+        {id, unitReferenceName, commandName, powerName, waypointName})
+end

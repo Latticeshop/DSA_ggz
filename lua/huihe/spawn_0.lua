@@ -98,6 +98,12 @@ if not RoundLuaManager then
 
     -- 帝国「机械化组装」协议：每回合开始给持有者发一笔资金
     RoundLuaManager.CallOnEveryRoundBegin(function()
+        if g_SnapshotSpawnPointCoords ~= nil then
+            g_SnapshotSpawnPointCoords()
+        end
+        if g_GrantAIStartDefaults ~= nil then
+            g_GrantAIStartDefaults()
+        end
         if PayJapanAssemblyIncome ~= nil then
             PayJapanAssemblyIncome()
         end

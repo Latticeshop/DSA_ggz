@@ -1322,11 +1322,27 @@ function HextechRune:ConfigureIllusoryTurret(turret)
     -- 索敌与开火交给引擎默认行为：脚本出生的单位本身就会自动打人，这里不再下发 stance
 end
 
--- ===== 地图外停泊 → 融合 =====
--- 生成通道保证归属与形态，落点再单独挪一次，与 16_cryo_satellite 的钥匙基地同一套做法），
--- 等底座单位出现后再把炮台挪到它身上（融合），最后补 BUFF。
-HextechRune.IllusoryParkX = 3324.27
-HextechRune.IllusoryParkY = 8979.87
+function HextechRune:GetIllusoryParkPosition(playerIndex)
+    local sideIndex = 7
+    if self.GetPlayerSideIndex ~= nil then
+        sideIndex = self:GetPlayerSideIndex(playerIndex)
+    end
+    local anchorName = "overlord7"
+    local fallbackX, fallbackY = -472.27, 1910.38
+    if sideIndex == 8 then
+        anchorName = "overlord8"
+        fallbackX, fallbackY = 7781.51, 1938.87
+    end
+    local x, y, z = nil, nil, 0
+    local anchor = GetObjectByScriptName(anchorName)
+    if anchor ~= nil and ObjectIsAlive(anchor) then
+        x, y, z = ObjectGetPosition(anchor)
+    end
+    if x == nil then
+        x, y, z = fallbackX, fallbackY, 0
+    end
+    return { X = x, Y = y, Z = z }
+end
 
 function HextechRune:EnsureIllusoryRoundHook()
     if self.IllusoryRoundHookReady or RoundLuaManager == nil
@@ -1376,35 +1392,26 @@ function HextechRune:GetIllusoryTurretOwner(playerIndex)
     return "Player_" .. tostring(playerIndex)
 end
 
--- 在地图外生成一只炮台。返回 entry；引擎没建出来就返回 nil。
+-- 在 overlord7 / overlord8 坐标生成一只炮台（同侧可重叠）。返回 entry；引擎没建出来就返回 nil。
 function HextechRune:CreateParkedIllusoryTurret(playerIndex, turretType)
     self.IllusorySerial = (self.IllusorySerial or 0) + 1
     local name = format("HexIllusoryTurret%d", self.IllusorySerial)
     local ownerName = self:GetIllusoryTurretOwner(playerIndex)
     local teamName = ownerName .. "/team" .. ownerName
-    local parkX = self.IllusoryParkX + self.IllusorySerial * 20
-    local parkY = self.IllusoryParkY
-    -- 地图外没有航点：走该玩家自己起点的航点通道生成（归属只由 team 参数决定），再挪到图外。
-    local waypoint = "Player_" .. tostring(playerIndex) .. "_Start"
+    local parkPos = self:GetIllusoryParkPosition(playerIndex)
     -- 告知抽卡系统：这不是箱子开出来的单位。
     if self.MarkNextSpawnAsKnownPureDrawUnit ~= nil then
         self:MarkNextSpawnAsKnownPureDrawUnit()
     end
-    -- 先走航点通道（保证阵营/形态，钥匙基地同一套通道），取不到再退到坐标通道。
-    ExecuteAction("CREATE_NAMED_ON_TEAM_AT_WAYPOINT_WITH_ORIENTATION", name,
-        turretType, teamName, waypoint, 0)
+    -- 直接按坐标通道生成，落点就是当前 overlord7/8 的坐标，避免经过 Player_N_Start。
+    ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", name, turretType,
+        teamName, parkPos, 0)
     local unit = GetObjectByScriptName(name)
-    if unit == nil then
-        ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", name, turretType,
-            teamName, { X = parkX, Y = parkY, Z = 0 }, 0)
-        unit = GetObjectByScriptName(name)
-    end
     if unit == nil then
         -- 两次都没取到对象：按脚本名删掉，别留一只没入账的隐形单位在场外被算进单位池。
         ExecuteAction("NAMED_DELETE", name)
         return nil
     end
-    ObjectSetPosition(unit, parkX, parkY, 0)
     -- 一生成就当技能召唤单位登记：它跟场上的真单位同模板同一边，不登记会被席位认领当成
     -- 玩家的普通单位（抢兵种配额）。AssignNewSideBattleUnits 本来就会跳过技能召唤单位。
     if RegisterSkillSummonedUnit ~= nil then

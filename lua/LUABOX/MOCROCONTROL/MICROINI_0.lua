@@ -134,8 +134,15 @@ FilterPrioritySiegeVehicle=CreateObjectFilter({
         "JapanAntiStructureVehicle","JapanAntiStructureVehicle_Enhanced",
         "AlliedAntiStructureVehicle","AlliedAntiStructureVehicle_Enhanced",
         "SovietHeavyMortarVehicle","VUMissileAntiVehicleVehicleTech1",
-        "JapanGigaFortress_Land"
+        "JapanGigaFortress_Land",
+        "AlliedPacifierFAV","AlliedArtilleryVehicle"
     }
+})
+
+FilterAlliedPacifierFAV=CreateObjectFilter({
+    Rule="ANY",
+    Relationship="SAME_PLAYER",
+    IncludeThing = { "AlliedPacifierFAV", "AlliedArtilleryVehicle" }
 })
 
 FilterCelestialAntiAirShip=CreateObjectFilter({
@@ -585,6 +592,44 @@ function PrioritySiegeAttackMoveMICROCONTROL ()
                 -- 建筑存在时驻停；建筑消失后恢复向敌方方向攻击前进。
                 if desiredMode ~= "STRUCTURE_HOLD" then
                     ExecuteAction("ATTACK_MOVE_NAMED_UNIT_TO", siegeUnit, g_PrioritySiegeAttackWaypoint[playindex])
+                end
+            end
+        end
+    end
+end
+
+g_PacifierFavTogglePendingUntil = g_PacifierFavTogglePendingUntil or {}
+
+-- 平定者：套用炮车索敌（已加入 FilterPrioritySiegeVehicle）；
+-- 有目标时切换到火炮部署形态，没有目标时切回移动形态；切换有 45 帧冷却保护。
+function AlliedPacifierFavMICROCONTROL()
+    for playindex = 7, 8, 1 do
+        local units, count = g_SideFindObjects(playindex, nil, FilterAlliedPacifierFAV)
+        for i = 1, count, 1 do
+            local unit = units[i]
+            local unitId = ObjectGetId(unit)
+            local target = ObjectGetTarget(unit)
+            local hasTarget = false
+            if target ~= nil and ObjectIsAlive(target) then
+                hasTarget = true
+            end
+            local deployed = false
+            if EvaluateCondition("UNIT_HAS_OBJECT_STATUS", unit, "TRANSFORMATION_TOGGLE_STATE") then
+                deployed = true
+            elseif EvaluateCondition("UNIT_HAS_OBJECT_STATUS", unit, "DEPLOYED") then
+                deployed = true
+            end
+            local frame = GetFrame()
+            if deployed ~= hasTarget and frame >= (g_PacifierFavTogglePendingUntil[unitId] or 0) then
+                local countdown = 0
+                if exObjectGetSpecialCountDownFrame ~= nil then
+                    countdown = exObjectGetSpecialCountDownFrame(unitId,
+                        "SpecialPower_ToggleSiegeArtillery") or 0
+                end
+                if countdown <= 0 then
+                    ExecuteAction("NAMED_USE_COMMANDBUTTON_ABILITY", unit,
+                        "Command_ToggleAlliedPacifierFAV")
+                    g_PacifierFavTogglePendingUntil[unitId] = frame + 45
                 end
             end
         end
@@ -1281,6 +1326,12 @@ g_BomberPriorityUnitTypes = {
     "JapanInterceptorAircraft_WarfactoryWater" -- 樱花回天雷（船坞/水上形态）
 }
 
+-- 维护者系（含超时空信标形态）：没有炮车目标时回原生编队；回到本方机场范围后再入轰炸机队列。
+g_BomberVindicatorHashes = g_BomberVindicatorHashes or {}
+g_BomberVindicatorHashes[FastHash("AlliedAntiGroundAircraft")] = true
+g_BomberVindicatorHashes[FastHash("AlliedChronoBeacon_Vindicator")] = true
+g_BomberNativeReleasedByUnitId = g_BomberNativeReleasedByUnitId or {}
+
 -- 优先档：敌方陆地炮车（白虎 / V4 / 波能 / 雅典娜 / 郁金香）及其升级形态。
 -- 超级要塞大头形态与“菊花”导弹车不列进来：它们由 PrioritySiegeAttackMove 的炮车 AI 另管一档。
 g_FilterBomberPrioritySiegeVehicle = CreateObjectFilter({
@@ -1441,6 +1492,55 @@ function ReattachBomberForRearm(self, selfId)
     g_SetSideTeam(self, originalTeam)
 end
 
+function IsVindicatorBomber(unit)
+    if unit == nil then
+        return false
+    end
+    return g_BomberVindicatorHashes[ObjectGetInstanceId(unit)] == true
+end
+
+function IsBomberAtOwnAirfield(self, sideIndex)
+    if self == nil or sideIndex == nil then
+        return false
+    end
+    local airfield = nil
+    if AIRFIELD ~= nil then
+        airfield = AIRFIELD[sideIndex]
+    end
+    if airfield == nil and GetObjectByScriptName ~= nil then
+        airfield = GetObjectByScriptName("AIRFIELD" .. sideIndex)
+    end
+    if airfield == nil then
+        return false
+    end
+    local ux, uy = ObjectGetPosition(self)
+    local ax, ay = ObjectGetPosition(airfield)
+    if ux == nil or ax == nil then
+        return false
+    end
+    local radius = g_RearmZoneRadius or 500
+    local dx = ux - ax
+    local dy = uy - ay
+    return dx * dx + dy * dy <= radius * radius
+end
+
+function ReleaseVindicatorBomberToNative(self, selfId)
+    if g_BomberPrioritySiegeTargetByUnitId[selfId] ~= nil then
+        g_BomberPrioritySiegeTargetByUnitId[selfId] = nil
+        ObjectSetAssignedTarget(self, nil)
+        ConfigureBomberPriorityTargetChooser(self)
+    end
+    ReattachBomberForRearm(self, selfId)
+end
+
+function CleanupStaleBomberNativeFlags()
+    for unitId, releasedFlag in g_BomberNativeReleasedByUnitId do
+        if not ObjectIsAlive(unitId) then
+            g_BomberNativeReleasedByUnitId[unitId] = nil
+        end
+    end
+end
+
 -- 没有炮车时的保底目标：最近的可攻击地面单位（含建筑、不含空中 —— 轰炸机打不了飞机）。
 -- 候选按「侧 + 帧」缓存：引擎的敌对关系是按玩家算的，同一侧所有轰炸机的可攻击集合完全相同，
 g_BomberFallbackCache = g_BomberFallbackCache or { Frame = nil, BySide = {} }
@@ -1563,25 +1663,62 @@ function AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, sideIndex
         return
     end
     local groupSize = 0
+    local activeCount = bomberCount
     if siegeCount ~= nil and siegeCount > 0 then
-        -- ceil(bomberCount / siegeCount)：Lua 4 没有整除和 %，用 floor 加补偿。
-        groupSize = floor((bomberCount + siegeCount - 1) / siegeCount)
+        for i = 1, bomberCount, 1 do
+            local b = bombers[i]
+            local bid = ObjectGetId(b)
+            if IsVindicatorBomber(b)
+                and g_BomberNativeReleasedByUnitId[bid] == true
+                and not IsBomberAtOwnAirfield(b, sideIndex) then
+                activeCount = activeCount - 1
+            end
+        end
+        if activeCount < 1 then
+            activeCount = 1
+        end
+        -- ceil(activeCount / siegeCount)：Lua 4 没有整除和 %，用 floor 加补偿。
+        groupSize = floor((activeCount + siegeCount - 1) / siegeCount)
         if groupSize < 1 then
             groupSize = 1
         end
     end
+    local assignedIndex = 0
     for i = 1, bomberCount, 1 do
-        local target = nil
-        if groupSize > 0 then
-            local slot = floor((i - 1) / groupSize) + 1
-            if slot > siegeCount then
-                slot = siegeCount
+        local bomber = bombers[i]
+        local bomberId = ObjectGetId(bomber)
+        local isVindicator = IsVindicatorBomber(bomber)
+        local atAirfield = false
+        local released = (g_BomberNativeReleasedByUnitId[bomberId] == true)
+        if isVindicator then
+            atAirfield = IsBomberAtOwnAirfield(bomber, sideIndex)
+            if released and atAirfield then
+                g_BomberNativeReleasedByUnitId[bomberId] = nil
+                released = false
             end
-            target = sieges[slot]
         end
-        -- 索敌器的排序表每架都要有：炮车清空后原生索敌还会按「炮车优先」排序。
-        EnsureBomberPriorityTargetChooser(bombers[i])
-        UpdateBomberPrioritySiegeTarget(bombers[i], target, sideIndex)
+        if isVindicator and released then
+            -- 维护者还在原生编队里，等它回到本方机场范围（空载）再入轰炸机队列。
+        elseif isVindicator and (siegeCount == nil or siegeCount <= 0) then
+            -- 没有炮车目标：维护者回原生编队，让原生 AI 分单；离机场的等回机场再入队。
+            ReleaseVindicatorBomberToNative(bomber, bomberId)
+            if not atAirfield then
+                g_BomberNativeReleasedByUnitId[bomberId] = true
+            end
+        else
+            assignedIndex = assignedIndex + 1
+            local target = nil
+            if groupSize > 0 then
+                local slot = floor((assignedIndex - 1) / groupSize) + 1
+                if slot > siegeCount then
+                    slot = siegeCount
+                end
+                target = sieges[slot]
+            end
+            -- 索敌器的排序表每架都要有：炮车清空后原生索敌还会按「炮车优先」排序。
+            EnsureBomberPriorityTargetChooser(bomber)
+            UpdateBomberPrioritySiegeTarget(bomber, target, sideIndex)
+        end
     end
 end
 
@@ -1616,6 +1753,7 @@ function BomberPrioritySiegeMICROCONTROL()
         return
     end
     g_BomberPrioritySiegeNextScanFrame = frame + g_BomberPrioritySiegeScanIntervalFrames
+    CleanupStaleBomberNativeFlags()
     for playindex = 7, 8, 1 do
         local bombers, bomberCount = g_SideFindObjects(playindex, nil,
             g_FilterBomberPrioritySelf)
@@ -1623,4 +1761,50 @@ function BomberPrioritySiegeMICROCONTROL()
             g_FilterBomberPrioritySiegeVehicle)
         AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, playindex)
     end
+end
+
+
+-- 未来坦克X-1「暴乱光束」：对当前目标自动释放。
+function g_FutureTankAutoLaserBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if not IsAutoChessAIPlayer(ownerPlayerName) then
+        return
+    end
+    local unitReferenceName = "FutureTankAutoFUnit_" .. createdObjId
+    SchedulerModule.delay_call(function(id, refName)
+        if ObjectIsAlive(id) then
+            local unit = GetObjectById(id)
+            if unit ~= nil then
+                ExecuteAction("SET_UNIT_REFERENCE", refName, unit)
+                TrackFutureTankAutoLaser(id, refName)
+            end
+        end
+    end, 1, {createdObjId, unitReferenceName})
+end
+
+function TrackFutureTankAutoLaser(id, unitReferenceName)
+    if not ObjectIsAlive(id) then
+        return
+    end
+    local unit = GetObjectById(id)
+    local target = ObjectGetTarget(unit)
+    local nextCheckInterval = g_AutoAbilityTargetCheckInterval
+    if target ~= nil and ObjectIsAlive(target)
+        and g_AIHasUnitProtocol ~= nil and g_AIHasUnitProtocol(unit, "futuretank")
+        and EvaluateCondition("UNIT_HAS_OBJECT_STATUS", unit, "IS_FIRING_WEAPON") then
+        local countdown = 0
+        if exObjectGetSpecialCountDownFrame ~= nil then
+            countdown = exObjectGetSpecialCountDownFrame(id,
+                "SpecialPower_AlliedFutureTankLaserWeapon") or 0
+        end
+        if countdown <= 0 then
+            local targetReferenceName = "FutureTankAutoFTarget_" .. id
+            ExecuteAction("SET_UNIT_REFERENCE", targetReferenceName, target)
+            ExecuteAction("NAMED_USE_COMMANDBUTTON_ABILITY_ON_NAMED",
+                unitReferenceName, "Command_AlliedFutureTankLaserWeapon",
+                targetReferenceName)
+            nextCheckInterval = 30
+        end
+    end
+    SchedulerModule.delay_call(TrackFutureTankAutoLaser, nextCheckInterval,
+        {id, unitReferenceName})
 end

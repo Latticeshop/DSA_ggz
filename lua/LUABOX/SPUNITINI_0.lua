@@ -92,9 +92,97 @@ function g_ResolveSpawnIndex(points, sideIndex, startIndex)
     return nil
 end
 
+-- 出生点迅雷车坐标快照：开局存下每类出生点的原始坐标；迅雷车消失后直接按坐标生成，
+g_SpawnPointCoordSnapshot = g_SpawnPointCoordSnapshot or {}
+
+function g_GetSpawnPointArrayName(points)
+    if points == INFANTSP then return "INFANTSP" end
+    if points == LIGHTVEHSP then return "LIGHTVEHSP" end
+    if points == HEAVYVEHSP then return "HEAVYVEHSP" end
+    if points == AIRSP then return "AIRSP" end
+    return nil
+end
+
+function g_SnapshotSpawnPointCoords()
+    if g_SpawnPointCoordsReady then
+        return
+    end
+    if INFANTSP == nil or LIGHTVEHSP == nil or HEAVYVEHSP == nil or AIRSP == nil then
+        return
+    end
+    g_SpawnPointCoordsReady = true
+    local lists = {
+        { "INFANTSP", INFANTSP }, { "LIGHTVEHSP", LIGHTVEHSP },
+        { "HEAVYVEHSP", HEAVYVEHSP }, { "AIRSP", AIRSP },
+    }
+    for k = 1, getn(lists), 1 do
+        local name = lists[k][1]
+        local points = lists[k][2]
+        g_SpawnPointCoordSnapshot[name] = g_SpawnPointCoordSnapshot[name] or {}
+        for sideIndex = 7, 8, 1 do
+            if points[sideIndex] ~= nil then
+                local sideCoords = g_SpawnPointCoordSnapshot[name][sideIndex] or {}
+                g_SpawnPointCoordSnapshot[name][sideIndex] = sideCoords
+                for pointIndex = 1, 6, 1 do
+                    local object = points[sideIndex][pointIndex]
+                    if object ~= nil then
+                        local x, y, z = ObjectGetPosition(object)
+                        if g_SpawnPointPosOk(x, y) == 1 then
+                            sideCoords[pointIndex] = { X = x, Y = y, Z = z or 0 }
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+function g_GetStoredSpawnPoint(points, sideIndex, pointIndex)
+    local name = g_GetSpawnPointArrayName(points)
+    if name == nil or g_SpawnPointCoordSnapshot[name] == nil
+        or g_SpawnPointCoordSnapshot[name][sideIndex] == nil then
+        return nil
+    end
+    return g_SpawnPointCoordSnapshot[name][sideIndex][pointIndex]
+end
+
+function g_GetSpawnPointDirectTeams(teams)
+    if teams == INFANTTEAM then return INFANTATTACK end
+    if teams == LIGHTVEHTEAM then return LIGHTVEHATTACK end
+    if teams == HEAVYVEHTEAM then return HEAVYVEHATTACK end
+    if teams == AIRTEAM then return AIRATTACK end
+    if teams == SHIPTEAM then return SHIPTEAMATTACK end
+    return teams
+end
+
 -- teams 既可能是「[侧][点] 二级表」（陆/空各点各队），也可能是「[侧] = 队名」（舰船单队），
 -- 两种都吃。返回实际使用的点号；6 个点全坏返回 nil，调用方继续推进游标即可。
 function g_SpawnUnitAtPoint(points, sideIndex, teams, pointIndex, unitType, angle)
+    if g_SpawnPointCoordsReady ~= true and g_SnapshotSpawnPointCoords ~= nil then
+        g_SnapshotSpawnPointCoords()
+    end
+    if g_SpawnPointUsable(points, sideIndex, pointIndex) == 0 then
+        local stored = g_GetStoredSpawnPoint(points, sideIndex, pointIndex)
+        if stored ~= nil then
+            local directTeams = g_GetSpawnPointDirectTeams(teams)
+            local directTeam = directTeams
+            if directTeams ~= nil and type(directTeams) == "table" then
+                if type(directTeams[sideIndex]) == "table" then
+                    directTeam = directTeams[sideIndex][pointIndex]
+                        or directTeams[sideIndex][1]
+                else
+                    directTeam = directTeams[sideIndex]
+                end
+            end
+            if directTeam ~= nil then
+                ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "",
+                    unitType, directTeam,
+                    { X = stored.X, Y = stored.Y, Z = stored.Z },
+                    tonumber(angle) or 0)
+                return pointIndex
+            end
+        end
+    end
     local resolved = g_ResolveSpawnIndex(points, sideIndex, pointIndex)
     if resolved == nil then
         return nil
@@ -193,6 +281,4 @@ function UNITSPST_right (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
     end
     -----------------------------------------------------------
 end
-
-
 

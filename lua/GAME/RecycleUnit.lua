@@ -183,6 +183,8 @@ g_VehicleJapan = {
     {Type = "JapanAntiStructureVehicle", Image = "Button_JapanAntiStructureVehicle", Name = Localization.recycle('unit.JapanAntiStructureVehicle'), Money = 1800},
     {Type = "JapanInterceptorAircraft", Image = "Button_JapanInterceptorAircraft_sea", Name = Localization.recycle('unit.JapanInterceptorAircraft'), Money = 850},
     {Type = "JapanMechaX", Image = "Button_RedKingOni", Name = Localization.recycle('unit.JapanMechaX'), Money = 4500},
+    {Type = "JapanMechaKing", Image = "Button_JapanMechaKing", Name = "将军刽子手", Money = 6000,
+        ExcludedFromBonusPool = true},
     {Type = "JapanAntiAirVehicleTech3", Image = "Button_JapanAntiAirVehicleTech3", Name = Localization.recycle('unit.JapanAntiAirVehicleTech3'), Money = 2500},
 }
 
@@ -741,4 +743,3 @@ ButtonManager:RegisterCustomButtonHandler(function(playerName, index)
     end
     return handled
 end)
-

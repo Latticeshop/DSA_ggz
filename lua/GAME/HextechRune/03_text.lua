@@ -86,6 +86,10 @@ g_LocalizationExtraText = {
         en = "At the start of each round, convert %d％ of enemy aircraft into Rocket Angels." },
     ["hextech.rune.giga_fortress.name"] = { zh = "超级要塞", en = "Giga Fortress" },
     ["hextech.rune.giga_fortress.desc"] = { zh = "获得 1 个超级要塞核心。", en = "Gain 1 Giga Fortress Core." },
+    ["hextech.rune.general_executioner.name"] = { zh = "将军刽子手", en = "Shogun Executioner" },
+    ["hextech.rune.general_executioner.desc"] = { zh = "获得一个将军刽子手。", en = "Gain one Shogun Executioner." },
+    ["hextech.rune.white_tiger_roar.name"] = { zh = "虎啸六合", en = "White Tiger Roar" },
+    ["hextech.rune.white_tiger_roar.desc"] = { zh = "你的白虎量子重炮现在每回合会使用技能。", en = "Your White Tiger Quantum Cannons now use their ability each round." },
     ["hextech.rune.five_tiger_generals.name"] = { zh = "百虎上将", en = "Hundred Tiger Generals" },
     ["hextech.rune.five_tiger_generals.desc"] = { zh = "回合开始时，你的步兵获得一层百夫长。", en = "At the start of each round, your infantry gain a layer of Centurion." },
     ["hextech.rune.quality_transformation.name"] = { zh = "质变", en = "Quality Transformation" },
@@ -321,15 +325,13 @@ g_LocalizationExtraText = {
     ["hextech.illusory.error.no_units"] = { zh = "当前没有可选的单位，虚幻武器未生效。",
         en = "No eligible unit is available, Illusory Weapon did not take effect." },
     -- 以一当二（棱彩 · 可重复获取）：随机指向一只可生产单位，效果复用虚幻武器的执行链路
-    -- （`GetIllusoryPairs` 在 17_death_triggers.lua 里把「底座 = 炮台 = 该单位」配成一对）。
     ["hextech.rune.one_equals_two.name"] = { zh = "以一当二", en = "One as Two" },
-    -- 2026-12：改成选中后弹单位卡让玩家自己挑（与虚幻武器同一套流程），单位名进括号。
     ["hextech.rune.one_equals_two.desc"] =
         { zh = "你该单位的武器翻倍（单位：%s)",
             en = "Your unit gains a second copy of its weapon (unit: %s)." },
     ["hextech.rune.one_equals_two.desc_pending"] =
-        { zh = "选中后由你指定一个单位，使其武器翻倍。",
-            en = "After taking it, choose a unit to gain a second copy of its weapon." },
+        { zh = "选择一个单位，使其武器翻倍",
+            en = "Choose a unit to double its weapon." },
     ["hextech.one_equals_two.hint"] = { zh = "请选择单位。", en = "Choose a unit." },
     ["hextech.one_equals_two.card"] =
         { zh = "选择它作为受益单位。", en = "Choose it as the unit that benefits." },

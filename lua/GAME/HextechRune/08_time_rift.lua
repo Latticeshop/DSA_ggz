@@ -3,12 +3,12 @@
 HextechRune = HextechRune or {}
 
 HextechRune.TimeRiftRuneId = "prismatic_time_rift"
--- 15 帧 = 1 秒：29 秒 = 435 帧，3 秒 = 45 帧。
+-- 15 帧 = 1 秒：29 秒 = 435 帧，4 秒 = 60 帧。
 HextechRune.TimeRiftInterval = 435
--- 基础时停 45 帧（3 秒）；同阵营每多一份增加基础时长的一半，
--- 22.5 帧向上取 23 帧（与神圣干预同一口径），1/2/3 份 = 45/68/91 帧。
-HextechRune.TimeRiftBaseDuration = 45
-HextechRune.TimeRiftExtraDurationPerCopy = 23
+-- 基础时停 60 帧（4 秒）；同阵营每多一份增加基础时长的一半（30 帧 = 2 秒），
+-- 1/2/3 份 = 60/90/120 帧，即 4/6/8 秒。
+HextechRune.TimeRiftBaseDuration = 60
+HextechRune.TimeRiftExtraDurationPerCopy = 30
 HextechRune.TimeRiftSchedulerId = HextechRune.TimeRiftSchedulerId or nil
 HextechRune.TimeRiftRefPrefix = "HextechTimeRift_"
 HextechRune.TimeRiftSound = "ALL_Chronorift_OnOffMS"
@@ -83,10 +83,10 @@ function HextechRune:ApplyTimeRiftPulse(sourceName)
     self:ApplyTimeRiftToSide(8)
 end
 
--- 详情文案展示的时停时长：按“这份符文到手后”的本方份数换算（1/2/3 份 = 3/4.5/6 秒）。
+-- 详情文案展示的时停时长：按“这份符文到手后”的本方份数换算（1/2/3 份 = 4/6/8 秒）。
 function HextechRune:GetTimeRiftDisplaySeconds(playerIndex)
     return self:GetRuneBuffDurationText(self:GetRuneDisplayCopyCount(playerIndex,
-        self.TimeRiftRuneId))
+        self.TimeRiftRuneId), 4, 2)
 end
 
 function HextechRune:EnsureTimeRiftScheduler()
