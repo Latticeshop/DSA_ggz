@@ -653,6 +653,25 @@ for i = 1, getn(g_TargetGroupNames.PresetGuardian), 1 do
     end
 end
 
+-- 后续 GetIllusoryParkPosition 只读这份快照，缺快照才落到自己的静态坐标兜底。
+g_TowerGuardianParkAnchorNames = { "overlord7", "overlord8" }
+g_TowerGuardianPresetPositions = g_TowerGuardianPresetPositions or {}
+if not g_TowerGuardianPresetPositionsCaptured then
+    g_TowerGuardianPresetPositionsCaptured = true
+    for i = 1, getn(g_TowerGuardianParkAnchorNames), 1 do
+        local anchorName = g_TowerGuardianParkAnchorNames[i]
+        local anchor = GetObjectByScriptName(anchorName)
+        if anchor ~= nil and ObjectIsAlive(anchor) then
+            local x, y, z = ObjectGetPosition(anchor)
+            if x ~= nil and y ~= nil then
+                g_TowerGuardianPresetPositions[anchorName] = {
+                    X = x, Y = y, Z = z or 0,
+                }
+            end
+        end
+    end
+end
+
 -- 开局到第一回合之间先取消其移动命令并钉住，只禁止移动、允许转向；玩家通过符文生成的
 -- JapanMechaKing 叫 MechaKingSpawn_*，不在此名单里，仍可正常行动。
 for i = 1, getn(g_PinnedPresetGuardianNames), 1 do

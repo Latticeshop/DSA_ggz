@@ -1333,15 +1333,15 @@ function HextechRune:GetIllusoryParkPosition(playerIndex)
         anchorName = "overlord8"
         fallbackX, fallbackY = 7781.51, 1938.87
     end
-    local x, y, z = nil, nil, 0
-    local anchor = GetObjectByScriptName(anchorName)
-    if anchor ~= nil and ObjectIsAlive(anchor) then
-        x, y, z = ObjectGetPosition(anchor)
+    -- 只读加载期快照，不再查当前同名对象：第一回合删除展示体后没有锚点；
+    local snapshot = nil
+    if g_TowerGuardianPresetPositions ~= nil then
+        snapshot = g_TowerGuardianPresetPositions[anchorName]
     end
-    if x == nil then
-        x, y, z = fallbackX, fallbackY, 0
+    if snapshot ~= nil then
+        return { X = snapshot.X, Y = snapshot.Y, Z = snapshot.Z or 0 }
     end
-    return { X = x, Y = y, Z = z }
+    return { X = fallbackX, Y = fallbackY, Z = 0 }
 end
 
 function HextechRune:EnsureIllusoryRoundHook()
@@ -1392,7 +1392,7 @@ function HextechRune:GetIllusoryTurretOwner(playerIndex)
     return "Player_" .. tostring(playerIndex)
 end
 
--- 在 overlord7 / overlord8 坐标生成一只炮台（同侧可重叠）。返回 entry；引擎没建出来就返回 nil。
+-- 在 overlord7 / overlord8 的加载期快照坐标生成一只炮台（同侧可重叠）。返回 entry；引擎没建出来就返回 nil。
 function HextechRune:CreateParkedIllusoryTurret(playerIndex, turretType)
     self.IllusorySerial = (self.IllusorySerial or 0) + 1
     local name = format("HexIllusoryTurret%d", self.IllusorySerial)
@@ -1403,7 +1403,7 @@ function HextechRune:CreateParkedIllusoryTurret(playerIndex, turretType)
     if self.MarkNextSpawnAsKnownPureDrawUnit ~= nil then
         self:MarkNextSpawnAsKnownPureDrawUnit()
     end
-    -- 直接按坐标通道生成，落点就是当前 overlord7/8 的坐标，避免经过 Player_N_Start。
+    -- 直接按坐标通道生成，落点是加载期快照的 overlord7/8 原始坐标，避免经过 Player_N_Start。
     ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", name, turretType,
         teamName, parkPos, 0)
     local unit = GetObjectByScriptName(name)

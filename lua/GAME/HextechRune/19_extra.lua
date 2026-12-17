@@ -723,16 +723,6 @@ function HextechRune:TransferChronoRaidCooldown(fromIndex, toIndex)
     self:RefreshChronoRaidHint(toIndex)
 end
 
--- 开发测试用：按 Id 直接取符文池里的原始模板，绕过筛池（发版前与开局测试事件一并删除）。
-function HextechRune:FindRuneById(runeId)
-    for i = 1, getn(self.RunePool), 1 do
-        if self.RunePool[i].Id == runeId then
-            return self.RunePool[i]
-        end
-    end
-    return nil
-end
-
 -- 虎啸六合：每回合按符文持有者 UNITLIST 里的白虎数量，给该阵营总计 F 次数。
 HextechRune.WhiteTigerRuneId = "gold_white_tiger_roar"
 HextechRune.WhiteTigerRemainingUses = HextechRune.WhiteTigerRemainingUses or {}
