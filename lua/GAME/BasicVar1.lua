@@ -409,10 +409,12 @@ g_TargetGroupNames.AIAnchorMCV = { "AlliedMCV" }
 -- 夜莺：旧代码按特殊释放载体特例排除，保持原口径。
 g_TargetGroupNames.Nightingale = { "AlliedNightinaleHelicopter" }
 
--- 六个预设守护神：塔掉落后召唤，脚本名固定（4 个塔守护者 + 2 个海塔守卫）。
+-- 预设守护神名单（共八名）：4 个塔守护者 + 2 个海塔守卫，另加两个战役单位预设
+-- JapanMechaKing7/8（不作塔守护神，先定身、第一回合删除）。
 g_TargetGroupNames.PresetGuardian = {
     "overlord7", "overlord8", "t533", "t534",
     "Sea3ProtectShip7", "Sea3ProtectShip8",
+    "JapanMechaKing7", "JapanMechaKing8",
 }
 
 g_TargetGroupNames.GuardianFormTemplate = {
@@ -584,6 +586,14 @@ g_TowerDestroyProgress = 0;
 
 -- 守护者系统必须在开局初始化。塔毁触发器不能依赖延迟启用的回合清场脚本。
 g_TowerGuardianUnitIds = g_TowerGuardianUnitIds or {}
+-- 地编原始展示体的对象 id。塔毁后 SpawnTowerGuardian 生成的守护神不在表里，
+g_TowerGuardianDisplayIds = g_TowerGuardianDisplayIds or {}
+g_FirstRoundGuardianDeleteNames = {
+    "JapanMechaKing7", "JapanMechaKing8", "overlord7", "overlord8",
+}
+g_PinnedPresetGuardianNames = {
+    "JapanMechaKing7", "JapanMechaKing8",
+}
 
 function RegisterTowerGuardian(unit)
     if ObjectIsAlive(unit) then
@@ -598,11 +608,15 @@ end
 -- 删掉/换掉守护者前必须解除登记：引擎会复用对象 id，留下的 id 会让新单位被当成守护者，
 function UnregisterTowerGuardian(unit)
     if unit ~= nil and g_TowerGuardianUnitIds ~= nil then
-        g_TowerGuardianUnitIds[ObjectGetId(unit)] = nil
+        local objectId = ObjectGetId(unit)
+        g_TowerGuardianUnitIds[objectId] = nil
+        if g_TowerGuardianDisplayIds ~= nil then
+            g_TowerGuardianDisplayIds[objectId] = nil
+        end
     end
 end
 
--- 六个预设守护神统一判定：先查动态登记（塔毁后召唤的），再按固定脚本名兜底
+-- 八个预设守护神统一判定：先查动态登记（塔毁后召唤的），再按固定脚本名兜底
 -- （塔未毁时的展示体，以及引擎回收 id 后仍按名字命中的同名单位）。
 function g_IsPresetGuardianUnitId(objectId)
     if objectId == nil then
@@ -635,6 +649,18 @@ for i = 1, getn(g_TargetGroupNames.PresetGuardian), 1 do
     local preset = GetObjectByScriptName(g_TargetGroupNames.PresetGuardian[i])
     if preset ~= nil then
         RegisterTowerGuardian(preset)
+        g_TowerGuardianDisplayIds[ObjectGetId(preset)] = true
+    end
+end
+
+-- 开局到第一回合之间先取消其移动命令并钉住，只禁止移动、允许转向；玩家通过符文生成的
+-- JapanMechaKing 叫 MechaKingSpawn_*，不在此名单里，仍可正常行动。
+for i = 1, getn(g_PinnedPresetGuardianNames), 1 do
+    local preset = GetObjectByScriptName(g_PinnedPresetGuardianNames[i])
+    if preset ~= nil and ObjectIsAlive(preset) then
+        ExecuteAction("NAMED_STOP", preset)
+        ExecuteAction("UNIT_CHANGE_OBJECT_STATUS", preset,
+            "IMMOBILE_ALLOW_ROTATE", 1)
     end
 end
 
@@ -682,6 +708,7 @@ function SpawnTowerGuardian(objectName, objectType, sourceTeam, attackTeam,
 
     local guardianId = ObjectGetId(guardian)
     RegisterTowerGuardian(guardian)
+    g_TowerGuardianDisplayIds[guardianId] = nil
     exObjectSetFixedScale(guardianId, scale)
     TextDoActionLocalized("NAMED_SHOW_INFOBOX", objectName, infoBoxText, "0", "")
 
@@ -718,6 +745,17 @@ function ReplaceTowerGuardian(objectName, objectType, sourceTeam, attackTeam,
         objectName, objectType, sourceTeam, attackTeam,
         spawnWaypoint, scale, orientation, infoBoxText, isFortress
     })
+end
+
+function g_RemoveFirstRoundGuardianDisplays()
+    for i = 1, getn(g_FirstRoundGuardianDeleteNames), 1 do
+        local unit = GetObjectByScriptName(g_FirstRoundGuardianDeleteNames[i])
+        if unit ~= nil and ObjectIsAlive(unit)
+            and g_TowerGuardianDisplayIds[ObjectGetId(unit)] then
+            UnregisterTowerGuardian(unit)
+            ExecuteAction("NAMED_DELETE", unit)
+        end
+    end
 end
 
 -- 玩家建筑无碰撞（NO_COLLISIONS）：P1~P8 名下建筑周期补状态，中间 AI（PlyrCivilian/PlyrCreeps）不算。

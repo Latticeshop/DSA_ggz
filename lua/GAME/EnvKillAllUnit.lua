@@ -48,7 +48,7 @@ function g_IsEnvKillWarnRound(level)
         and g_EnvKillModulo(level - g_EnvKillFirstRound + 1, g_EnvKillInterval) == 0
 end
 
--- 六个地编预设守护神（BasicVar1.lua 的 g_TargetGroupNames.PresetGuardian：overlord7/8、t533/t534、Sea3ProtectShip7/8）必须豁免。
+-- 八个地编预设守护神（BasicVar1.lua 的 g_TargetGroupNames.PresetGuardian：overlord7/8、t533/t534、Sea3ProtectShip7/8、JapanMechaKing7/8）必须豁免。
 function g_EnvKillIsExemptUnit(unit)
     if g_IsPresetGuardianUnit == nil then
         return true
@@ -83,6 +83,10 @@ end
 
 RoundLuaManager.CallOnEveryRoundBegin(function(list)
     local level = exCounterGetByName("lvc")
+    -- 第一回合删掉会移动的 overlord7/8 与 JapanMechaKing7/8 展示体；t533/t534 保留。
+    if level == 1 and g_RemoveFirstRoundGuardianDisplays ~= nil then
+        g_RemoveFirstRoundGuardianDisplays()
+    end
     if g_IsEnvKillWarnRound(level) then
         exAddTextToPublicBoard(Localization.get("env_kill_all_unit.warning_next_round"), 15)
     elseif g_IsEnvKillRound(level) then

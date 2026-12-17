@@ -1,5 +1,13 @@
 # 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
+> **最新状态：2026-12-17 已恢复开局测试态。** `lua/GAME/HextechRune/02_event.lua` 与
+> `lua/GAME/HextechRune/19_extra.lua` 已贴回最近一次删除前（HEAD）的测试代码：
+> `EnableOpeningRealTest = true`、`OpeningTestRounds = 1`、`OpeningTestRuneIds`、
+> `ShowOpeningTestEvent`、`OnRoundBegin` 测试分支、`FindRuneById`。
+> 当前测试名单为 `gold_white_tiger_roar`（虎啸六合）/ `prismatic_nine_words`（一言九鼎）/
+> `gold_general_executioner`（将军刽子手），第三张已经是将军刽子手符文，本次未改名单。
+> 下文「源码里已全部删净」等均为更早的发版清理记录，不是当前状态。
+>
 > **最新状态：2026-12 发版态 —— 源码里已全部删净（本轮删除，未回贴）。**
 > 删除清单（`02_event.lua` / `19_extra.lua`，用 `analysis/tools/strip_opening_test.py` 一次删完）：
 > `EnableOpeningRealTest` / `OpeningTestRounds` / `OpeningTestTriggered`（02_event 顶部开关）、

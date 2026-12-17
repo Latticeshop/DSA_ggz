@@ -371,7 +371,7 @@ function HextechRune:CreateUltimateCreature(playerIndex, rune)
     self:EnsureSeedAttackSpeedPenaltyScheduler()
 end
 
--- 六个预设守护神的判定统一在 BasicVar（g_IsPresetGuardianUnitId）。
+-- 八个预设守护神的判定统一在 BasicVar（g_IsPresetGuardianUnitId）。
 function HextechRune:IsPresetMapUnitId(objectId)
     if g_IsPresetGuardianUnitId == nil then
         return false

@@ -1006,7 +1006,7 @@ g_NoStructureBuffSkipUnitTypes = {
     ["AlliedMCV_Enhanced_Naval"] = true,
 }
 
--- 六个预设守护神（overlord7/8、t533/t534、Sea3ProtectShip7/8，按脚本名/对象 id 判）、
+-- 八个预设守护神（overlord7/8、t533/t534、Sea3ProtectShip7/8、JapanMechaKing7/8，按脚本名/对象 id 判）、
 -- 技能召唤单位（按对象 id 判）、地编锚点基地车（按模板名判）。
 function IsNoStructureBuffForbiddenTarget(unit)
     if unit == nil then

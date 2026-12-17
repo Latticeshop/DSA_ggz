@@ -841,7 +841,7 @@ function HextechRune:SpawnBurnFurryAnimal(sideIndex, x, y, z, levelCount)
         "HextechBurnFurry", x, y, z, levelCount)
 end
 
--- 任何转化符文都跳过：P[1..8] 锚点、MCV/龙船 MCV、6 个守护神、空军元帅技能召唤机。
+-- 任何转化符文都跳过：P[1..8] 锚点、MCV/龙船 MCV、8 个守护神、空军元帅技能召唤机。
 function HextechRune:IsConversionProtectedUnit(unit)
     if unit == nil then
         return true
@@ -853,7 +853,7 @@ function HextechRune:IsConversionProtectedUnit(unit)
             end
         end
     end
-    -- 6 个守护神（overlord7/8、t533/t534、Sea3ProtectShip7/8）与塔守护者。
+    -- 8 个守护神（overlord7/8、t533/t534、Sea3ProtectShip7/8、JapanMechaKing7/8）与塔守护者。
     if self:IsPresetMapUnit(unit) then
         return true
     end

@@ -343,7 +343,7 @@ function g_TrySpawnMechaKingForPlayer(playerIndex)
             end
         end
     end
-    -- 再兜底一次 0.936 商店的带脚本名生成（可能 exCreateObject 不接受该模板）。
+    -- 再兜底一次带脚本名生成（可能 exCreateObject 不接受该模板）。
     g_MechaKingSpawnSerial = (g_MechaKingSpawnSerial or 0) + 1
     for teamIndex = 1, getn(teams), 1 do
         for posIndex = 1, getn(positions), 1 do
@@ -468,7 +468,7 @@ function JapanMechaXDamageX085Born(createdObjId)
     end
 end
 
--- 将军刽子手（全获取路径）：出生即为无碰撞基础单位，参考 a自走棋测试的 ShopCV_AfterSpawn。
+-- 将军刽子手（全获取路径）：出生即为无碰撞基础单位。
 function JapanMechaKingNoCollisionBorn(createdObjId)
     local unit = GetObjectById(createdObjId)
     if unit ~= nil then

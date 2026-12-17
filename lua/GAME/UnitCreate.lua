@@ -1478,7 +1478,7 @@ function IsYaoguangBattleSideT4Unlocked(ownerPlayerName)
     return false
 end
 
--- 存活周期豁免：六个预设守护神（名单见 BasicVar 的 PresetGuardian）与技能召唤的龙船。
+-- 存活周期豁免：八个预设守护神（名单见 BasicVar 的 PresetGuardian）与技能召唤的龙船。
 function IsBattleUnitLifetimeExempt(objectId, unit)
     if unit == nil then
         return false
