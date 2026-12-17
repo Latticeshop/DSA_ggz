@@ -263,10 +263,9 @@ FilterCELESTIALDRAGONFIRE = CreateObjectFilter({
     IncludeThing = g_BalanceNamesCelestialDragonfire,
 })
 
--- 迅雷天罡（神州 T3 步兵）：伤害 ×1.75 + 射程 ×1.75（视野必须同倍率）。
+-- 迅雷天罡（神州 T3 步兵）：只保留射程 ×1.75（视野必须同倍率）；
 if not g_CelestialThunderGangModifier then
     g_CelestialThunderGangModifier = exAttributeModifierCreate({
-        DAMAGE_MULT = 1.75,
         RANGE = 1.75,
         VISION = 1.75,
     }, 1)
@@ -279,10 +278,10 @@ FilterCELESTIALTHUNDERGANG = CreateObjectFilter({
     IncludeThing = g_BalanceNamesCelestialThunderGang,
 })
 
--- 雅典娜炮（含强化/时空信标衍生）：基础伤害 ×0.75（-25%）。
-if not g_AlliedAntiStructureVehicleDamageX075Modifier then
-    g_AlliedAntiStructureVehicleDamageX075Modifier =
-        exAttributeModifierCreate({ DAMAGE_MULT = 0.75 }, 1)
+-- 雅典娜炮（含强化/时空信标衍生）：基础伤害 ×0.85（-15%）。
+if not g_AlliedAntiStructureVehicleDamageX085Modifier then
+    g_AlliedAntiStructureVehicleDamageX085Modifier =
+        exAttributeModifierCreate({ DAMAGE_MULT = 0.85 }, 1)
 end
 g_BalanceNamesAlliedAntiStructureVehicle = {
     "AlliedAntiStructureVehicle", "AlliedAntiStructureVehicle_Enhanced",
@@ -342,10 +341,10 @@ FilterAllianceHP = CreateObjectFilter({
     IncludeThing = g_BalanceNamesAllianceHP,
 })
 
--- 破军金甲（含衍生）：基础伤害 ×0.35（-65%）。
-if not g_CelestialArmybreakerDamageX035Modifier then
-    g_CelestialArmybreakerDamageX035Modifier =
-        exAttributeModifierCreate({ DAMAGE_MULT = 0.35 }, 1)
+-- 破军金甲（含衍生）：基础伤害 ×0.5（-50%）。
+if not g_CelestialArmybreakerDamageX050Modifier then
+    g_CelestialArmybreakerDamageX050Modifier =
+        exAttributeModifierCreate({ DAMAGE_MULT = 0.5 }, 1)
 end
 g_BalanceNamesCelestialArmybreakerDamageDown = {
     "CelestialAntiVehicleVehicleTech4",
@@ -522,7 +521,7 @@ g_BalanceBuffRegister(g_BalanceNamesCelestialThunderGang, {
     { g_CelestialThunderGangModifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesAlliedAntiStructureVehicle, {
-    { g_AlliedAntiStructureVehicleDamageX075Modifier },
+    { g_AlliedAntiStructureVehicleDamageX085Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesCelestialHeavyAntiAir, {
     { g_CelestialHeavyAntiAirDamageX15Modifier },
@@ -540,7 +539,7 @@ g_BalanceBuffRegister(g_BalanceNamesAllianceHP, {
     { g_AllianceHPX15Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesCelestialArmybreakerDamageDown, {
-    { g_CelestialArmybreakerDamageX035Modifier },
+    { g_CelestialArmybreakerDamageX050Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesSovietBomber, {
     { "AttributeModifier_JapanAntiVehicleVehicleTech3RushAttack", 9999 },

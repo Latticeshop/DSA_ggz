@@ -1075,7 +1075,7 @@ function HextechRune:CountIrradiatePoisoned(candidates, total)
     return count
 end
 
--- 候选扫描：引擎的 VEHICLE / HUGE_VEHICLE + 舰船 SHIP，不再做任何兵种过滤。
+-- 候选扫描：引擎的 VEHICLE / HUGE_VEHICLE + 舰船 SHIP，并显式排除 AIRCRAFT。
 HextechRune.IrradiateScanFilter = nil
 
 function HextechRune:GetIrradiateScanFilter()
@@ -1083,6 +1083,7 @@ function HextechRune:GetIrradiateScanFilter()
         self.IrradiateScanFilter = CreateObjectFilter({
             Rule = "ANY", Relationship = "SAME_PLAYER",
             Include = "VEHICLE HUGE_VEHICLE SHIP",
+            Exclude = "AIRCRAFT",
         })
     end
     return self.IrradiateScanFilter

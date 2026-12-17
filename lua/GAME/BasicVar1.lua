@@ -375,6 +375,7 @@ g_TargetGroupNames.DefenseTower = {
     "CelestialBaseDefenseAir",
     "CelestialEnergyGatlingTower",
     "AlliedHeavyArtilleryDefenseBase",
+    "SovietDualPurposeCruiseMissileTurret",  
     "SovietBaseDefenseAdvanced",
     "JapanBaseDefenseAdvanced",
 }

@@ -196,7 +196,7 @@ HextechRune.RunePool = {
             silver_factory_maintenance = true, prismatic_chrono_raid = true },
         Icon = "Button_SovietAntiGroundAttacker" },
     -- 烧福瑞：只对敌方步兵生效（禁步兵时对面没有步兵，整张下架）。
-    { Id = "gold_burn_furry", Rarity = 1,
+    { Id = "gold_burn_furry", Rarity = 2,
         NameKey = "hextech.rune.burn_furry.name",
         DescKey = "hextech.rune.burn_furry.desc",
         Effect = "burn_furry", RequiresType = "infantry",

@@ -5,7 +5,8 @@ g_TowerUnfreezeTypes = {
     "SovietBaseDefenseGround",          -- 450%：T71 / T81（上限，再加就吃不住达摩剑的一击必杀）
     "CelestialBaseDefenseAdvanced",     -- 1500%：T72 / T82；5000%：T73F / T83F（同模板两个不同百分比）
     "CelestialEnergyGatlingTower",      -- 4000%：T73 / T83
-    "AlliedHeavyArtilleryDefenseBase",  -- 7500%：T74 / T84
+    "AlliedHeavyArtilleryDefenseBase",  -- 巨炮：T74 / T84，以及 T73F / T83F
+    "SovietDualPurposeCruiseMissileTurret",  -- 礁石模板预留（当前地图未用）
     "SovietBaseDefenseAdvanced",        -- 210%：T71F / T81F；缩小模式 ShrinkMode741 / 841
     "JapanBaseDefenseAdvanced",         -- 2500%：T72F / T82F
     -- 另外两种「防御塔」模板（BasicVar1: g_TargetGroupNames.DefenseTower，九头蛇/冰天雪地按它排除）：
