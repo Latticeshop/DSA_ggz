@@ -380,7 +380,7 @@ HextechRune.RunePool = {
         RequiresPlayerMoney = 2000,
         Icon = "Button_PlayerPowerAlliedChronoAccelerate" },
     -- 来个好伙计）：之后每次摆符文候选时，随机把其中一张升一阶
-    { Id = "gold_rune_tier_lift", Rarity = 2,
+    { Id = "gold_rune_tier_lift", Rarity = 3,
         NameKey = "hextech.rune.rune_tier_lift.name",
         DescKey = "hextech.rune.rune_tier_lift.desc", Effect = "rune_tier_lift",
         Icon = "Button_SovietEngineer_small" },
@@ -1641,4 +1641,3 @@ function HextechRune:GetRuneDisplayCopyCount(playerIndex, runeId)
     end
     return copies
 end
-
