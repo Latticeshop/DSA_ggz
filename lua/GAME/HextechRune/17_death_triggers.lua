@@ -1100,6 +1100,10 @@ function HextechRune:ShowIllusoryCards(playerIndex, stage)
         exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
             Localization.get("hextech.illusory.error.no_units"), 10)
         self.IllusoryPending[playerIndex] = nil
+        -- 子选卡没有候选可发：把顺手的事留下的候选恢复出来。
+        if self.ResumeExtraPickAfterSubSelection ~= nil then
+            self:ResumeExtraPickAfterSubSelection(playerIndex)
+        end
         return false
     end
     local drawCount = self:GetRuneOptionDrawCount(playerIndex)
@@ -1198,6 +1202,9 @@ function HextechRune:HandleIllusoryCardClick(playerIndex, optionIndex)
         local rune = pending.Rune
         self.IllusoryPending[playerIndex] = nil
         if rune == nil or card.UnitTypeName == nil then
+            if self.ResumeExtraPickAfterSubSelection ~= nil then
+                self:ResumeExtraPickAfterSubSelection(playerIndex)
+            end
             return true
         end
         rune.TargetUnitType = card.UnitTypeName
@@ -1214,12 +1221,18 @@ function HextechRune:HandleIllusoryCardClick(playerIndex, optionIndex)
             self:HidePanel(playerIndex)
             self:ShowPanel(playerIndex)
         end
+        if self.ResumeExtraPickAfterSubSelection ~= nil then
+            self:ResumeExtraPickAfterSubSelection(playerIndex)
+        end
         return true
     end
     -- 第二张：炮台。落到符文实例上，然后立刻给场上已有的底座补炮台。
     local rune = pending.Rune
     self.IllusoryPending[playerIndex] = nil
     if rune == nil or pending.ChassisType == nil then
+        if self.ResumeExtraPickAfterSubSelection ~= nil then
+            self:ResumeExtraPickAfterSubSelection(playerIndex)
+        end
         return true
     end
     rune.IllusoryChassisType = pending.ChassisType
@@ -1231,6 +1244,9 @@ function HextechRune:HandleIllusoryCardClick(playerIndex, optionIndex)
     if self.PanelVisible ~= nil and self.PanelVisible[playerIndex] then
         self:HidePanel(playerIndex)
         self:ShowPanel(playerIndex)
+    end
+    if self.ResumeExtraPickAfterSubSelection ~= nil then
+        self:ResumeExtraPickAfterSubSelection(playerIndex)
     end
     return true
 end

@@ -154,8 +154,47 @@ function PureDrawSpawnCelestialOutpost(anchorName, seat)
     end
     ExecuteAction("UNIT_AFFECT_OBJECT_PANEL_FLAGS", outpost, "Indestructible", true)
     g_CelestialOutpostOwnerSeat[anchorName] = seat
+    PureDrawDisableCelestialOutpostUpgradeButton(outpost)
     return outpost
 end
+
+-- ===== 神州中继站（CelestialOutpost）的 F 升级按钮全局禁用 =====
+g_CelestialOutpostUpgradeCommand = "Command_PurchaseCelestialOutPostUpgrade"
+g_CelestialOutpostUpgradeFilter = nil
+
+function PureDrawDisableCelestialOutpostUpgradeButton(outpost)
+    if outpost == nil then
+        return
+    end
+    ExecuteAction("SET_UNIT_REFERENCE", "PureDrawCelestialOutpost", outpost)
+    ExecuteAction("DISABLE_UI_UNIT_ABILITY_BUTTON", "PureDrawCelestialOutpost",
+        g_CelestialOutpostUpgradeCommand, 1)
+end
+
+function PureDrawDisableAllCelestialOutpostUpgradeButtons()
+    if g_CelestialOutpostUpgradeFilter == nil then
+        g_CelestialOutpostUpgradeFilter = CreateObjectFilter({
+            Rule = "ANY",
+            IncludeThing = { "CelestialOutpost", "CelestialOutPost",
+                "CelestialOutpost_Enhanced", "CelestialOutPost_Enhanced" },
+        })
+    end
+    local outposts, count = ObjectFindObjects(nil, nil, g_CelestialOutpostUpgradeFilter)
+    for i = 1, count, 1 do
+        PureDrawDisableCelestialOutpostUpgradeButton(outposts[i])
+    end
+end
+
+function PureDrawCelestialOutpostUpgradeBorn(createdObjId)
+    if ObjectIsAlive(createdObjId) then
+        PureDrawDisableCelestialOutpostUpgradeButton(GetObjectById(createdObjId))
+    end
+end
+
+RegisterUnitCreateCallback("CelestialOutpost", PureDrawCelestialOutpostUpgradeBorn)
+RegisterUnitCreateCallback("CelestialOutPost", PureDrawCelestialOutpostUpgradeBorn)
+RegisterUnitCreateCallback("CelestialOutpost_Enhanced", PureDrawCelestialOutpostUpgradeBorn)
+RegisterUnitCreateCallback("CelestialOutPost_Enhanced", PureDrawCelestialOutpostUpgradeBorn)
 
 function PureDrawSpawnSideCelestialOutposts(sideIndex, seat)
     local anchors = g_CelestialOutpostAnchors[sideIndex]

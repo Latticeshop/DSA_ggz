@@ -1297,6 +1297,8 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     grant_magnetic_singularity = true, grant_time_bomb = true,
     grant_magnetic_satellite = true,
     grant_celestial_em_suppress = true, grant_celestial_laser_sweep = true,
+    grant_celestial_em_turret_drop = true, grant_celestial_lightning_troop_lv3 = true,
+    grant_allied_satellite_sweep = true, grant_soviet_orbital_refuse_rank3 = true,
     ultimate_refresh = true, quality_transformation = true, gambling_addict = true,
     -- 替换型符文（花来！/ 先进坦克 ……）不再逐张列在这里：18_basics_exchange.lua 载入时会按表自动补登记。
     prepare_backpack = true,

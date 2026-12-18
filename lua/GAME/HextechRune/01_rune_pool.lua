@@ -145,6 +145,18 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.solar_laser_sweep.name",
         DescKey = "hextech.rune.solar_laser_sweep.desc", Effect = "grant_celestial_laser_sweep",
         Icon = "CelestialSatelliteLaserSweep_Lv2" },
+    -- 协议授予·银·陨星天火：神州「陨星天火（天火塔）」。
+    { Id = "silver_meteor_skyfire", Rarity = 3,
+        NameKey = "hextech.rune.meteor_skyfire.name",
+        DescKey = "hextech.rune.meteor_skyfire.desc",
+        Effect = "grant_celestial_em_turret_drop",
+        Icon = "CelestialEMTurretDrop" },
+    -- 协议授予·银·巡逻中队：盟军「侦查扫描」。
+    { Id = "silver_patrol_squadron", Rarity = 3,
+        NameKey = "hextech.rune.patrol_squadron.name",
+        DescKey = "hextech.rune.patrol_squadron.desc",
+        Effect = "grant_allied_satellite_sweep",
+        Icon = "Button_PlayerPower_SatelliteSweep" },
     -- 由黄金降为白银：效果不动，只跟着白银档的权重走。
     { Id = "silver_chicken_soup", Rarity = 3,
         NameKey = "hextech.rune.chicken_soup.name",
@@ -269,12 +281,24 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.frost_zone.desc", Effect = "grant_cryo_satellite",
         Icon = "Button_PlayerPower_CryoSatellite2" },
     -- 协议授予·金·八门金锁：神州「八门金锁3级」。
-    -- 2026-12 用户要求：**符文**整条下架
-    -- 要恢复就把下面这一段和 NonRepeatableRuneIds 里的同名项一起放开。
-    -- { Id = "gold_em_suppress", Rarity = 2,
-    --     NameKey = "hextech.rune.em_suppress.name",
-    --     DescKey = "hextech.rune.em_suppress.desc", Effect = "grant_celestial_em_suppress",
-    --     Icon = "CelestialEMSuppressField_Lv3" },
+    -- 神州中继站（CelestialOutpost）的 F 升级按钮已在 PureDraw/06_init_mcv.lua 全局禁用，
+    -- 钥匙基地不再能升级中继站，故 2026-12-18 恢复上架。
+    { Id = "gold_em_suppress", Rarity = 2,
+        NameKey = "hextech.rune.em_suppress.name",
+        DescKey = "hextech.rune.em_suppress.desc", Effect = "grant_celestial_em_suppress",
+        Icon = "CelestialEMSuppressField_Lv3" },
+    -- 协议授予·金·雷铸天兵：神州「雷铸天兵：万乘 lv3」。
+    { Id = "gold_thunderforged_troopers", Rarity = 2,
+        NameKey = "hextech.rune.thunderforged_troopers.name",
+        DescKey = "hextech.rune.thunderforged_troopers.desc",
+        Effect = "grant_celestial_lightning_troop_lv3",
+        Icon = "CelestialLightningTroop_Lv3" },
+    -- 协议授予·金·泷泽萝拉哒：苏联「轨道垃圾 3 级」（名字来自 JOJO 台词）。
+    { Id = "gold_takizawa_rola", Rarity = 2,
+        NameKey = "hextech.rune.takizawa_rola.name",
+        DescKey = "hextech.rune.takizawa_rola.desc",
+        Effect = "grant_soviet_orbital_refuse_rank3",
+        Icon = "Button_PlayerPower_OrbitalRefuse3" },
     { Id = "gold_fortified", Rarity = 2, NameKey = "hextech.rune.fortified.name",
         DescKey = "hextech.rune.fortified.desc", Effect = "fortified",
         Icon = "Button_CelestialAntiVehicleInfantry_Skill" },
@@ -691,8 +715,12 @@ HextechRune.NonRepeatableRuneIds = {
     gold_frost_zone = true,
     silver_emperors_rage = true,
     silver_balloon_bomb = true,
-    -- 八门金锁：符文已整条注释下架，这里跟着一起注释；恢复时两处一起放开。
-    -- gold_em_suppress = true,
+    -- 八门金锁：2026-12-18 恢复上架（中继站升级按钮已全局禁用）。
+    gold_em_suppress = true,
+    silver_meteor_skyfire = true,
+    silver_patrol_squadron = true,
+    gold_thunderforged_troopers = true,
+    gold_takizawa_rola = true,
     silver_solar_laser_sweep = true,
     -- AT立场：兵种版按 OwnershipId 判重（Id:UnitType），载具与舰船各自独立占位。
     gold_at_field = true,
@@ -1614,79 +1642,3 @@ function HextechRune:GetRuneDisplayCopyCount(playerIndex, runeId)
     return copies
 end
 
--- 带兵种标题拆成两行；事件卡与缩小后的总览卡都可避免标题越界。
-function HextechRune:GetRuneCompactTitle(rune)
-    if rune == nil then
-        return ""
-    end
-    -- 虚幻武器的单位卡：标题就是单位名（太长时由字号分支缩小）。
-    if rune.Effect == "illusory_card" then
-        return rune.UnitDisplayName or ""
-    end
-    if rune.CompactTitleKey ~= nil then
-        return Localization.get(rune.CompactTitleKey)
-    end
-    local name = Localization.get(rune.NameKey)
-    if rune.Effect == "broadband_jamming" then
-        local title = Localization.get("hextech.rune.broadband_jamming.title")
-        if rune.UnitType ~= nil then
-            return title .. "\n" .. self:GetRuneUnitTypeLabel(rune)
-        end
-        return title
-    end
-    if rune.UnitType ~= nil then
-        if rune.UnitType2 ~= nil then
-            -- 等价交换：「兵种1/」占一行、受损兵种另起一行，别合回一行
-            -- （四个全角字会被卡面自动折行，断在兵种名中间）。
-            return name .. "\n" .. self:GetRuneUnitTypeLabel(rune) .. "/\n"
-                .. self:GetRuneUnitTypeLabel2(rune)
-        end
-        return name .. "\n" .. self:GetRuneUnitTypeLabel(rune)
-    end
-    -- 艾卡西亚的惊喜：七字太长，按「四字标题」排版拆成 艾卡西亚 / 的惊喜 两行。
-    if rune.Effect == "grant_time_bomb" then
-        return Localization.get("hextech.rune.icathia_surprise.title")
-    end
-    return name
-end
-
--- 五字单行标题（超时空突袭 / 潘多拉魔盒 / 变形重组器 / 升级重组器 / 泰坦的坚决 /
--- 秒速五厘米 / 火箭飞行兵）—— 与带兵种版共用 14 档。
-function HextechRune:IsSingleLineFiveCharTitle(rune)
-    if rune == nil then
-        return false
-    end
-    -- 虚幻武器的假符文卡（标题是单位名）不参与：它的居中另有独立分支，别跟着动。
-    if rune.Effect == "illusory_card" then
-        return false
-    end
-    if self.GetRuneCompactTitle == nil or self.GetTextMaxCharacterCount == nil then
-        return false
-    end
-    local title = self:GetRuneCompactTitle(rune)
-    if title == nil then
-        return false
-    end
-    if strfind(title, "\n") ~= nil then
-        return false
-    end
-    return self:GetTextMaxCharacterCount(title) == 5
-end
-
--- 标题字号随卡片尺寸同比缩放。
-function HextechRune:GetRuneTitleFontSize(rune, cardSize)
-    local baseSize = 16
-    -- 虚幻武器的单位卡不做任何特殊化：字号与居中分档完全走符文卡那一套。
-    if rune ~= nil and rune.Effect == "broadband_jamming" then
-        baseSize = 12
-    elseif rune ~= nil and rune.UnitType ~= nil then
-        baseSize = 14
-    elseif self:IsSingleLineFiveCharTitle(rune) then
-        baseSize = 14
-    end
-    local result = floor(baseSize * cardSize / 200)
-    if result < 3 then
-        result = 3
-    end
-    return result
-end

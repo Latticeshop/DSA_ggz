@@ -59,6 +59,24 @@ HextechRune.ProtocolGrants = {
     grant_celestial_laser_sweep = {
         SpecialPower = "SpecialPowerCelestialSatelliteLaserSweep_Lv2",
         Faction = 4, YardType = "CelestialConstructionYard" },
+    -- 银·陨星天火：神州「陨星天火（天火塔）」。神州协议没有科技锁，只列技能名。
+    grant_celestial_em_turret_drop = {
+        SpecialPower = "SpecialPowerCelestialEMTurretDrop",
+        Faction = 4, YardType = "CelestialConstructionYard" },
+    -- 金·雷铸天兵：神州「雷铸天兵：万乘 lv3」。
+    grant_celestial_lightning_troop_lv3 = {
+        SpecialPower = "SpecialPower_CelestiallightningTroopUpgrade_Lv3",
+        Faction = 4, YardType = "CelestialConstructionYard" },
+    -- 银·巡逻中队：盟军「侦查扫描」。科技名取地编选项去掉 Purchase_ 前缀。
+    grant_allied_satellite_sweep = {
+        PlayerTech = "PlayerTech_Allied_SatelliteSweep",
+        SpecialPower = "SpecialPowerSatelliteSweep",
+        Faction = 1, YardType = "AlliedConstructionYard" },
+    -- 金·泷泽萝拉哒：苏联「轨道垃圾 3 级」。
+    grant_soviet_orbital_refuse_rank3 = {
+        PlayerTech = "PlayerTech_Soviet_OrbitalRefuse_Rank3",
+        SpecialPower = "SpecialPowerOrbitalRefuse_Rank3",
+        Faction = 2, YardType = "SovietConstructionYard" },
 }
 
 -- 钥匙基地的停泊点，实测确认在地图外。
@@ -71,14 +89,19 @@ function GetHextechProtocolYardName(playerName, faction)
     return "HextechProtocolYard_" .. faction .. "_" .. playerName
 end
 
--- 地图外没有航点，仍走已验证的航点生成通道保证归属与形态，落点再单独挪一次（与伏龙殿同一套做法）。
 -- 禁用走 HELD 位而不是 UNPACKING：HELD 是本图开局永久禁用 NANO1/NANO2 用的同一位。
 function HextechRune.DisableProtocolYard(yardName)
+    local yard = GetObjectByScriptName(yardName)
+    if yard ~= nil then
+        -- 脚本生成的建筑会挂 UNPACKING（建造 / 展开期）状态位。先清掉让建筑算落成，
+        -- 再挂 HELD 才是「已落成但禁用」的最终态（否则展开流程会把 HELD 改回去）。
+        ExecuteAction("UNIT_CHANGE_OBJECT_STATUS", yard, "UNPACKING", 0)
+    end
     ExecuteAction("NAMED_SET_DISABLED", yardName, "HELD", 1)
 end
 
 -- playerIndex 为 nil 表示场地中间的 AI 阵营（PlyrCivilian/PlyrCreeps）：这类侧没有自己的
--- Player_N_Start 航点，借 Player_1_Start 生成就行（归属只由 team 参数决定），同帧挪到图外。
+-- Player_N_Start 航点，借 Player_1_Start 读一下地面高度就行（归属只由 team 参数决定）。
 function HextechRune:EnsureProtocolYard(playerName, grant, playerIndex, keepUsable)
     -- 本阵营的协议本来就不生成钥匙基地。抽卡侧已经过滤掉「自己阵营的协议符文」，
     -- 这里留着是第二道保险（例如别处直接调用 GrantProtocolToPlayer 时）。
@@ -94,21 +117,23 @@ function HextechRune:EnsureProtocolYard(playerName, grant, playerIndex, keepUsab
     if playerIndex ~= nil then
         waypoint = "Player_" .. playerIndex .. "_Start"
     end
-    ExecuteAction("CREATE_NAMED_ON_TEAM_AT_WAYPOINT_WITH_ORIENTATION", name,
-        grant.YardType, playerName .. "/team" .. playerName,
-        waypoint, 0)
+    -- 直接按坐标在地图外生成建造厂建筑本体（不走 CREATE_NAMED_..._AT_WAYPOINT 那条
+    local wp = exWaypointGetPos(waypoint)
+    local z = 0
+    if wp ~= nil and wp[3] ~= nil then
+        z = wp[3]
+    end
+    ExecuteAction("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", name, grant.YardType,
+        playerName .. "/team" .. playerName,
+        { X = self.ProtocolYardOffmapX, Y = self.ProtocolYardOffmapY, Z = z }, 0)
     local yard = GetObjectByScriptName(name)
     if yard == nil then
         return
     end
-    local x, y, z = ObjectGetPosition(yard)
-    ObjectSetPosition(yard, self.ProtocolYardOffmapX, self.ProtocolYardOffmapY, z)
     if keepUsable then
         return
     end
-    -- 同帧挂会被随后的展开流程改回去（实测就是那一小段展开空隙），等展开落定再挂：
-    -- 建筑展开约 3.5 秒，取 53 帧（3.53 秒）略偏后。实测这样协议照常可用、基地造不出兵。
-    SchedulerModule.delay_call(HextechRune.DisableProtocolYard, 53, { name })
+    SchedulerModule.delay_call(HextechRune.DisableProtocolYard, 3, { name })
 end
 
 -- 赋予手法与 04_buff.lua 的 GrantCashRewardProtocol 相同：先解掉科技显式锁，否则授予后图标仍置灰
@@ -138,6 +163,23 @@ function HextechRune:GrantProtocolToPlayer(playerName, grantKey, playerIndex, sk
     ExecuteAction("PLAYER_SET_SPECIAL_POWER_COUNTDOWN", playerName,
         grant.SpecialPower, 0)
     SetWorldBuilderThisPlayer(previous)
+    -- 神州钥匙基地会解锁中继站（CelestialOutpost）的 F 升级按钮；授予后立刻再禁一遍。
+    if grant.Faction == 4 and PureDrawDisableAllCelestialOutpostUpgradeButtons ~= nil then
+        PureDrawDisableAllCelestialOutpostUpgradeButtons()
+    end
+    if grantKey == "grant_allied_satellite_sweep" then
+        if g_OnSatelliteSweepProtocolAcquired ~= nil then
+            g_OnSatelliteSweepProtocolAcquired(playerIndex)
+        end
+        if g_SyncSatelliteSweepToAISeats ~= nil and g_SeatSideTable ~= nil then
+            g_SyncSatelliteSweepToAISeats(g_SeatSideTable[playerIndex])
+        end
+        -- 这里 2 帧后再补禁一次。
+        if g_SatelliteSweepLocked ~= nil and g_SatelliteSweepLocked[playerIndex] ~= nil then
+            SchedulerModule.delay_call(HextechRune.ReapplySatelliteSweepLock, 2,
+                { playerIndex })
+        end
+    end
     -- 技能实例由 GRANT 延迟创建，同帧的 Available 可能只改到全局禁用记录，下一帧再解禁一次。
     if grant.PlayerTech == nil then
         SchedulerModule.delay_call(HextechRune.ReunlockSpecialPower, 1,
@@ -146,6 +188,19 @@ function HextechRune:GrantProtocolToPlayer(playerName, grantKey, playerIndex, sk
         SchedulerModule.delay_call(HextechRune.ReunlockProtocol, 1,
             {playerName, grant.PlayerTech, grant.SpecialPower})
     end
+end
+
+function HextechRune.ReapplySatelliteSweepLock(playerIndex)
+    if playerIndex == nil or g_SatelliteSweepLocked == nil
+        or g_SatelliteSweepLocked[playerIndex] == nil then
+        return
+    end
+    if g_SatelliteSweepCurrentRound ~= nil
+        and g_SatelliteSweepCurrentRound() >= (g_SatelliteSweepUnlockRound or 3) then
+        return
+    end
+    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", "Player_" .. playerIndex,
+        g_SatelliteSweepPower, "Disabled")
 end
 
 function HextechRune:GrantProtocol(playerIndex, grantKey)

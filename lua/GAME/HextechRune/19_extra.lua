@@ -787,3 +787,78 @@ function TrackWhiteTigerAutoQuantumBreak(id, unitReferenceName, commandName,
         g_AutoAbilityTargetCheckInterval,
         {id, unitReferenceName, commandName, powerName, waypointName})
 end
+
+-- 带兵种标题拆成两行；事件卡与缩小后的总览卡都可避免标题越界。
+function HextechRune:GetRuneCompactTitle(rune)
+    if rune == nil then
+        return ""
+    end
+    -- 虚幻武器的单位卡：标题就是单位名（太长时由字号分支缩小）。
+    if rune.Effect == "illusory_card" then
+        return rune.UnitDisplayName or ""
+    end
+    if rune.CompactTitleKey ~= nil then
+        return Localization.get(rune.CompactTitleKey)
+    end
+    local name = Localization.get(rune.NameKey)
+    if rune.Effect == "broadband_jamming" then
+        local title = Localization.get("hextech.rune.broadband_jamming.title")
+        if rune.UnitType ~= nil then
+            return title .. "\n" .. self:GetRuneUnitTypeLabel(rune)
+        end
+        return title
+    end
+    if rune.UnitType ~= nil then
+        if rune.UnitType2 ~= nil then
+            -- 等价交换：「兵种1/」占一行、受损兵种另起一行，别合回一行
+            -- （四个全角字会被卡面自动折行，断在兵种名中间）。
+            return name .. "\n" .. self:GetRuneUnitTypeLabel(rune) .. "/\n"
+                .. self:GetRuneUnitTypeLabel2(rune)
+        end
+        return name .. "\n" .. self:GetRuneUnitTypeLabel(rune)
+    end
+    -- 艾卡西亚的惊喜：七字太长，按「四字标题」排版拆成 艾卡西亚 / 的惊喜 两行。
+    if rune.Effect == "grant_time_bomb" then
+        return Localization.get("hextech.rune.icathia_surprise.title")
+    end
+    return name
+end
+
+function HextechRune:IsSingleLineFiveCharTitle(rune)
+    if rune == nil then
+        return false
+    end
+    -- 虚幻武器的假符文卡（标题是单位名）不参与：它的居中另有独立分支，别跟着动。
+    if rune.Effect == "illusory_card" then
+        return false
+    end
+    if self.GetRuneCompactTitle == nil or self.GetTextMaxCharacterCount == nil then
+        return false
+    end
+    local title = self:GetRuneCompactTitle(rune)
+    if title == nil then
+        return false
+    end
+    if strfind(title, "\n") ~= nil then
+        return false
+    end
+    return self:GetTextMaxCharacterCount(title) == 5
+end
+
+-- 标题字号随卡片尺寸同比缩放。
+function HextechRune:GetRuneTitleFontSize(rune, cardSize)
+    local baseSize = 16
+    -- 虚幻武器的单位卡不做任何特殊化：字号与居中分档完全走符文卡那一套。
+    if rune ~= nil and rune.Effect == "broadband_jamming" then
+        baseSize = 12
+    elseif rune ~= nil and rune.UnitType ~= nil then
+        baseSize = 14
+    elseif self:IsSingleLineFiveCharTitle(rune) then
+        baseSize = 14
+    end
+    local result = floor(baseSize * cardSize / 200)
+    if result < 3 then
+        result = 3
+    end
+    return result
+end

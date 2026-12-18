@@ -31,6 +31,8 @@ HextechRune.PlayerOptionCount = {}
 -- 顺手的事：待消费的「多拿一张」（按玩家），以及当前这次选择里还剩几次多拿的机会。
 HextechRune.PendingExtraRunePick = {}
 HextechRune.PlayerExtraPickRemaining = {}
+-- 先把这一页还没点的候选存这里，等单位选卡结束由 17_death_triggers.lua 调回来。
+HextechRune.PendingExtraPickResume = {}
 
 -- ===== 屏幕中央 3 个方框的布局参数 =====
 -- 说明：日冕地图逻辑分辨率 1366x768，CenterX/Y 为屏幕中心像素坐标。
@@ -1007,12 +1009,13 @@ function HextechRune:ShowRuneOptionsForPlayer(playerIndex, rarity, slotIndex)
         self:CreateRerollButton(playerIndex, i)
     end
     -- 顺手的事：本次选择里多给一次点击机会（只剩一张候选时兑现不了，留着给下一次）。
-    -- 一次只多拿一张（不叠加）；手里有多张（继承攒下来的）时，剩下的一直留到后续选择。
+    -- 这里只「挂上」机会，**不扣次数**：次数要等玩家真正手动点选（HandleOptionClick）才消耗
     if (self.PendingExtraRunePick[playerIndex] or 0) > 0 and getn(options) >= 2 then
-        self:ConsumePendingExtraPick(playerIndex)
         self.PlayerExtraPickRemaining[playerIndex] = 1
         exAddTextToPublicBoard(Localization.get("hextech.easy_does_it.broadcast",
             playerIndex), 10)
+    else
+        self.PlayerExtraPickRemaining[playerIndex] = nil
     end
     self.PlayerSelectionVisible[playerIndex] = true
     self:HideSelectionHint(playerIndex)
@@ -1131,11 +1134,9 @@ function HextechRune:TransferPlayerSlotRunes(fromIndex, toIndex)
     end
     local pendingExtra = (self.PendingExtraRunePick[toIndex] or 0)
         + (self.PendingExtraRunePick[fromIndex] or 0)
-    -- 顺手的事已经生效、正在这次选择里多拿一张（还差一次点击）：也算一份，
-    -- 否则退出者捏着的那次额外点击会一起消失。
-    if (self.PlayerExtraPickRemaining[fromIndex] or 0) > 0 then
-        pendingExtra = pendingExtra + 1
-    end
+    -- 注意：2026-12-19 起顺手的事改在「玩家手动点卡」时才扣 PendingExtraRunePick，
+    -- 展示选择时只是挂上 PlayerExtraPickRemaining（仍占着那一份 Pending）。
+    -- 所以这里只按 PendingExtraRunePick 计数，不能再把 PlayerExtraPickRemaining 另加一份。
     if pendingExtra > 0 then
         self.PendingExtraRunePick[toIndex] = pendingExtra
     end
@@ -1148,6 +1149,7 @@ function HextechRune:TransferPlayerSlotRunes(fromIndex, toIndex)
     self.PendingRuneAscend[fromIndex] = nil
     self.PendingExtraRunePick[fromIndex] = nil
     self.PlayerExtraPickRemaining[fromIndex] = nil
+    self.PendingExtraPickResume[fromIndex] = nil
     self.PlayerSelectionVisible[fromIndex] = false
     self.PlayerRerollUsed[fromIndex] = nil
     self.PlayerRerollUsedOptions[fromIndex] = nil
@@ -1229,6 +1231,7 @@ function HextechRune:ClearPlayerSlotRunes(fromIndex)
     self.PendingRuneAscend[fromIndex] = nil
     self.PendingExtraRunePick[fromIndex] = nil
     self.PlayerExtraPickRemaining[fromIndex] = nil
+    self.PendingExtraPickResume[fromIndex] = nil
     self.PlayerSelectionVisible[fromIndex] = false
     self.PlayerRerollUsed[fromIndex] = nil
     self.PlayerRerollUsedOptions[fromIndex] = nil
@@ -1313,9 +1316,11 @@ function HextechRune:HandleOptionClick(playerIndex, optionIndex)
         return
     end
     -- 顺手的事：本次还能多拿一张时，取走这一张后把剩下的候选压紧留在屏幕上继续点。
+    -- 只有这里（玩家手动点卡）才扣一次「多拿一张」，ShowRuneOptionsForPlayer 只负责挂上机会。
     local extraRemaining = self.PlayerExtraPickRemaining[playerIndex] or 0
     local keepSelection = extraRemaining > 0 and getn(options) > 1
     if keepSelection then
+        self:ConsumePendingExtraPick(playerIndex)
         self.PlayerExtraPickRemaining[playerIndex] = extraRemaining - 1
         tremove(options, optionIndex)
     else
@@ -1324,7 +1329,13 @@ function HextechRune:HandleOptionClick(playerIndex, optionIndex)
         self.PlayerSelectionVisible[playerIndex] = false
         self:HideSelectionHint(playerIndex)
     end
+    local hadSubSelection = self.IllusoryPending ~= nil
+        and self.IllusoryPending[playerIndex] ~= nil
     self:OnRuneChosen(playerIndex, rune)
+    -- 质变 / 赌怪等奖励链里发到「虚幻武器 / 以一当二」时，也会在 OnRuneChosen 里新挂上
+    -- IllusoryPending。用「调用前没有、调用后有」判定，别被早先残留的状态带偏。
+    local subSelection = (not hadSubSelection) and self.IllusoryPending ~= nil
+        and self.IllusoryPending[playerIndex] ~= nil
     -- 记在 OnRuneChosen 之后：这一步才真正结束「第一次选择」，该次选择里质变/赌怪
     -- 现发的奖励符文仍按第一次选择筛池。
     self:MarkFormalSelectionReceived(playerIndex)
@@ -1334,7 +1345,14 @@ function HextechRune:HandleOptionClick(playerIndex, optionIndex)
         self.PlayerOptionSlot[playerIndex] = nil
         self.PlayerOptionRarity[playerIndex] = nil
     end
-    if keepSelection then
+    if keepSelection and subSelection and self.PendingExtraPickResume ~= nil then
+        self.PendingExtraPickResume[playerIndex] = {
+            Options = options,
+            SlotIndex = slotIndex,
+            Rarity = self.PlayerOptionRarity[playerIndex],
+        }
+        self:RemoveOptionBoxes(playerIndex)
+    elseif keepSelection then
         self:RelayoutOptionBoxes(playerIndex)
     else
         self:RemoveOptionBoxes(playerIndex)
@@ -1351,6 +1369,28 @@ function HextechRune:HandleOptionClick(playerIndex, optionIndex)
     if not keepSelection and getn(self:EnsurePlayerEventQueue(playerIndex)) > 0 then
         self:ShowSelectionHint(playerIndex)
     end
+end
+
+-- 虚幻武器 / 以一当二的单位选卡结束后，把顺手的事留下的候选重新摆回屏幕上。
+function HextechRune:ResumeExtraPickAfterSubSelection(playerIndex)
+    if self.PendingExtraPickResume == nil then
+        return false
+    end
+    local resume = self.PendingExtraPickResume[playerIndex]
+    if resume == nil or resume.Options == nil or getn(resume.Options) < 1 then
+        self.PendingExtraPickResume[playerIndex] = nil
+        return false
+    end
+    self.PendingExtraPickResume[playerIndex] = nil
+    self.CurrentGrantSlot[playerIndex] = resume.SlotIndex
+    self.PlayerOptionSlot[playerIndex] = resume.SlotIndex
+    self.PlayerOptionRarity[playerIndex] = resume.Rarity
+    self.PlayerOptions[playerIndex] = resume.Options
+    self.PlayerOptionCount[playerIndex] = getn(resume.Options)
+    self.PlayerSelectionVisible[playerIndex] = true
+    self:HideSelectionHint(playerIndex)
+    self:RelayoutOptionBoxes(playerIndex)
+    return true
 end
 
 -- ===== 海克斯面板（按钮 5 展开）=====
@@ -1769,24 +1809,6 @@ function HextechRune:DetachOwnedRune(playerIndex, rune)
         -- 只有可重复符文才清标记（它们本来就允许再抽到）。
         if not self:IsRuneNonRepeatable(rune) then
             self.PlayerOwnedRuneIds[playerIndex][ownershipId] = nil
-        end
-    end
-    -- 面板展示 = 存在即生效：准备背包（升阶次数）和顺手的事（多拿一张）都是挂起计数。
-    if not self:IsRuneEffectConsumed(playerIndex, rune) then
-        if rune.Effect == "prepare_backpack" then
-            local pending = (self.PendingRuneAscend[playerIndex] or 0) - 1
-            if pending > 0 then
-                self.PendingRuneAscend[playerIndex] = pending
-            else
-                self.PendingRuneAscend[playerIndex] = nil
-            end
-        elseif rune.Effect == "easy_does_it" then
-            local pending = (self.PendingExtraRunePick[playerIndex] or 0) - 1
-            if pending > 0 then
-                self.PendingExtraRunePick[playerIndex] = pending
-            else
-                self.PendingExtraRunePick[playerIndex] = nil
-            end
         end
     end
     -- 聚合层（实例条目）：同一个 rune 表对象可能出现多份，按对象身份摘掉一条。
