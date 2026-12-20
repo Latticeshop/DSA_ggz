@@ -110,94 +110,7 @@ function HextechRune:PickUltimateCreatureTarget(excluded)
     return candidates[self:RandomIndex(getn(candidates))]
 end
 
-HextechRune.NonProductionUnitTier = {
-    -- T1：增援步兵、功能与空投形态
-    JapanKamikazeInfantry = 1,             -- 狂热帝国武士
-    AlliedHumveeVehicle = 1,               -- 机枪悍马
-    AlliedHumveeVehicle_Ranger = 1,
-    AlliedGrizzlyMainBattleTank = 1,       -- 灰熊坦克
-    AlliedRangerInfantry = 1,              -- 游骑兵（原生箱子结果，玩家不可生产）
-    AlliedRangerInfantry_AirAssault = 1,
-    VUAntiInfantryVehicleTech1 = 1,        -- “蝾螈”步兵战车
-    SovietAntiAirVehicle = 1,              -- 石勒喀河自行高射炮
-    SovietAntiAirVehicle_Transport = 1,
-    CelestialSaluteGun = 1,                -- 神州礼炮
-    CelestialForkLiftVehicle = 1,          -- 神州军用叉车
-    CelestialMBT99A = 1,                   -- 貔貅破阵战车—甲型
-    CelestialMBT99B = 1,                   -- 貔貅破阵战车—乙型
-    CelestialEngineerRepairDrone = 1,      -- 维修天灯（灯火辉煌召唤 Lv2）
-    CelestialEngineerRepairDroneLv2 = 1,
-    CelestialEngineerRepairDroneLv3 = 1,
-    WinterArmyKoelAttackUAV = 1,           -- 蜂鸟侦查无人机
-    WinterArmyScoutVehicle = 1,            -- 勘察飞轮
-    SovietWeatherBalloon = 1,              -- 民用气象飞艇
-    CelestialShipNearDefenseMissileTurret = 1, -- 磁弩高射炮近防形态
-    CelestialFireworkTrigger = 1,          -- 天眼哨机烟花形态
-    CelestialWaveriderIFV_Water = 1,       -- 凌波护卫战车（水陆形态）
-    CelestialWaveriderIFV_Mortar = 1,      -- 凌波火力支援战车
-    CelestialWaveriderIFV_DragonBreathe = 1, -- 凌波龙息炮重型战车
-    CelestialAntiInfantryVehicle_B_Heavy = 1,
-    CelestialAntiInfantryVehicle_Dropped = 1,
-    CelestialAntiInfantryVehicle_HeavyTransport = 1,
-    CelestialAirDrop_Land = 1,             -- 凌波空投形态
-    JapanLightTransportVehicle = 1,        -- 迅雷运输艇
-    JapanLightTransportVehicle_AntiTank = 1,
-    JapanLightTransportVehicle_Kamikaze = 1,
-    SovietSurveyor = 1,                    -- 史普尼克勘查车
-    SovietSurveyor_Naval = 1,
-    -- T2：不可生产的二线战斗单位
-    AlliedInfiltrationInfantry = 2,        -- 间谍
-    AlliedPacifierFAV = 2,                 -- 平定者
-    AlliedArtilleryVehicle = 2,
-    RheinEntenteNimravusMBT = 2,           -- 莱茵豹主战坦克
-    RheinEntentePalaeoloxodonTD = 2,       -- 菱齿象坦克歼击车
-    VUBmptVehicle = 2,                     -- BMPT 坦克支援车
-    SovietHeavyAntiAirVehicleTech2 = 2,    -- ZSU-85 自行防空炮
-    VUAntiAirVehicleTech1 = 2,             -- “偏流”两栖高射炮
-    VUAntiVehicleVehicleTech1 = 2,         -- “章鱼”突击炮
-    WinterArmyReaperHeavyMecha = 2,        -- 收割机甲
-    SovietAntiVehicleVehicleTech2 = 2,     -- 磁爆坦克
-    SovietAntiVehicleVehicleTech1 = 2,     -- 铁锤坦克
-    CelestialWheeledAssaultVehicle = 2,    -- 玄铁歼击车
-    SovietHeavyGrinder = 2,                -- 粉碎者
-    SovietGrinderVehicleCorona = 2,
-    AlliedAvengerAttackAircraft = 2,       -- 复仇者攻击机
-    AlliedNightinaleHelicopter = 2,        -- 夜莺直升机
-    AlliedLandingCraftAirCushion = 2,      -- 气垫登陆舰
-    AlliedLandingCraftAirCushion_Ranger = 2,
-    CelestialWaveriderIFV_ATGM = 2,        -- 青锋两栖导弹战车
-    -- T3：不可生产的重火力与运输单位
-    VUMissileAntiVehicleVehicleTech1 = 3,  -- “菊花”导弹车
-    SovietHeavyMortarVehicle = 3,          -- 郁金香自行迫击炮
-    SovietHeavyTransportAircraft = 3,      -- 鲁斯兰大型运输机
-    JapanSakuraAttackRocket = 3,           -- 鬼樱特攻机
-    CelestialSeized_JapanAntiNavyShipTech3 = 3, -- 一式磁轨炮重巡
-    -- T4：超级要塞与要塞变体
-    AlliedThetisBattleShip = 4,            -- 忒提斯战列舰
-    Overlordtank = 4,                      -- 联盟重型坦克
-    Overlordtank_SpitfireEngineer = 4,
-    JapanGigaFortress_Land = 4,            -- 超级要塞（大头轰炸形态）
-    JapanFortressShip = 4,                 -- 超级要塞（空中形态）
-    -- T5：按 T4 结算的超阶单位
-    CelestialMCV = 5,                      -- 青龙战斗核心舰
-    CelestialMCV_Air = 5,
-    CelestialMCV_Ground = 5,
-    CelestialMCV_Naval = 5,
-    CelestialMCV_Enhanced = 5,
-    CelestialMCV_Enhanced_Air = 5,
-    CelestialMCV_Enhanced_Ground = 5,
-    CelestialMCV_Enhanced_Naval = 5,
-    CelestialDF41 = 5,                     -- 东风洲际导弹发射车
-    AlliedGaintAirCraftCarrier_B = 5,      -- 奥林匹斯级航空母舰
-    JapanYumiAircraftCarrier = 5,          -- 千鸟特攻母舰
-    JapanMechaKing = 5,                    -- 将军刽子手（T5 隐藏单位）
-}
-
--- 生产别名形态默认继承来源单位的阶级，重炮纤夫按策划表比来源高一级，
--- 又不进抽卡池（进池就会被空投抽中），所以在这里覆盖，优先级高于抽卡池。
-HextechRune.ProductionFormTierOverride = {
-    SovietTransportAircraft_HeavyCannon = 4, -- 重炮纤夫（纤夫的武装形态，不可生产）
-}
+-- 单位阶级与特殊池统一由 lua/GAME/UnitCatalog.lua 提供。
 
 -- 查回收价：先查阵营回收表，再查箱子模板表。
 function HextechRune:GetUltimateCreatureRecycleMoney(unitType)
@@ -234,29 +147,16 @@ function HextechRune:GetUltimateCreatureRecycleMoney(unitType)
     return 0
 end
 
--- 究极生物与以战养战共用这一个判定入口，优先级见 NonProductionUnitTier 上方的说明。
+-- 究极生物与以战养战共用这一个判定入口；单位阶级统一来自 UnitCatalog。
 function HextechRune:GetUltimateCreatureUnitTier(unitType)
-    local override = self.ProductionFormTierOverride[unitType]
-    if override ~= nil then
-        if override > 4 then
-            return 4
+    if g_UnitCatalogTierByType ~= nil then
+        local tier = g_UnitCatalogTierByType[unitType]
+        if tier ~= nil then
+            if tier > 4 then
+                return 4
+            end
+            return tier
         end
-        return override
-    end
-
-    if g_PureDrawUnitInfoByHash ~= nil then
-        local info = g_PureDrawUnitInfoByHash[FastHash(unitType)]
-        if info ~= nil and info.Tier ~= nil then
-            return info.Tier
-        end
-    end
-
-    local tier = self.NonProductionUnitTier[unitType]
-    if tier ~= nil then
-        if tier > 4 then
-            return 4
-        end
-        return tier
     end
 
     if string ~= nil and string.find ~= nil then
@@ -535,10 +435,19 @@ function HextechRune:GetPlayerMcvFactions(playerIndex)
     if type(count) ~= "number" then
         count = getn(list) or 0
     end
+    -- P1..P8 是地图的席位锚点（预设盟军 MCV），不是玩家实际拥有的基地。
+    local seatAnchorIds = {}
+    for seatIndex = 1, 8, 1 do
+        local preset = GetObjectByScriptName("P" .. seatIndex)
+        if preset ~= nil then
+            seatAnchorIds[ObjectGetId(preset)] = true
+        end
+    end
     for i = 1, count, 1 do
         if list[i] ~= nil and ObjectIsAlive(list[i]) then
+            local unitId = ObjectGetId(list[i])
             local faction = self.McvFactionHashes[ObjectGetInstanceId(list[i])]
-            if faction ~= nil then
+            if faction ~= nil and not seatAnchorIds[unitId] then
                 found[faction] = true
             end
         end

@@ -152,7 +152,7 @@ end
 
 function GetRecycleRate(playerIndex)
     -- 纯抽卡模式有生产余额限制，不应用大生产削减。
-    if g_DrawMode == 2 then
+    if g_DrawMode == 2 or g_DrawMode == 3 then
         return GetBaseRecycleRate()
     end
     local productionBonusCount = GetTeamSovietProductionBonusCount(playerIndex)

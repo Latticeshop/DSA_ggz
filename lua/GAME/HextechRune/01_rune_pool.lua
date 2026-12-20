@@ -905,9 +905,9 @@ function HextechRune:BuildBuyTwoGetOneTargetFilter()
     end
     local producible = {}
     local producibleCount = 0
-    if g_PureDrawBuildableUnitPool ~= nil then
+    if g_UnitCatalogProduction ~= nil then
         for tier = 1, 4, 1 do
-            local tierPool = g_PureDrawBuildableUnitPool[tier]
+            local tierPool = g_UnitCatalogProduction[tier]
             if tierPool ~= nil then
                 for i = 1, getn(tierPool), 1 do
                     local unitType = tierPool[i].Type
@@ -1097,9 +1097,9 @@ function HextechRune:BuildLockedTargetUnitTypes()
         return self.LockedTargetUnitTypes
     end
     local locked = {}
-    if g_PureDrawBuildableUnitPool ~= nil then
+    if g_UnitCatalogProduction ~= nil then
         for tier = 1, 4, 1 do
-            local tierPool = g_PureDrawBuildableUnitPool[tier]
+            local tierPool = g_UnitCatalogProduction[tier]
             if tierPool ~= nil then
                 for i = 1, getn(tierPool), 1 do
                     local info = tierPool[i]
@@ -1120,7 +1120,7 @@ function HextechRune:BuildLockedTargetUnitTypes()
         end
     end
     self.LockedTargetUnitTypes = locked
-    if g_PureDrawBuildableUnitPool == nil then
+    if g_UnitCatalogProduction == nil then
         -- 生产池还没加载，这次的结果不作数，留给下次重新构建。
         self.LockedTargetUnitTypes = nil
     end

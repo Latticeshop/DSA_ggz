@@ -2,7 +2,7 @@
 
 -- 科技、海三塔等外部脚本可能重新开放生产按钮；开放后立即重新套用余额状态。
 function PureDrawReapplyPlayerQuota(playerIndex)
-    if g_DrawMode ~= 2 then
+    if g_DrawMode ~= 2 and g_DrawMode ~= 3 then
         return
     end
     PureDrawSetPlayerBuildability(playerIndex, (g_PureDrawQuota[playerIndex] or 0) > 0)
@@ -341,13 +341,6 @@ function NoCreatesInCenter(id)
         return
     end
     ObjectSetPosition(crate, position.X, position.Y, position.Z)
-    -- 玩家箱子被中央战场规则搬移后，立即同步其固定匹配坐标。
-    local trackedState = g_PureDrawTrackedCrates[id]
-    if trackedState ~= nil then
-        trackedState.X = position.X
-        trackedState.Y = position.Y
-        trackedState.Z = position.Z
-    end
     -- 发送警告
     ExecuteAction("OBJECT_CREATE_RADAR_EVENT", crate, "Information")
     if g_LastWarningFrame ~= nil and g_LastWarningFrame + 30 > GetFrame() then
@@ -465,46 +458,3 @@ end
 RegisterUnitCreateCallback("LuckyUnitCrateSeed", PureDrawOnCrateSeedBorn)
 RegisterUnitCreateCallback("UnitCrateNew", PureDrawOnPhysicalCrateBorn)
 RegisterUnitCreateCallback("UnitCrate", PureDrawOnPhysicalCrateBorn)
-
--- 监听玩家碰箱子后生成的已知原生单位，用于替换为自定义抽卡单位。
--- AI 空投入队不使用这些类型表，由 04_draw 的事件与短时扫描独立处理。
-g_PureDrawRegisteredNativeCrateHashes = {}
-for crateType = 1, 4, 1 do
-    local source = g_CrateUnitsTemplate[crateType]
-    for i = 1, getn(source), 1 do
-        local unitType = source[i].Type
-        local unitHash = FastHash(unitType)
-        g_PureDrawObservedPlayerUnitHashes[unitHash] = true
-        if not g_PureDrawRegisteredNativeCrateHashes[unitHash] then
-            RegisterUnitCreateCallback(unitType, PureDrawOnNativeCrateResultBorn)
-            g_PureDrawRegisteredNativeCrateHashes[unitHash] = true
-        end
-    end
-end
-for i = 1, getn(g_GroundCrateUnits), 1 do
-    local unitType = g_GroundCrateUnits[i]
-    local unitHash = FastHash(unitType)
-    g_PureDrawObservedPlayerUnitHashes[unitHash] = true
-    if not g_PureDrawRegisteredNativeCrateHashes[unitHash] then
-        RegisterUnitCreateCallback(unitType, PureDrawOnNativeCrateResultBorn)
-        g_PureDrawRegisteredNativeCrateHashes[unitHash] = true
-    end
-end
-for i = 1, getn(g_AirCrateUnits), 1 do
-    local unitType = g_AirCrateUnits[i]
-    local unitHash = FastHash(unitType)
-    g_PureDrawObservedPlayerUnitHashes[unitHash] = true
-    if not g_PureDrawRegisteredNativeCrateHashes[unitHash] then
-        RegisterUnitCreateCallback(unitType, PureDrawOnNativeCrateResultBorn)
-        g_PureDrawRegisteredNativeCrateHashes[unitHash] = true
-    end
-end
-for i = 1, getn(g_SeaCrateUnits), 1 do
-    local unitType = g_SeaCrateUnits[i]
-    local unitHash = FastHash(unitType)
-    g_PureDrawObservedPlayerUnitHashes[unitHash] = true
-    if not g_PureDrawRegisteredNativeCrateHashes[unitHash] then
-        RegisterUnitCreateCallback(unitType, PureDrawOnNativeCrateResultBorn)
-        g_PureDrawRegisteredNativeCrateHashes[unitHash] = true
-    end
-end

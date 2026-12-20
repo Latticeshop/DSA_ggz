@@ -10,7 +10,7 @@ if g_GameMode == 4 then
     PurchaseTechMode_Setting()
 end
 
-if g_DrawMode == 2 then
+if g_DrawMode == 2 or g_DrawMode == 3 then
     PureLuckyCrateMode_Setting()
 end
 

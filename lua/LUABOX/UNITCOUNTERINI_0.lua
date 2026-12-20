@@ -321,6 +321,9 @@ step6= index-1
 -- 将军刽子手（战役单位，需地图预设）：独立回收计数槽，不进入 step1..step6 常规出兵批次。
 UNITLIST [index] = "JapanMechaKing"
 index = index + 1 ;
+-- 鲁斯兰大型运输机：苏联空军，仅作非原生抽卡结果；与将军刽子手一样不接入常规出兵批次。
+UNITLIST [index] = "SovietHeavyTransportAircraft"
+index = index + 1 ;
 unitcountmax = index-1
 -----------------------------------------
 for playindex = 1 , 8 , 1 do
@@ -462,13 +465,15 @@ g_BanModeTypeOverrides = {
     --    海翼：潜艇与飞机双形态 → 飞机 + 海军
     JapanAntiAirShip = { "aircraft", "navy" },
     JapanAntiAirShip_Enhanced = { "aircraft", "navy" },
-    -- ② 回收表把日本截击机放在载具页，但本图走空军批次，按纯空军算
-    JapanInterceptorAircraft = { "aircraft" },
+    -- ② 樱花回天雷：空军 + 海军双形态。
+    JapanInterceptorAircraft = { "aircraft", "navy" },
     -- ③ 超级要塞按纯空军算，只禁空军即被禁用。
     JapanGigaFortressShipEgg = { "aircraft" },
     JapanGigaFortressShip = { "aircraft" },
     JapanFortressShip = { "aircraft" },
     JapanGigaFortress_Land = { "aircraft" },
+    -- 鲁斯兰大型运输机：苏联空军，独立抽卡奖励单位。
+    SovietHeavyTransportAircraft = { "aircraft" },
 }
 
 function BanModeBuildTypes()
@@ -918,7 +923,7 @@ function LIMITBIGSHIP(playindex, bigShipCount)
     end
     FLAGENBIGSHIP[playindex] = 1
     -- 纯抽卡模式对可造性另有完整规则（科技、禁海、解锁回合），重算交给它自己。
-    if g_DrawMode == 2 and PureDrawReapplyPlayerQuota ~= nil then
+    if (g_DrawMode == 2 or g_DrawMode == 3) and PureDrawReapplyPlayerQuota ~= nil then
         PureDrawReapplyPlayerQuota(playindex)
         return
     end

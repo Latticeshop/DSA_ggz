@@ -1584,9 +1584,4 @@ function onUnitCreateEvent(createdObjId, createdObjInstanceId, ownerPlayerName)
             registered[i](createdObjId, createdObjInstanceId, ownerPlayerName)
         end
     end
-    -- PureDraw 使用已注册模板的统一出生观察器维护玩家单位登记。放在原有回调
-    -- 之后执行，既不改变旧功能顺序，也能看到前置回调留下的脚本生成标记。
-    if PureDrawOnAnyRegisteredUnitBorn ~= nil then
-        PureDrawOnAnyRegisteredUnitBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    end
 end

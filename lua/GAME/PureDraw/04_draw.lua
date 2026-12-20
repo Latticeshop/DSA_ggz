@@ -1,4 +1,5 @@
--- 讲解见 analysis/地图注释说明文档.md 附录 A.8
+-- 自定义抽卡检测：箱被开启时先出现 CelestialEnergyRailgunAirdrop_Collapse，
+-- 从碎片对象 ID 开始按连号抓取同批原生结果，不再依赖具体 DummySeed 模板名。
 
 function PureDrawRegisterKnownPlayerUnit(unitId, instanceId)
     if unitId == nil then
@@ -16,7 +17,6 @@ function PureDrawRegisterKnownPlayerUnit(unitId, instanceId)
         Serial = g_PureDrawKnownPlayerUnitSerial,
         InstanceId = instanceId,
     }
-    g_PureDrawPendingNativeResultIds[unitId] = nil
 end
 
 function PureDrawRemoveKnownPlayerUnit(unitId)
@@ -24,7 +24,6 @@ function PureDrawRemoveKnownPlayerUnit(unitId)
         return
     end
     g_PureDrawKnownPlayerUnitIds[unitId] = nil
-    g_PureDrawPendingNativeResultIds[unitId] = nil
     g_PureDrawScriptCreatedUnitIds[unitId] = nil
 end
 
@@ -32,7 +31,7 @@ function PureDrawIsKnownPlayerUnit(unitId)
     return g_PureDrawKnownPlayerUnitIds[unitId] ~= nil
 end
 
--- 记录抽卡模式开始时已经存在的玩家单位，避免开局赠送单位或预放置单位被误判。
+-- 记录抽卡启用时已经存在的玩家单位；其他玩法仍用这份登记表区分单位来源。
 function PureDrawInitializeKnownPlayerUnits()
     if g_PureDrawKnownPlayerUnitFilter == nil then
         g_PureDrawKnownPlayerUnitFilter = CreateObjectFilter({
@@ -52,51 +51,9 @@ function PureDrawInitializeKnownPlayerUnits()
     end
 end
 
-function PureDrawOnAnyRegisteredUnitBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    -- 抽卡模式（2）与抽卡功能（1）都要做自定义抽卡处理，只有不开抽卡（0）才整体跳过；
-    -- 生产余额、单位限制、空投十连仍然只属于抽卡模式（见 03_quota / 06_init_mcv）。
-    if g_DrawMode == nil or g_DrawMode == 0
-        or g_PlayerNameToIndex[ownerPlayerName] == nil then
-        return
-    end
-    if not g_PureDrawObservedPlayerUnitHashes[createdObjInstanceId] then
-        return
-    end
-    local createdUnit = GetObjectById(createdObjId)
-    if createdUnit == nil or not ObjectIsAlive(createdUnit) then
-        return
-    end
-    if PureDrawIsKnownPlayerUnit(createdObjId) then
-        return
-    end
-    local isScriptCreated = g_PureDrawScriptCreatedUnitIds[createdObjId]
-    local hasProducer = ObjectGetProducerObject(createdObjId) ~= nil
-    -- 原版箱子结果若是工程师，不直接登记为已知单位：交给统一观察器匹配箱子，
-    -- 强制走自定义抽卡（工程师不允许成为抽卡结果）。自造/赠送工程师仍直接登记。
-    if g_PureDrawNativeEngineerHashes[createdObjInstanceId]
-        and not isScriptCreated and not hasProducer then
-        if not g_PureDrawPendingNativeResultIds[createdObjId] then
-            g_PureDrawPendingNativeResultIds[createdObjId] = true
-            SchedulerModule.delay_call(PureDrawObserveUnknownPlayerUnit, 1,
-                { createdObjId, createdObjInstanceId, ownerPlayerName, 45 })
-        end
-        return
-    end
-    if g_PureDrawAlwaysKnownUnitHashes[createdObjInstanceId]
-        or isScriptCreated or hasProducer then
-        PureDrawRegisterKnownPlayerUnit(createdObjId, createdObjInstanceId)
-        return
-    end
-    if not g_PureDrawPendingNativeResultIds[createdObjId] then
-        g_PureDrawPendingNativeResultIds[createdObjId] = true
-        SchedulerModule.delay_call(PureDrawObserveUnknownPlayerUnit, 1,
-            { createdObjId, createdObjInstanceId, ownerPlayerName, 45 })
-    end
-end
-
 function PureDrawOnBuildableUnitBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
     local playerIndex = g_PlayerNameToIndex[ownerPlayerName]
-    if g_DrawMode ~= 2 or playerIndex == nil then
+    if (g_DrawMode ~= 2 and g_DrawMode ~= 3) or playerIndex == nil then
         return
     end
     if g_PureDrawScriptCreatedUnitIds[createdObjId] then
@@ -106,8 +63,6 @@ function PureDrawOnBuildableUnitBorn(createdObjId, createdObjInstanceId, ownerPl
     end
     local producer = ObjectGetProducerObject(createdObjId)
     if producer == nil then
-        -- 无生产者单位交给统一观察器判断，JapanMechaX 的特殊生产形态仍继续走
-        -- 原有配额重试，以兼容其出生首帧暂时拿不到 producer 的情况。
         if createdObjInstanceId ~= FastHash("JapanMechaX")
             and createdObjInstanceId ~= FastHash("JapanKingOniXMecha_Enhanced") then
             return
@@ -117,83 +72,11 @@ function PureDrawOnBuildableUnitBorn(createdObjId, createdObjInstanceId, ownerPl
         playerIndex, ownerPlayerName, 3)
 end
 
--- 只在已经确认摧毁、尚未匹配的玩家技能箱子中按固定出生坐标选择最近者。
-function PureDrawFindConsumedTrackedCrate(x, y, z, candidateFrame)
-    if x == nil or y == nil then
-        return nil
-    end
-
-    local nearestId, nearestDistanceSquared = nil, 1e9
-    for i = 1, getn(g_PureDrawTrackedCrateList), 1 do
-        local tid = g_PureDrawTrackedCrateList[i]
-        local state = g_PureDrawTrackedCrates[tid]
-        if state ~= nil and state.DestroyedFrame ~= nil and not state.Matched then
-            local dx = x - state.X
-            local dy = y - state.Y
-            local distanceSquared = dx * dx + dy * dy
-            local frameDistance = candidateFrame - state.DestroyedFrame
-            if frameDistance >= -3 and frameDistance <= 60
-                and distanceSquared < nearestDistanceSquared then
-                nearestDistanceSquared = distanceSquared
-                nearestId = tid
-            end
-        end
-    end
-    -- 原生结果通常在箱子接触点附近生成；220 足以覆盖成组单位的出生散布。
-    if nearestDistanceSquared <= 220 * 220 then
-        return nearestId, nearestDistanceSquared
-    end
-    return nil, nil
-end
-
-function PureDrawIsSameNativeBatchType(state, instanceId)
-    -- 工程师永远不是合法的箱子结果：已匹配批次窗口内的工程师一律算同批。
-    if g_PureDrawNativeEngineerHashes[instanceId] then
-        return true
-    end
-    if state.BatchInstanceId == instanceId then
-        return true
-    end
-    local batchInfo = g_PureDrawUnitInfoByHash[state.BatchInstanceId]
-    if batchInfo ~= nil and g_PureDrawUnitInfoByHash[instanceId] == batchInfo then
-        return true
-    end
-    if state.BatchUnitIndex ~= nil and g_UnitNameToUnitIndex[instanceId] == state.BatchUnitIndex then
-        return true
-    end
-    return false
-end
-
--- 已匹配箱子的后续同兵种结果仍属于原批次，不能再占用附近的另一个箱子。
-function PureDrawFindActiveNativeBatch(x, y, z, playerName, instanceId)
-    local nearestId, nearestDistanceSquared = nil, 1e9
-    local now = GetFrame()
-    for i = 1, getn(g_PureDrawTrackedCrateList), 1 do
-        local tid = g_PureDrawTrackedCrateList[i]
-        local state = g_PureDrawTrackedCrates[tid]
-        if state ~= nil and state.Matched and state.BatchUntilFrame ~= nil
-            and now <= state.BatchUntilFrame and state.BatchPlayer == playerName
-            and PureDrawIsSameNativeBatchType(state, instanceId) then
-            local dx = x - state.X
-            local dy = y - state.Y
-            local distanceSquared = dx * dx + dy * dy
-            if distanceSquared < nearestDistanceSquared then
-                nearestDistanceSquared = distanceSquared
-                nearestId = tid
-            end
-        end
-    end
-    if nearestDistanceSquared <= 260 * 260 then
-        return nearestId, nearestDistanceSquared
-    end
-    return nil, nil
-end
-
+g_PureDrawRegisteredProductionHashes = {}
 for tier = 1, 4, 1 do
-    local pool = g_PureDrawBuildableUnitPool[tier]
+    local pool = g_UnitCatalogProduction[tier]
     for i = 1, getn(pool), 1 do
         local unitHash = FastHash(pool[i].Type)
-        g_PureDrawObservedPlayerUnitHashes[unitHash] = true
         if not g_PureDrawRegisteredProductionHashes[unitHash] then
             RegisterUnitCreateCallback(pool[i].Type, PureDrawOnBuildableUnitBorn)
             g_PureDrawRegisteredProductionHashes[unitHash] = true
@@ -202,7 +85,6 @@ for tier = 1, 4, 1 do
         if aliases ~= nil then
             for aliasIndex = 1, getn(aliases), 1 do
                 local aliasHash = FastHash(aliases[aliasIndex])
-                g_PureDrawObservedPlayerUnitHashes[aliasHash] = true
                 if not g_PureDrawRegisteredProductionHashes[aliasHash] then
                     RegisterUnitCreateCallback(aliases[aliasIndex], PureDrawOnBuildableUnitBorn)
                     g_PureDrawRegisteredProductionHashes[aliasHash] = true
@@ -210,6 +92,61 @@ for tier = 1, 4, 1 do
             end
         end
     end
+end
+
+function PureDrawChooseFromUnitList(source)
+    if source == nil then
+        return nil
+    end
+    local eligible = {}
+    for i = 1, getn(source), 1 do
+        local info = source[i]
+        if BanModeIsNameBanned(info.Type) == 0 then
+            tinsert(eligible, info)
+        end
+    end
+    if getn(eligible) == 0 then
+        return nil
+    end
+    local index = floor(GetRandomNumber() * getn(eligible)) + 1
+    if index > getn(eligible) then
+        index = getn(eligible)
+    end
+    return eligible[index]
+end
+
+-- MCV 特殊单位池：四阵营基础基地车，统一 2% 默认概率，不看科技等级。
+-- 具体阵营复用 MCV 符文的持有检测：只从玩家尚未拥有阵营的基地车中随机。
+g_PureDrawMvcSpecial = {
+    { Type = "AlliedMCV", CustomDrawCount = 1 },
+    { Type = "SovietMCV", CustomDrawCount = 1 },
+    { Type = "JapanMCV", CustomDrawCount = 1 },
+    { Type = "CelestialMCV", CustomDrawCount = 1 },
+}
+
+function PureDrawChooseMvcSpecial(playerName)
+    local playerIndex = g_PlayerNameToIndex[playerName]
+    if playerIndex == nil then
+        return nil
+    end
+    local owned = {}
+    if HextechRune ~= nil and HextechRune.GetOwnedMcvFactions ~= nil then
+        owned = HextechRune:GetOwnedMcvFactions(playerIndex) or {}
+    end
+    local candidates = {}
+    for faction = 1, 4, 1 do
+        if not owned[faction] then
+            tinsert(candidates, faction)
+        end
+    end
+    if getn(candidates) == 0 then
+        return nil
+    end
+    local index = floor(GetRandomNumber() * getn(candidates)) + 1
+    if index > getn(candidates) then
+        index = getn(candidates)
+    end
+    return g_PureDrawMvcSpecial[candidates[index]]
 end
 
 function PureDrawChooseWeightedUnit()
@@ -223,22 +160,89 @@ function PureDrawChooseWeightedUnit()
             break
         end
     end
-    local source = g_PureDrawBuildableUnitPool[selectedTier]
-    local eligible = {}
-    for i = 1, getn(source), 1 do
-        if BanModeIsNameBanned(source[i].Type) == 0 then
-            tinsert(eligible, source[i])
+    if selectedTier == 4
+        and GetRandomNumber() < (g_UnitCatalogSpecialChance or 0.05) then
+        local special = PureDrawChooseFromUnitList(g_UnitCatalogSpecial)
+        if special ~= nil then
+            return special
         end
+    end
+    return PureDrawChooseFromUnitList(g_UnitCatalogDraw[selectedTier])
+end
+
+function PureDrawGetPlayerTechLimit(playerName)
+    local seat = g_PlayerNameToIndex[playerName]
+    if seat == nil then
+        return 1
+    end
+    local side = nil
+    if g_SeatToSide ~= nil then
+        side = g_SeatToSide(seat)
+    end
+    local level = 1
+    if side ~= nil and AICOMP ~= nil
+        and AICOMP.GetSideTechLevel ~= nil then
+        level = tonumber(AICOMP.GetSideTechLevel(side)) or 1
+    end
+    if level < 1 then
+        level = 1
+    end
+    if level > 4 then
+        level = 4
+    end
+    return level
+end
+
+-- 随科技等级：从 1..当前上限 的所有可抽类型里等概率取一个，不用 TierWeights。
+-- T5/特殊池仍然只能由抽中 T4 后的升级概率进入。
+function PureDrawChooseTechLimitedUnit(playerName)
+    local techLimit = PureDrawGetPlayerTechLimit(playerName)
+    local eligible = {}
+    for tier = 1, techLimit, 1 do
+        local source = g_UnitCatalogDraw[tier]
+        if source ~= nil then
+            for i = 1, getn(source), 1 do
+                local info = source[i]
+                if BanModeIsNameBanned(info.Type) == 0 then
+                    tinsert(eligible, info)
+                end
+            end
+        end
+    end
+    if getn(eligible) == 0 then
+        return nil
     end
     local index = floor(GetRandomNumber() * getn(eligible)) + 1
     if index > getn(eligible) then
         index = getn(eligible)
     end
-    return eligible[index]
+    local info = eligible[index]
+    if techLimit >= 4 and info.Tier == 4
+        and GetRandomNumber() < (g_UnitCatalogSpecialChance or 0.05) then
+        local special = PureDrawChooseFromUnitList(g_UnitCatalogSpecial)
+        if special ~= nil then
+            return special
+        end
+    end
+    return info
+end
+
+function PureDrawChooseCustomDrawUnit(playerName)
+    if GetRandomNumber() < g_PureDrawConfig.MvcChance then
+        local mcv = PureDrawChooseMvcSpecial(playerName)
+        if mcv ~= nil then
+            return mcv
+        end
+    end
+    if g_DrawMode == 2 then
+        return PureDrawChooseTechLimitedUnit(playerName)
+    end
+    -- 抽卡功能与抽卡模式(全随机) 保持原来的 TierWeights 随机。
+    return PureDrawChooseWeightedUnit()
 end
 
 function PureDrawSpawnCustomUnit(playerName, x, y, z)
-    local info = PureDrawChooseWeightedUnit()
+    local info = PureDrawChooseCustomDrawUnit(playerName)
     if info == nil then
         return
     end
@@ -257,135 +261,14 @@ function PureDrawSpawnCustomUnit(playerName, x, y, z)
                 g_PureDrawScriptCreatedUnitIds[nextObjectId] = nil
                 g_PureDrawScriptCreatedUnitIds[actualId] = true
             end
+            PureDrawRegisterKnownPlayerUnit(actualId, FastHash(info.Type))
         else
             g_PureDrawScriptCreatedUnitIds[nextObjectId] = nil
         end
     end
 end
 
-g_PureDrawCollectorFilter = CreateObjectFilter({
-    Include = "SELECTABLE",
-    Exclude = "STRUCTURE",
-    -- 箱子本身不能作为“拾取者”被检测到（幸运箱子由技能创建时可能属于玩家）。
-    ExcludeThing = {
-        "LuckyUnitCrateSeed",
-        "UnitCrateNew",
-        "UnitCrate",
-    },
-})
-
-function PureDrawFindCollector(x, y, z, radius)
-    local units, count = ObjectFindObjects(nil, {
-        X = x, Y = y, Z = z, Radius = radius or 80, DistType = "CENTER_2D"
-    }, g_PureDrawCollectorFilter)
-    for i = 1, count, 1 do
-        local playerName = ObjectPlayerScriptName(units[i])
-        if g_PlayerNameToIndex[playerName] ~= nil then
-            return playerName
-        end
-    end
-    return nil
-end
-
-function PureDrawDeleteNativeResultNear(x, y, z, playerName, batchInstanceId, batchUnitIndex)
-    if g_PureDrawNativeResultFilter == nil then
-        local nativeTypes = {}
-        for crateType = 1, 4, 1 do
-            local source = g_CrateUnitsTemplate[crateType]
-            for i = 1, getn(source), 1 do
-                tinsert(nativeTypes, source[i].Type)
-            end
-        end
-        for i = 1, getn(g_GroundCrateUnits), 1 do
-            tinsert(nativeTypes, g_GroundCrateUnits[i])
-        end
-        for i = 1, getn(g_AirCrateUnits), 1 do
-            tinsert(nativeTypes, g_AirCrateUnits[i])
-        end
-        for i = 1, getn(g_SeaCrateUnits), 1 do
-            tinsert(nativeTypes, g_SeaCrateUnits[i])
-        end
-        -- 原版箱子也可能开出工程师；工程师不能作为抽卡结果，进入整批删除过滤器，
-        -- 确保拦截自定义抽卡时开出的工程师也会被清理。
-        for i = 1, getn(g_PlayerEngineerTypes), 1 do
-            tinsert(nativeTypes, g_PlayerEngineerTypes[i])
-        end
-        -- 原生箱子也会开出常规生产池单位（例如游骑兵）；这些类型必须一起
-        -- 进入整批删除过滤器，否则混合结果中只会删掉特殊箱子单位。
-        for tier = 1, 4, 1 do
-            local source = g_PureDrawBuildableUnitPool[tier]
-            for i = 1, getn(source), 1 do
-                local unitType = source[i].Type
-                tinsert(nativeTypes, unitType)
-                local aliases = g_PureDrawProductionAliases[unitType]
-                if aliases ~= nil then
-                    for aliasIndex = 1, getn(aliases), 1 do
-                        tinsert(nativeTypes, aliases[aliasIndex])
-                    end
-                end
-            end
-        end
-        g_PureDrawNativeResultFilter = CreateObjectFilter({
-            Rule = "ANY",
-            IncludeThing = nativeTypes,
-        })
-    end
-    local units, count = ObjectFindObjects(nil, {
-        X = x, Y = y, Z = z, Radius = 260, DistType = "CENTER_2D"
-    }, g_PureDrawNativeResultFilter)
-    for i = 1, count, 1 do
-        local unit = units[i]
-        local matchesPlayer = playerName == nil
-            or ObjectPlayerScriptName(unit) == playerName
-        local isUnproduced = ObjectGetProducerObject(unit) == nil
-        local unitId = ObjectGetId(unit)
-        local isUnknown = not PureDrawIsKnownPlayerUnit(unitId)
-        local instanceId = ObjectGetInstanceId(unitId)
-        local matchesBatchType = instanceId == batchInstanceId
-            or (batchUnitIndex ~= nil
-                and g_UnitNameToUnitIndex[instanceId] == batchUnitIndex)
-            or (g_PureDrawUnitInfoByHash[batchInstanceId] ~= nil
-                and g_PureDrawUnitInfoByHash[instanceId]
-                    == g_PureDrawUnitInfoByHash[batchInstanceId])
-        if matchesPlayer and isUnproduced and isUnknown and matchesBatchType then
-            PureDrawRemoveKnownPlayerUnit(unitId)
-            ExecuteAction("NAMED_DELETE", unit)
-        end
-    end
-end
-
-function PureDrawRemoveTrackedCrate(id)
-    local state = g_PureDrawTrackedCrates[id]
-    if state == nil then
-        return
-    end
-    g_PureDrawTrackedCrates[id] = nil
-    local listIndex = state.ListIndex
-    if listIndex ~= nil and listIndex >= 1
-        and listIndex <= getn(g_PureDrawTrackedCrateList) then
-        local lastId = g_PureDrawTrackedCrateList[getn(g_PureDrawTrackedCrateList)]
-        g_PureDrawTrackedCrateList[listIndex] = lastId
-        g_PureDrawTrackedCrateList[getn(g_PureDrawTrackedCrateList)] = nil
-        if lastId ~= id and g_PureDrawTrackedCrates[lastId] ~= nil then
-            g_PureDrawTrackedCrates[lastId].ListIndex = listIndex
-        end
-    end
-end
-
-function PureDrawTrackCustomCrate(id)
-    local state = g_PureDrawTrackedCrates[id]
-    if state == nil then
-        return
-    end
-    local collectorPlayerName = PureDrawFindCollector(state.X, state.Y, state.Z, 65)
-    if collectorPlayerName ~= nil then
-        state.DestroyedFrame = GetFrame()
-    end
-    SchedulerModule.delay_call(PureDrawTrackCustomCrate, 1, { id })
-end
-
--- 只检查本局实际成功生成过的空投落点。阵型生成时会把真实点位登记进来，
--- 因此新增阵型会自动同步，同时不会把未抽中的候选阵型扩大为误判区域。
+-- 空投阵型生成时登记的实际落点；给 AI 空投结果入攻击队使用。
 function PureDrawIsNearAirdropPoint(unitId)
     local x, y, z = ObjectGetPosition(unitId)
     local detectRadius = 220
@@ -400,104 +283,168 @@ function PureDrawIsNearAirdropPoint(unitId)
     return false
 end
 
--- 原生结果模板的专用回调只负责把事件送入统一观察器；所有判定均由已知单位、
--- producer、箱子销毁状态和固定坐标共同完成。
-function PureDrawOnNativeCrateResultBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    PureDrawOnAnyRegisteredUnitBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+-- 玩家抽卡箱被开启时，同一帧里的碎片与原生结果单位共享一段连续对象 ID；
+-- 碎片可能在队首、中间或队尾。以碎片为锚点向两侧扫描，整批删除后补发一次抽卡。
+
+g_PureDrawCollapseTemplateTypes = {
+    "CelestialEnergyRailgunAirdrop_Collapse",
+    "CelestialEnergyRailgunAirdropT4_Collapse",
+}
+g_PureDrawCollapseTypeHashes = {}
+for i = 1, getn(g_PureDrawCollapseTemplateTypes), 1 do
+    g_PureDrawCollapseTypeHashes[FastHash(g_PureDrawCollapseTemplateTypes[i])] = true
 end
 
-function PureDrawObserveUnknownPlayerUnit(createdObjId, instanceId, playerName, retriesLeft)
-    if g_DrawMode == nil or g_DrawMode == 0
-        or PureDrawIsKnownPlayerUnit(createdObjId) then
-        g_PureDrawPendingNativeResultIds[createdObjId] = nil
+function PureDrawOnCrateCollapseBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if g_DrawMode == nil or g_DrawMode == 0 then
         return
     end
-    local createdUnit = GetObjectById(createdObjId)
-    if createdUnit == nil or not ObjectIsAlive(createdUnit) then
-        g_PureDrawPendingNativeResultIds[createdObjId] = nil
+    if g_PureDrawCollapseBatches[createdObjId] ~= nil then
         return
     end
-    if ObjectGetProducerObject(createdObjId) ~= nil
-        or g_PureDrawScriptCreatedUnitIds[createdObjId]
-        or (g_PureDrawAlwaysKnownUnitHashes[instanceId]
-            and not g_PureDrawNativeEngineerHashes[instanceId]) then
-        PureDrawRegisterKnownPlayerUnit(createdObjId, instanceId)
-        return
-    end
-    -- 工程师不能作为抽卡结果：无论箱子是否掷出自定义抽卡，一律强制自定义。
-    local forceCustomDraw = g_PureDrawNativeEngineerHashes[instanceId] == true
     local x, y, z = ObjectGetPosition(createdObjId)
-    local activeBatchId, activeBatchDistance = PureDrawFindActiveNativeBatch(x, y, z,
-        playerName, instanceId)
-    local consumedCrateId, consumedCrateDistance =
-        PureDrawFindConsumedTrackedCrate(x, y, z, GetFrame())
-    -- 同兵种活动批次与另一个未消费箱子同时接近时，仍以最近固定坐标为准。
-    if activeBatchId ~= nil and (consumedCrateId == nil
-        or activeBatchDistance <= consumedCrateDistance) then
-        local activeState = g_PureDrawTrackedCrates[activeBatchId]
-        if activeState.UseCustomDraw or forceCustomDraw then
-            g_PureDrawPendingNativeResultIds[createdObjId] = nil
-            PureDrawRemoveKnownPlayerUnit(createdObjId)
-            ExecuteAction("NAMED_DELETE", createdUnit)
+    if x == nil or y == nil then
+        return
+    end
+    -- 中央空投箱也走同一碎片模板；空投落点已有登记，不能当成玩家幸运箱拦截。
+    if PureDrawIsNearAirdropPoint(createdObjId) then
+        return
+    end
+    g_PureDrawCollapseBatches[createdObjId] = {
+        X = x, Y = y, Z = z,
+        Frame = GetFrame(),
+        ScanRetries = 0,
+    }
+    SchedulerModule.delay_call(PureDrawScanCollapseBatch, 1, { createdObjId })
+end
+
+function PureDrawDeleteCollapsedBatchAgain(unitId)
+    local unit = GetObjectById(unitId)
+    if unit ~= nil and ObjectIsAlive(unit) then
+        ExecuteAction("NAMED_DELETE", unit)
+    end
+end
+
+function PureDrawScanCollapseBatch(collapseId)
+    local batch = g_PureDrawCollapseBatches[collapseId]
+    if batch == nil then
+        return
+    end
+    if g_DrawMode == nil or g_DrawMode == 0 then
+        g_PureDrawCollapseBatches[collapseId] = nil
+        return
+    end
+    if GetFrame() - batch.Frame > 3 then
+        g_PureDrawCollapseBatches[collapseId] = nil
+        return
+    end
+
+    local capturedIds = {}
+    local ownerPlayerName = nil
+    local spawnX, spawnY, spawnZ = batch.X, batch.Y, batch.Z
+    local maxCount = g_PureDrawConfig.CollapseBatchMaxObjects
+    local radiusSquared = g_PureDrawConfig.CollapseBatchRadius
+        * g_PureDrawConfig.CollapseBatchRadius
+
+    -- 碎片可能在批次最前、中间或末尾：先向前找，再向后找。
+    -- 两侧都只接受同归属、离碎片 <60 且没有 producer/不在已知表的单位。
+    local id = collapseId - 1
+    while id >= 1 and getn(capturedIds) < maxCount do
+        local object = GetObjectById(id)
+        if object == nil or not ObjectIsAlive(object) then
+            break
+        end
+        if ObjectGetId(object) ~= id then
+            break
+        end
+        local instanceId = ObjectGetInstanceId(id)
+        if g_PureDrawCollapseTypeHashes[instanceId] then
+            break
+        end
+        local x, y, z = ObjectGetPosition(object)
+        if x == nil or y == nil or (x == 0 and y == 0) then
+            break
+        end
+        local dx = x - batch.X
+        local dy = y - batch.Y
+        if dx * dx + dy * dy >= radiusSquared then
+            break
+        end
+        local unitOwner = ObjectPlayerScriptName(object)
+        if g_PlayerNameToIndex[unitOwner] == nil
+            or (ownerPlayerName ~= nil and ownerPlayerName ~= unitOwner)
+            or g_PureDrawKnownPlayerUnitIds[id]
+            or g_PureDrawScriptCreatedUnitIds[id]
+            or g_PureDrawProducedUnitIds[id]
+            or ObjectGetProducerObject(id) ~= nil then
+            break
+        end
+        ownerPlayerName = unitOwner
+        tinsert(capturedIds, id)
+        id = id - 1
+    end
+    id = collapseId + 1
+    while getn(capturedIds) < maxCount do
+        local object = GetObjectById(id)
+        if object == nil or not ObjectIsAlive(object) then
+            break
+        end
+        if ObjectGetId(object) ~= id then
+            break
+        end
+        local instanceId = ObjectGetInstanceId(id)
+        if g_PureDrawCollapseTypeHashes[instanceId] then
+            break
+        end
+        local x, y, z = ObjectGetPosition(object)
+        if x == nil or y == nil or (x == 0 and y == 0) then
+            break
+        end
+        local dx = x - batch.X
+        local dy = y - batch.Y
+        if dx * dx + dy * dy >= radiusSquared then
+            break
+        end
+        local unitOwner = ObjectPlayerScriptName(object)
+        if g_PlayerNameToIndex[unitOwner] == nil
+            or (ownerPlayerName ~= nil and ownerPlayerName ~= unitOwner)
+            or g_PureDrawKnownPlayerUnitIds[id]
+            or g_PureDrawScriptCreatedUnitIds[id]
+            or g_PureDrawProducedUnitIds[id]
+            or ObjectGetProducerObject(id) ~= nil then
+            break
+        end
+        ownerPlayerName = unitOwner
+        tinsert(capturedIds, id)
+        id = id + 1
+    end
+
+    if getn(capturedIds) == 0 then
+        if batch.ScanRetries < 2 then
+            batch.ScanRetries = batch.ScanRetries + 1
+            SchedulerModule.delay_call(PureDrawScanCollapseBatch, 1, { collapseId })
         else
-            PureDrawRegisterKnownPlayerUnit(createdObjId, instanceId)
+            g_PureDrawCollapseBatches[collapseId] = nil
         end
         return
     end
-    if consumedCrateId ~= nil then
-        g_PureDrawPendingNativeResultIds[createdObjId] = nil
-        local state = g_PureDrawTrackedCrates[consumedCrateId]
-        state.Matched = true
-        state.BatchPlayer = playerName
-        state.BatchInstanceId = instanceId
-        state.BatchUnitIndex = g_UnitNameToUnitIndex[instanceId]
-        state.BatchUntilFrame = GetFrame() + 18
-        if state.UseCustomDraw or forceCustomDraw then
-            SchedulerModule.delay_call(PureDrawInterceptNativeResult, 2,
-                { createdObjId, playerName, state.X, state.Y, state.Z,
-                    consumedCrateId, instanceId, state.BatchUnitIndex, 8 })
-        else
-            PureDrawRegisterKnownPlayerUnit(createdObjId, instanceId)
-            SchedulerModule.delay_call(PureDrawFinishNativePassThrough, 18,
-                { consumedCrateId })
+
+    g_PureDrawCollapseBatches[collapseId] = nil
+    for i = 1, getn(capturedIds), 1 do
+        local id = capturedIds[i]
+        local object = GetObjectById(id)
+        if object ~= nil and ObjectIsAlive(object) then
+            ExecuteAction("NAMED_DELETE", object)
         end
-        return
+        SchedulerModule.delay_call(PureDrawDeleteCollapsedBatchAgain, 1, { id })
     end
-    if retriesLeft > 0 then
-        SchedulerModule.delay_call(PureDrawObserveUnknownPlayerUnit, 1,
-            { createdObjId, instanceId, playerName, retriesLeft - 1 })
-        return
-    end
-    PureDrawRegisterKnownPlayerUnit(createdObjId, instanceId)
+    SchedulerModule.delay_call(PureDrawSpawnCustomUnit, 1,
+        { ownerPlayerName, spawnX, spawnY, spawnZ })
 end
 
-function PureDrawFinishNativePassThrough(crateId)
-    PureDrawRemoveTrackedCrate(crateId)
-end
-
-function PureDrawInterceptNativeResult(createdObjId, playerName, x, y, z,
-    crateId, batchInstanceId, batchUnitIndex, passesLeft)
-    local state = g_PureDrawTrackedCrates[crateId]
-    if state == nil then
-        return
-    end
-    PureDrawDeleteNativeResultNear(x, y, z, playerName,
-        batchInstanceId, batchUnitIndex)
-    if ObjectIsAlive(createdObjId) then
-        PureDrawRemoveKnownPlayerUnit(createdObjId)
-        ExecuteAction("NAMED_DELETE", GetObjectById(createdObjId))
-    end
-    if not state.CustomResultSpawned then
-        state.CustomResultSpawned = true
-        PureDrawSpawnCustomUnit(playerName, x, y, z)
-    end
-    if passesLeft > 0 and GetFrame() <= state.BatchUntilFrame then
-        SchedulerModule.delay_call(PureDrawInterceptNativeResult, 2,
-            { createdObjId, playerName, x, y, z, crateId,
-                batchInstanceId, batchUnitIndex, passesLeft - 1 })
-        return
-    end
-    PureDrawRemoveTrackedCrate(crateId)
+for i = 1, getn(g_PureDrawCollapseTemplateTypes), 1 do
+    RegisterUnitCreateCallback(g_PureDrawCollapseTemplateTypes[i],
+        PureDrawOnCrateCollapseBorn)
 end
 
 function PureDrawJoinAIAttackTeam(unitId)
@@ -558,7 +505,7 @@ function PureDrawTryJoinAirdropAIUnit(unitId)
 end
 
 function PureDrawOnAIUnitBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    if g_DrawMode ~= 2 then
+    if g_DrawMode ~= 2 and g_DrawMode ~= 3 then
         return
     end
     if ownerPlayerName ~= "PlyrCivilian" and ownerPlayerName ~= "PlyrCreeps" then
@@ -602,7 +549,8 @@ function PureDrawScanNewAIUnitsNearAirdrops(markOnly)
 end
 
 function PureDrawContinueAirdropAIUnitScan()
-    if g_DrawMode ~= 2 or GetFrame() > g_PureDrawAirdropAIScanUntilFrame then
+    if (g_DrawMode ~= 2 and g_DrawMode ~= 3)
+        or GetFrame() > g_PureDrawAirdropAIScanUntilFrame then
         g_PureDrawAirdropAIScanActive = nil
         return
     end
@@ -630,7 +578,6 @@ g_PureDrawRegisteredAIUnitHashes = {}
 for unitIndex = 1, unitcountmax, 1 do
     local unitType = UNITLIST[unitIndex]
     local unitHash = FastHash(unitType)
-    g_PureDrawObservedPlayerUnitHashes[unitHash] = true
     if not g_PureDrawRegisteredAIUnitHashes[unitHash] then
         RegisterUnitCreateCallback(unitType, PureDrawOnAIUnitBorn)
         g_PureDrawRegisteredAIUnitHashes[unitHash] = true

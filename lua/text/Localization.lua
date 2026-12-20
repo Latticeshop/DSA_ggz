@@ -117,6 +117,8 @@ Localization._text_sources = {
     ["game_mode.no_navy_suffix"] = { zh = " (禁止海军)", en = " (No Navy)" },
     ["game_mode.lucky_crate_suffix"] = { zh = "已启用抽卡功能", en = "Lucky Crate Enabled" },
     ["game_mode.pure_draw_suffix"] = { zh = "已启用抽卡模式", en = "Pure Draw Enabled" },
+    ["game_mode.tech_draw_suffix"] = { zh = "已启用抽卡模式(随科技等级)", en = "Tech-Limited Draw Enabled" },
+    ["game_mode.random_draw_suffix"] = { zh = "已启用抽卡模式(全随机)", en = "Full-Random Draw Enabled" },
     ["game_mode.shrink_name"] = { zh = "缩小", en = "Shrink" },
     ["game_mode.no_navy_name"] = { zh = "禁海", en = "No Navy" },
     ["game_mode.feature_separator"] = { zh = "，", en = ", " },
@@ -126,6 +128,8 @@ Localization._text_sources = {
     ["draw_mode.disabled"] = { zh = "不启用抽卡", en = "Draw Disabled" },
     ["draw_mode.original"] = { zh = "抽卡功能", en = "Lucky Crate" },
     ["draw_mode.pure"] = { zh = "抽卡模式", en = "Pure Draw" },
+    ["draw_mode.tech"] = { zh = "抽卡模式(随科技等级)", en = "Draw Mode (Tech-Limited)" },
+    ["draw_mode.random"] = { zh = "抽卡模式(全随机)", en = "Draw Mode (Full-Random)" },
     ["draw_mode.back"] = { zh = "返回上一页", en = "Back" },
     ["more_options.dialog.title"] = { zh = "更多选项", en = "More Options" },
     ["more_options.entry"] = { zh = "更多选项", en = "More Options" },
@@ -500,11 +504,12 @@ Localization._text_sources = {
 升本模式：玩家需要花钱来解锁更多的电厂和更高科技权限，科技权限所需金额随时间减少，同一阵营共同解锁
 缩小模式：场上的单位获得缩小BUFF！
 抽卡功能：可以使用抽卡技能获得额外单位。禁止在战场中央抽卡！
-抽卡模式：开局开放抽卡；每3回合内只能生产5个单位，抽卡结果有一半概率替换为全阵营加权生产单位，场地中间会有随机空投！
+抽卡模式(随科技等级)：开局开放抽卡；每3回合内只能生产5个单位，玩家抽卡结果按当前科技上限转换为随机自定义抽卡单位，其抽卡单位不会超过当前科技，场地中间会有随机空投！
+抽卡模式(全随机)：开局开放抽卡；每3回合内只能生产5个单位，玩家抽卡结果按概率转换为自定义抽卡单位，场地中间会有随机空投！
 海克斯符文：发放回合为第 3/10/18/27 回合，每次全场统一发放稀有度为 棱彩/黄金/白银 的海克斯符文，为战场带来随机可能性！按 J 键可收起/重新展开选择界面，上方技能栏有海克斯面板可查看全场玩家符文。
 护甲计算公式：减伤百分比＝护甲值／（护甲值＋100）
 可点击下方"更新日志"按钮查看更新内容]],
-        en = "DSA Game Rules：\nThis map is developed with assistance from Latticeshop. It contains many experimental features and may be unstable. Features that pass testing will be updated and merged into the official DSA map.\n1. Units you build are recorded. At the start of each round, all units you have built are respawned on the battlefield under AI control.\n2. Upper-side players (Angel) units appear on the right side of the battlefield. Lower-side players (Devil) units appear on the left side.\n3. Power plants provide income. Build power plants ASAP to avoid running out of money. Soviet Super Reactors and Celestial Diversion Spire do not provide income (tech unlock only). Building T4 high-tech grants a free Veteran Academy.\nStandard Mode：Limited income in early stages. Destroy enemy defense towers to unlock more power plants and technology.\nDeath Mode：Both sides start with only their final tower remaining, with no tech-access restrictions.\nLevel-Up Mode：Players spend money to unlock more power plants and higher tech tiers. Tech unlock costs decrease over time, and players of the same faction share their unlocks.\nShrink Mode：Units on the battlefield receive the Shrink buff!\nLucky Crate Feature：Use the Lucky Crate skill to gain extra units. Do not use it in the central battlefield!\nPure Draw Mode：Lucky Crates are available from the start. Only 5 units may be produced during each 3-round cycle. Half of all draws are replaced with weighted buildable units from all factions, and random airdrops appear in the center of the battlefield!\nHextech Runes：Granted on rounds 3/10/18/27, each time with one rarity for the whole field (Prismatic/Gold/Silver), bringing random twists to battle! Press J to hide or restore the selection screen. Use the Hextech Panel in the top button bar to view the runes of every player.\nArmor formula：damage reduction ratio is armor divided by armor plus 100.\nClick the Update Log button below to view update details."
+        en = "DSA Game Rules：\nThis map is developed with assistance from Latticeshop. It contains many experimental features and may be unstable. Features that pass testing will be updated and merged into the official DSA map.\n1. Units you build are recorded. At the start of each round, all units you have built are respawned on the battlefield under AI control.\n2. Upper-side players (Angel) units appear on the right side of the battlefield. Lower-side players (Devil) units appear on the left side.\n3. Power plants provide income. Build power plants ASAP to avoid running out of money. Soviet Super Reactors and Celestial Diversion Spire do not provide income (tech unlock only). Building T4 high-tech grants a free Veteran Academy.\nStandard Mode：Limited income in early stages. Destroy enemy defense towers to unlock more power plants and technology.\nDeath Mode：Both sides start with only their final tower remaining, with no tech-access restrictions.\nLevel-Up Mode：Players spend money to unlock more power plants and higher tech tiers. Tech unlock costs decrease over time, and players of the same faction share their unlocks.\nShrink Mode：Units on the battlefield receive the Shrink buff!\nLucky Crate Feature：Use the Lucky Crate skill to gain extra units. Do not use it in the central battlefield!\nDraw Mode (Tech-Limited)：Lucky Crates are available from the start; only 5 units may be produced during each 3-round cycle. Player crate results are converted to random custom draw units according to the current tech cap, and drawn units will never exceed the current tech. Random airdrops appear in the center of the battlefield!\nDraw Mode (Full Random)：Lucky Crates are available from the start; only 5 units may be produced during each 3-round cycle. Player crate results are converted to custom draw units by probability, and random airdrops appear in the center of the battlefield!\nHextech Runes：Granted on rounds 3/10/18/27, each time with one rarity for the whole field (Prismatic/Gold/Silver), bringing random twists to battle! Press J to hide or restore the selection screen. Use the Hextech Panel in the top button bar to view the runes of every player.\nArmor formula：damage reduction ratio is armor divided by armor plus 100.\nClick the Update Log button below to view update details."
     },
     ["game.qq_group"] = { 
         zh = "自走棋交流/反馈QQ群：219951578\n", 

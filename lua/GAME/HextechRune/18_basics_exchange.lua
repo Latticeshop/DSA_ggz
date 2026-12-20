@@ -1794,7 +1794,7 @@ end
 function HextechRune:RestoreIndependentBuildGates(playerIndex)
     -- 抽卡模式里这两类本来就不许手动生产（LockPlayerProduction 的语义就是「抽卡模式下
     -- 玩家永远无法自行产出这些单位」），保持关闭，别在解锁时反而把它们打开。
-    if g_DrawMode == 2 then
+    if g_DrawMode == 2 or g_DrawMode == 3 then
         return
     end
     local playerName = "Player_" .. playerIndex
@@ -1832,7 +1832,7 @@ function HextechRune:SetPlayerProductionEnabled(playerIndex, enabled)
         end
         return
     end
-    if g_DrawMode == 2 and PureDrawReapplyPlayerQuota ~= nil then
+    if (g_DrawMode == 2 or g_DrawMode == 3) and PureDrawReapplyPlayerQuota ~= nil then
         -- 抽卡模式：生产余额是硬上限，必须按余额重算，不能全开。
         PureDrawReapplyPlayerQuota(playerIndex)
     elseif PureDrawSetPlayerBuildability ~= nil then

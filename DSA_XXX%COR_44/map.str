@@ -126,6 +126,18 @@ SCRIPT:CrateEnabled_EN
 "Lucky Crate Enabled"
 END
 
+SCRIPT:CrateFunctionEnabled
+"抽卡功能已启用"
+END
+
+SCRIPT:CrateFunctionEnabled?english
+"Lucky Crate Feature Enabled"
+END
+
+SCRIPT:CrateFunctionEnabled_EN
+"Lucky Crate Feature Enabled"
+END
+
 SCRIPT:JapanAmbushHelp
 "每使用一次帽子协议，后续所有回合加入5个坦克杀手"
 END

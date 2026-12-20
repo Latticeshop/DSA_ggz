@@ -4,3 +4,7 @@ map.xml
 DSA_XXX%COR.tga
 DSA_XXX%COR.edit.xml
 DSA_XXX%COR_info.json
+# 卡池生成过程的临时快照/报告（源数据已并入 analysis/unit_catalog_data.py）
+analysis/unit_catalog_generated.json
+analysis/unit_observation_types.json
+analysis/unit_pool_legacy.json

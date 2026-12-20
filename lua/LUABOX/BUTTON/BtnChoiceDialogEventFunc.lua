@@ -7,7 +7,7 @@ g_GameMode = 1;
 g_EnableDeathModeEffect = 0;
 g_EnableShrinkMode = 0;
 g_DisableSeaArmy = 0;
-g_DrawMode = 0; -- 0: disabled, 1: original lucky crate, 2: pure draw
+g_DrawMode = 0; -- 0: disabled, 1: lucky crate, 2: pure draw (tech-limited), 3: pure draw (full random)
 g_LuckyCrateMode = 0; -- compatibility flag used by the existing lucky-crate implementation
 g_HextechCount = 0; -- 海克斯符文发放次数：可选 0~4，默认随局外“开启随机箱子”配置选择 0 或 3
 g_HextechCountManuallySet = false; -- 房主是否在选项 5 手动设置过海克斯次数（设置过就不再被随机箱子默认值覆盖）
@@ -779,7 +779,9 @@ function BtnChoiceDialogEventFunc_ShowGameModeDialog(playerName)
                 if g_DrawMode == 1 then
                     drawModeName = Localization.get("draw_mode.original")
                 elseif g_DrawMode == 2 then
-                    drawModeName = Localization.get("draw_mode.pure")
+                    drawModeName = Localization.get("draw_mode.tech")
+                elseif g_DrawMode == 3 then
+                    drawModeName = Localization.get("draw_mode.random")
                 end
                 tinsert(self.Choices, Localization.get("draw_mode.open", drawModeName))
             elseif i == 5 then
@@ -819,7 +821,7 @@ function BtnChoiceDialogEventFunc_ShowGameModeDialog(playerName)
             -- 假如选择了确认按钮，设置游戏模式
             g_EnableDeathModeEffect = self:BooleanToNumber(deathGameOption.IsSelected)
             g_LuckyCrateMode = 0
-            if g_DrawMode == 1 or g_DrawMode == 2 then
+            if g_DrawMode ~= nil and g_DrawMode ~= 0 then
                 g_LuckyCrateMode = 1
             end
             BtnChoiceDialogEventFunc_ApplyHostHextechSetting()
@@ -948,16 +950,17 @@ function BtnChoiceDialogEventFunc_ShowDrawModeDialog(playerName)
         self.Choices = {
             Localization.get("draw_mode.disabled"),
             Localization.get("draw_mode.original"),
-            Localization.get("draw_mode.pure"),
+            Localization.get("draw_mode.tech"),
+            Localization.get("draw_mode.random"),
             Localization.get("draw_mode.back"),
         }
-        if g_DrawMode >= 0 and g_DrawMode <= 2 then
+        if g_DrawMode >= 0 and g_DrawMode <= 3 then
             self.Choices[g_DrawMode + 1] = self.Choices[g_DrawMode + 1]
                 .. Localization.get("game_mode.selected_suffix")
         end
     end
     dialogData.OnChoice = function(self, buttonIndex)
-        if buttonIndex >= 1 and buttonIndex <= 3 then
+        if buttonIndex >= 1 and buttonIndex <= 4 then
             g_DrawMode = buttonIndex - 1
             g_LuckyCrateMode = 0
             if g_DrawMode ~= 0 then
@@ -968,14 +971,16 @@ function BtnChoiceDialogEventFunc_ShowDrawModeDialog(playerName)
             if g_DrawMode == 1 then
                 selectedDrawModeName = Localization.get("draw_mode.original")
             elseif g_DrawMode == 2 then
-                selectedDrawModeName = Localization.get("draw_mode.pure")
+                selectedDrawModeName = Localization.get("draw_mode.tech")
+            elseif g_DrawMode == 3 then
+                selectedDrawModeName = Localization.get("draw_mode.random")
             end
             exMessageAppendToMessageArea(
                 Localization.get("game_mode.host.selected", selectedDrawModeName))
             self:RefreshData()
             ButtonChoiceDialogManager:ShowDialog(self)
             return
-        elseif buttonIndex == 4 then
+        elseif buttonIndex == 5 then
             BtnChoiceDialogEventFunc_ShowGameModeDialog(self.PlayerName)
             return
         end
@@ -1285,7 +1290,9 @@ function BtnChoiceDialogEventFunc_InvokeStartGame()
     if g_DrawMode == 1 then
         drawModeText = Localization.get("game_mode.lucky_crate_suffix")
     elseif g_DrawMode == 2 then
-        drawModeText = Localization.get("game_mode.pure_draw_suffix")
+        drawModeText = Localization.get("game_mode.tech_draw_suffix")
+    elseif g_DrawMode == 3 then
+        drawModeText = Localization.get("game_mode.random_draw_suffix")
     end
     local preselectedSkillCount = getn(g_PreselectedSkillIndices)
     -- 池子最终会补满两侧（每侧 4 项），正常开局是 8 项；6 人时代的 6 项不再匹配。

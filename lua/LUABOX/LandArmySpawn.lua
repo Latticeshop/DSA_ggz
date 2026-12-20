@@ -5,6 +5,7 @@ function SpawnNoNavyAmphibiousLand_left()
     end
     -- 驱逐舰单独延迟生成，避免其两栖形态异常中断磁暴快艇的生成流程。
     SchedulerModule.delay_call(SpawnNoNavyAssaultDestroyerLand_left, 1, {})
+    SchedulerModule.delay_call(SpawnNoNavyAlliedDestroyerLand_left, 1, {})
 end
 
 function SpawnNoNavyAmphibiousLand_right()
@@ -13,6 +14,36 @@ function SpawnNoNavyAmphibiousLand_right()
         UNITSPST_right(teslaBoatIndex, teslaBoatIndex, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
     end
     SchedulerModule.delay_call(SpawnNoNavyAssaultDestroyerLand_right, 1, {})
+    SchedulerModule.delay_call(SpawnNoNavyAlliedDestroyerLand_right, 1, {})
+end
+
+-- 禁海时突袭驱逐舰按 UNITCOUNT 直接在重装陆地点创建，并直接放进重装进攻队。
+function SpawnNoNavyAlliedDestroyerLandForSide(seats, teamIndex, angle)
+    local unitIndex = g_UnitNameToUnitIndex["AlliedAntiNavyShipTech1"]
+    if unitIndex == nil then
+        return
+    end
+    local spindex = 1
+    for _si = 1, getn(seats), 1 do
+        local playindex = seats[_si]
+        local unitCount = UNITCOUNT[playindex][unitIndex] or 0
+        for i = 1, unitCount, 1 do
+            g_SpawnUnitAtPoint(HEAVYVEHSP, teamIndex, HEAVYVEHATTACK, spindex,
+                "AlliedAntiNavyShipTech1", angle)
+            spindex = spindex + 1
+            if spindex > 6 then
+                spindex = 1
+            end
+        end
+    end
+end
+
+function SpawnNoNavyAlliedDestroyerLand_left()
+    SpawnNoNavyAlliedDestroyerLandForSide(g_Seat7, 7, 0)
+end
+
+function SpawnNoNavyAlliedDestroyerLand_right()
+    SpawnNoNavyAlliedDestroyerLandForSide(g_Seat8, 8, 180)
 end
 
 function SpawnNoNavyAssaultDestroyerLandForSide(seats, teamIndex, angle)

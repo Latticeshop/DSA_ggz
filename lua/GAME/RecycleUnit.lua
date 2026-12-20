@@ -181,7 +181,6 @@ g_VehicleJapan = {
     {Type = "JapanMissileMechaAdvanced", Image = "Button_JapanMissileMechaAdvanced", Name = Localization.recycle('unit.JapanMissileMechaAdvanced'), Money = 1800},
     {Type = "JapanAntiVehicleVehicleTech3", Image = "Button_JapanAntiVehicleVehicleTech3", Name = Localization.recycle('unit.JapanAntiVehicleVehicleTech3'), Money = 2200},
     {Type = "JapanAntiStructureVehicle", Image = "Button_JapanAntiStructureVehicle", Name = Localization.recycle('unit.JapanAntiStructureVehicle'), Money = 1800},
-    {Type = "JapanInterceptorAircraft", Image = "Button_JapanInterceptorAircraft_sea", Name = Localization.recycle('unit.JapanInterceptorAircraft'), Money = 850},
     {Type = "JapanMechaX", Image = "Button_RedKingOni", Name = Localization.recycle('unit.JapanMechaX'), Money = 4500},
     {Type = "JapanMechaKing", Image = "Button_JapanMechaKing", Name = "将军刽子手", Money = 6000,
         ExcludedFromBonusPool = true},
@@ -244,6 +243,7 @@ g_AirCraftSoviet = {
 }
 
 g_AirCraftJapan = {
+    {Type = "JapanInterceptorAircraft", Image = "Button_JapanInterceptorAircraft_sea", Name = Localization.recycle('unit.JapanInterceptorAircraft'), Money = 850},
     -- 秒速五厘米：持有该符文后，樱花回天雷以鬼樱特攻机入池，按樱花回天雷原价回收。
     {Type = "JapanSakuraAttackRocket", Image = "Portrait_JapanInterceptorAircraft_air",
         Name = Localization.recycle('unit.JapanSakuraAttackRocket'), Money = 850},

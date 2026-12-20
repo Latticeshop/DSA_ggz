@@ -1,57 +1,19 @@
 -- 讲解见 analysis/地图注释说明文档.md 附录 A.5
 
 function PureDrawOnCrateSeedBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    local x, y, z = ObjectGetPosition(createdObjId)
     -- 系统空投在生成前预登记对象 ID，因此不会进入玩家自定义抽卡检测。
     local isAirdrop = g_PureDrawAirdropCrateIds[createdObjId] == true
-    local trackCrate = (g_DrawMode == 1 or g_DrawMode == 2) and not isAirdrop
-    if trackCrate then
-        local roll = GetRandomNumber()
-        local listIndex = getn(g_PureDrawTrackedCrateList) + 1
-        g_PureDrawTrackedCrateList[listIndex] = createdObjId
-        g_PureDrawTrackedCrates[createdObjId] = {
-            X = x,
-            Y = y,
-            Z = z,
-            Owner = ownerPlayerName,
-            ListIndex = listIndex,
-            UseCustomDraw = roll < g_PureDrawConfig.CustomDrawChance,
-            Matched = false,
-        }
-    end
     if not isAirdrop then
         -- 保持旧版规则：禁止把玩家箱子投放到中央战场（空投箱子不受此限制）。
         SchedulerModule.delay_call(NoCreatesInCenter, 1, { createdObjId })
     end
-    if trackCrate then
-        SchedulerModule.delay_call(PureDrawTrackCustomCrate, 2, { createdObjId })
-    end
 end
 
--- 兼容备份：若某些途径确实创建了 UnitCrateNew / UnitCrate 物理箱，同样直接跟踪。
+-- 兼容备份：若某些途径确实创建了 UnitCrateNew / UnitCrate 物理箱，同样执行中央禁区检查。
 function PureDrawOnPhysicalCrateBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
-    local x, y, z = ObjectGetPosition(createdObjId)
     local isAirdrop = g_PureDrawAirdropCrateIds[createdObjId] == true
-    local trackCrate = (g_DrawMode == 1 or g_DrawMode == 2) and not isAirdrop
-    if trackCrate then
-        local roll = GetRandomNumber()
-        local listIndex = getn(g_PureDrawTrackedCrateList) + 1
-        g_PureDrawTrackedCrateList[listIndex] = createdObjId
-        g_PureDrawTrackedCrates[createdObjId] = {
-            X = x,
-            Y = y,
-            Z = z,
-            Owner = ownerPlayerName,
-            ListIndex = listIndex,
-            UseCustomDraw = roll < g_PureDrawConfig.CustomDrawChance,
-            Matched = false,
-        }
-    end
     if not isAirdrop then
         SchedulerModule.delay_call(NoCreatesInCenter, 1, { createdObjId })
-    end
-    if trackCrate then
-        SchedulerModule.delay_call(PureDrawTrackCustomCrate, 2, { createdObjId })
     end
 end
 
@@ -79,7 +41,8 @@ end
 -- 原生箱子结果落在被禁兵种上时，换成另一个未被禁的箱子结果（纯抽卡模式专用）。
 -- 「要不要换」在同步阶段就判定完，delay_call 只带 id 与玩家名（Lua 4.0 无闭包）。
 function PureDrawReplaceNativeBannedResult(createdObjId, createdObjInstanceId, ownerPlayerName, banType)
-    if g_DrawMode ~= 2 or g_PlayerNameToIndex[ownerPlayerName] == nil then
+    if (g_DrawMode ~= 2 and g_DrawMode ~= 3)
+        or g_PlayerNameToIndex[ownerPlayerName] == nil then
         return
     end
     if BanModeIsTypeBanned(banType) ~= 1 then
@@ -253,7 +216,7 @@ function PureDrawSpawnAirdrop()
 end
 
 function PureDrawAirdropCheck()
-    if g_DrawMode == 2 then
+    if g_DrawMode == 2 or g_DrawMode == 3 then
         local roll = GetRandomNumber()
         if roll < g_PureDrawConfig.AirdropChance then
             PureDrawSpawnAirdrop()
@@ -263,7 +226,7 @@ function PureDrawAirdropCheck()
 end
 
 function PureDrawOnRoundBeginRefreshQuota()
-    if g_DrawMode ~= 2 then
+    if g_DrawMode ~= 2 and g_DrawMode ~= 3 then
         return
     end
     local round = exCounterGetByName("lvc")

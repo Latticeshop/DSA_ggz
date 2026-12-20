@@ -502,7 +502,6 @@ HextechRune.IllusoryHintTextIndex = 240
 -- 用来确认它到底出生了没有、会不会自己开火。确认完记得改回 false。
 HextechRune.IllusoryVisibleTest = false
 -- 懒构建缓存
-HextechRune.IllusoryTierMap = nil
 HextechRune.IllusoryCatalog = nil
 HextechRune.IllusoryTurretCatalog = nil
 
@@ -583,61 +582,33 @@ function HextechRune:GetIllusoryUnitTier(unitType)
     if unitType == nil then
         return nil
     end
-    if self.IllusoryTierMap == nil then
-        local map = {}
-        if g_PureDrawBuildableUnitPool ~= nil then
-            for tier = 1, 6, 1 do
-                local tierPool = g_PureDrawBuildableUnitPool[tier]
-                if tierPool ~= nil then
-                    for i = 1, getn(tierPool), 1 do
-                        local unitInfo = tierPool[i]
-                        if unitInfo ~= nil and unitInfo.Type ~= nil
-                            and map[unitInfo.Type] == nil then
-                            map[unitInfo.Type] = tier
-                        end
-                    end
-                end
-            end
+    if g_UnitCatalogTierByType ~= nil then
+        local tier = g_UnitCatalogTierByType[unitType]
+        if tier ~= nil then
+            return tier
         end
-        if self.NonProductionUnitTier ~= nil then
-            for unitTypeKey, tier in self.NonProductionUnitTier do
-                if map[unitTypeKey] == nil then
-                    map[unitTypeKey] = tier
-                end
-            end
-        end
-        if self.ProductionFormTierOverride ~= nil then
-            for unitTypeKey, tier in self.ProductionFormTierOverride do
-                map[unitTypeKey] = tier
-            end
-        end
-        self.IllusoryTierMap = map
-    end
-    local tier = self.IllusoryTierMap[unitType]
-    if tier ~= nil then
-        return tier
     end
     -- 形态名兜底：抽卡池只登记基础形态，回收表里的形态（AC130 / 超时空信标形态 /
     -- 一式磁轨炮重巡…）在池里查不到阶级，按基础形态的阶级算。
     local baseType = self:GetIllusoryTierBaseType(unitType)
     if baseType ~= nil then
-        local baseTier = self.IllusoryTierMap[baseType]
+        local baseTier = nil
+        if g_UnitCatalogTierByType ~= nil then
+            baseTier = g_UnitCatalogTierByType[baseType]
+        end
         if baseTier ~= nil then
-            self.IllusoryTierMap[unitType] = baseTier
             return baseTier
         end
     end
-    -- 再退到 05 的完整口径（hash 表 Tier / NonProductionUnitTier / TechN 名字后缀）。
+    -- 再退到 05 的完整口径。
     if self.GetUltimateCreatureUnitTier ~= nil then
         local otherTier = self:GetUltimateCreatureUnitTier(unitType)
         if otherTier ~= nil then
-            self.IllusoryTierMap[unitType] = otherTier
             return otherTier
         end
     end
     -- 先锋武装炮艇机的超时空信标形态（AlliedChronoBeacon 一族）用户裁定统一 T4。
     if strfind(unitType, "ChronoBeacon") ~= nil then
-        self.IllusoryTierMap[unitType] = 4
         return 4
     end
     return nil
@@ -827,13 +798,13 @@ function HextechRune:IsIllusoryUnitProducible(unitType)
     if unitType == nil then
         return false
     end
-    if g_PureDrawBuildableUnitSet == nil then
+    if g_UnitCatalogProductionSet == nil then
         return true
     end
-    if g_PureDrawBuildableUnitSet[unitType] ~= nil then
+    if g_UnitCatalogProductionSet[unitType] ~= nil then
         return true
     end
-    if FastHash ~= nil and g_PureDrawBuildableUnitSet[FastHash(unitType)] ~= nil then
+    if FastHash ~= nil and g_UnitCatalogProductionSet[FastHash(unitType)] ~= nil then
         return true
     end
     return false
@@ -935,9 +906,9 @@ function HextechRune:BuildIllusoryTurretPool(playerIndex)
             end
         end
     end
-    if self:IsIllusoryCrateDrawActive() and g_PureDrawBuildableUnitPool ~= nil then
-        for tier = 1, 6, 1 do
-            local tierPool = g_PureDrawBuildableUnitPool[tier]
+    if self:IsIllusoryCrateDrawActive() and g_UnitCatalogDraw ~= nil then
+        for tier = 1, 4, 1 do
+            local tierPool = g_UnitCatalogDraw[tier]
             if tierPool ~= nil then
                 for i = 1, getn(tierPool), 1 do
                     local unitType = tierPool[i].Type
@@ -954,7 +925,7 @@ function HextechRune:BuildIllusoryTurretPool(playerIndex)
     return result
 end
 
--- 抽卡模式(g_DrawMode 2) 或 抽卡功能（一塔后开启的幸运箱子）任一开着就算是"有箱子单位"。
+-- 抽卡模式(g_DrawMode 2/3) 或 抽卡功能（一塔后开启的幸运箱子）任一开着就算是"有箱子单位"。
 function HextechRune:IsIllusoryCrateDrawActive()
     if g_DrawMode ~= nil and g_DrawMode ~= 0 then
         return true

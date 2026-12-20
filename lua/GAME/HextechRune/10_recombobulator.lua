@@ -5,27 +5,15 @@ HextechRune = HextechRune or {}
 -- 普通来源目标落在 T4 时的稀有概率，和稀有来源保住稀有的概率。
 HextechRune.RecombobulatorRareChance = 0.05
 HextechRune.RecombobulatorRareKeepChance = 0.5
--- 稀有池无视阶级：母舰（T5，阶级表里按 T4 结算）与特等奖混在同一张表里互滚。
-HextechRune.RecombobulatorRareTypes = {
-    "AlliedGaintAirCraftCarrier_B",   -- 奥林匹斯级航空母舰
-    "JapanYumiAircraftCarrier",       -- 千鸟特攻母舰
-    "CelestialAdvanceAircraftTech4",  -- 摇光巡天炮
-    "AlliedAntiStructureShip",        -- 航母
-    "SovietAntiStructureShip",        -- 无畏
-    "JapanAntiStructureShip",         -- 将军
-    "CelestialAntiStructureShip",     -- 玄武
-    "AlliedThetisBattleShip",         -- 忒提斯战列舰
-}
-
 -- 稀有单位按 UNITLIST 下标登记：摇光的强化形态共用同一个下标，按类型名判定会漏。
 function HextechRune:BuildRecombobulatorRareSet()
     if self.RecombobulatorRareIndexes ~= nil then
         return
     end
     local rare = {}
-    local types = self.RecombobulatorRareTypes
+    local types = g_UnitCatalogSpecial
     for i = 1, getn(types), 1 do
-        local unitIndex = g_UnitNameToUnitIndex[types[i]]
+        local unitIndex = g_UnitNameToUnitIndex[types[i].Type]
         if unitIndex ~= nil then
             rare[unitIndex] = true
         end
@@ -37,39 +25,20 @@ function HextechRune:IsRecombobulatorRareIndex(unitIndex)
     return self.RecombobulatorRareIndexes[unitIndex] == true
 end
 
--- 结果类型白名单：抽卡生产池（含生产别名）+ 箱子模板。用白名单而不是 UNITLIST
--- 全量，是为了把尚未实装的预留单位排除在结果之外，避免重组出无法正常参战的单位。
+-- 结果类型白名单：直接复用新的抽卡单位表，特殊池不进入普通重滚。
 function HextechRune:BuildRecombobulatorTypeFilter()
     if self.RecombobulatorAllowedTypes ~= nil then
         return self.RecombobulatorAllowedTypes
     end
     local allowed = {}
-    if g_PureDrawBuildableUnitPool ~= nil then
+    if g_UnitCatalogDraw ~= nil then
         for tier = 1, 4, 1 do
-            local tierPool = g_PureDrawBuildableUnitPool[tier]
+            local tierPool = g_UnitCatalogDraw[tier]
             if tierPool ~= nil then
                 for i = 1, getn(tierPool), 1 do
                     local unitType = tierPool[i].Type
                     if unitType ~= nil then
                         allowed[unitType] = true
-                        local aliases = g_PureDrawProductionAliases[unitType]
-                        if aliases ~= nil then
-                            for aliasIndex = 1, getn(aliases), 1 do
-                                allowed[aliases[aliasIndex]] = true
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-    if g_CrateUnitsTemplate ~= nil then
-        for category = 1, 4, 1 do
-            local unitInfos = g_CrateUnitsTemplate[category]
-            if unitInfos ~= nil then
-                for i = 1, getn(unitInfos), 1 do
-                    if unitInfos[i].Type ~= nil then
-                        allowed[unitInfos[i].Type] = true
                     end
                 end
             end

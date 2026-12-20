@@ -104,7 +104,7 @@ end
 function PureDrawSetPlayerBuildability(playerIndex, enable)
     local playerName = "Player_" .. playerIndex
     for tier = 1, 4, 1 do
-        local pool = g_PureDrawBuildableUnitPool[tier]
+        local pool = g_UnitCatalogProduction[tier]
         for i = 1, getn(pool), 1 do
             local info = pool[i]
             local availability = false
@@ -125,7 +125,8 @@ end
 -- 单位创建回调触发时，引擎仍可能在本帧末尾刷新刚完成生产的建造按钮，
 -- 覆盖上面的即时禁造，因此下一帧再重套用一次按钮状态。
 function PureDrawReapplyExhaustedQuotaAfterProduction(playerIndex)
-    if g_DrawMode ~= 2 or (g_PureDrawQuota[playerIndex] or 0) > 0 then
+    if (g_DrawMode ~= 2 and g_DrawMode ~= 3)
+        or (g_PureDrawQuota[playerIndex] or 0) > 0 then
         return
     end
     PureDrawSetPlayerBuildability(playerIndex, false)
@@ -142,7 +143,7 @@ function PureDrawRefreshQuota(playerIndex)
 end
 
 function PureDrawGetBuildCost(createdObjInstanceId)
-    local info = g_PureDrawUnitInfoByHash[createdObjInstanceId]
+    local info = g_UnitCatalogProductionInfoByHash[createdObjInstanceId]
     if info == nil then
         return 0
     end
@@ -161,7 +162,8 @@ end
 
 function PureDrawTryConsumeProductionQuota(createdObjId, createdObjInstanceId,
     playerIndex, ownerPlayerName, retriesLeft)
-    if not ObjectIsAlive(createdObjId) or g_DrawMode ~= 2 then
+    if not ObjectIsAlive(createdObjId)
+        or (g_DrawMode ~= 2 and g_DrawMode ~= 3) then
         return
     end
     local producer = ObjectGetProducerObject(createdObjId)

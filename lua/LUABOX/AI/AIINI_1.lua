@@ -244,7 +244,8 @@ function AICOMP.GetSeatFaction(seat)
     return g_PlayerSide[seat]
 end
 
--- 抽卡功能是否开启：g_DrawMode 0 = 关闭，1 = 出兵 + 抽卡（原版幸运箱），2 = 纯抽卡。
+-- 抽卡功能是否开启：g_DrawMode 0 = 关闭，1 = 出兵 + 抽卡（原版幸运箱），
+-- 2 = 抽卡模式（随科技等级），3 = 抽卡模式（全随机）。
 -- 只管「卡池范围」，不管阶级上限（见附录 D.6）。
 function AICOMP.IsDrawModeOn()
     if g_DrawMode == nil then
@@ -253,23 +254,32 @@ function AICOMP.IsDrawModeOn()
     return g_DrawMode ~= 0
 end
 
--- 纯抽卡模式（g_DrawMode == 2）：只有这个模式才不看科技等级、只对总数量。
+-- 抽卡模式（随科技等级 2 / 全随机 3）统称。
 function AICOMP.IsPureDrawMode()
     if g_DrawMode == nil then
         return false
     end
-    return g_DrawMode == 2
+    return g_DrawMode == 2 or g_DrawMode == 3
 end
 
--- 可生产池名单：g_PureDrawBuildableUnitPool 里玩家造得出来的单位（去掉 LockPlayerProduction）。
+-- 全随机抽卡模式（g_DrawMode == 3）：只有这个模式才不看科技等级、只对总数量。
+-- 随科技等级（g_DrawMode == 2）继续走标准出兵分支，阶级受自身科技等级约束。
+function AICOMP.IsFullRandomDrawMode()
+    if g_DrawMode == nil then
+        return false
+    end
+    return g_DrawMode == 3
+end
+
+-- 可生产池名单：UnitCatalog 的生产表里玩家造得出来的单位（去掉 LockPlayerProduction）。
 function AICOMP.GetBuildableSet()
     if AICOMP.BuildableSet ~= nil then
         return AICOMP.BuildableSet
     end
     local set = {}
-    if g_PureDrawBuildableUnitPool ~= nil then
+    if g_UnitCatalogProduction ~= nil then
         for tier = 1, 4, 1 do
-            local list = g_PureDrawBuildableUnitPool[tier]
+            local list = g_UnitCatalogProduction[tier]
             if list ~= nil then
                 for i = 1, getn(list), 1 do
                     local info = list[i]
@@ -336,8 +346,7 @@ g_UnitTierAtLeastFour = {
     JapanMechaKing = true,
 }
 
--- 单位阶级（1..4）。顺序与 05_ultimate_creature 的 GetUltimateCreatureUnitTier 对齐：
--- T5 超武 → 抽卡表 → 名字里的 TechN → 回收价阈值，最后按 T1 算。
+-- 单位阶级（1..4）。与海克斯共用 UnitCatalog 的完整表阶级索引。
 function AICOMP.GetUnitTier(unitType)
     if unitType == nil then
         return 1
@@ -345,16 +354,11 @@ function AICOMP.GetUnitTier(unitType)
     if g_UnitTierAtLeastFour[unitType] then
         return 4
     end
-    if g_PureDrawUnitInfoByHash ~= nil and FastHash ~= nil then
-        local info = g_PureDrawUnitInfoByHash[FastHash(unitType)]
-        if info ~= nil and info.Tier ~= nil then
-            local tier = tonumber(info.Tier) or 1
-            if tier > 4 then
-                tier = 4
-            end
-            if tier < 1 then
-                tier = 1
-            end
+    if g_UnitCatalogTierByType ~= nil then
+        local tier = tonumber(g_UnitCatalogTierByType[unitType])
+        if tier ~= nil then
+            if tier > 4 then tier = 4 end
+            if tier < 1 then tier = 1 end
             return tier
         end
     end
@@ -817,9 +821,9 @@ function AICOMP.ApplySeat(aiSeat)
     local refState = AICOMP.CollectCategoryState(refSeat)
     AICOMP.SnapshotTiers(aiSeat, refState)
     local ownState = AICOMP.CollectCategoryState(aiSeat)
-    -- 纯抽卡模式：不看科技、不看兵种构成，只把总数量追平（逻辑有意简化）。
-    -- 出兵 + 抽卡模式（g_DrawMode == 1）走下面正常分支：阶级仍受模仿对象与自身科技限制。
-    if AICOMP.IsPureDrawMode() then
+    -- 全随机抽卡模式（g_DrawMode == 3）：不看科技、不看兵种构成，只把总数量追平。
+    -- 抽卡功能（1）与随科技等级抽卡（2）走下面正常分支：阶级仍受模仿对象与自身科技限制。
+    if AICOMP.IsFullRandomDrawMode() then
         AICOMP.ApplyDrawModeSeat(aiSeat, refState, ownState)
         return
     end
@@ -891,7 +895,7 @@ function AICOMP.ApplySeat(aiSeat)
     end
 end
 
--- 纯抽卡模式（g_DrawMode == 2）：只追总数量，按 1..5 优先级补缺口且阶级不限（见附录 D.6）
+-- 全随机抽卡模式（g_DrawMode == 3）：只追总数量，按 1..5 优先级补缺口且阶级不限（见附录 D.6）
 function AICOMP.ApplyDrawModeSeat(seat, refState, ownState)
     local need = refState.Total - ownState.Total
     if need <= 0 then

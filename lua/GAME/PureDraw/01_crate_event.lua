@@ -52,8 +52,15 @@ function TryEnableLuckyCrateIfAllowed()
             return
         end
         g_LuckyCreateEnableComplete = 1
+        if PureDrawInitializeKnownPlayerUnits ~= nil then
+            PureDrawInitializeKnownPlayerUnits()
+        end
         ExecuteAction("PLAYER_GRANT_SPECIAL_POWER", "SpecialPower_LuckyUnitCrate", "<All Human Players>")
         ExecuteAction("PLAYER_GRANT_SPECIAL_POWER", "SpecialPower_LuckyUnitCrateX10", "<All Human Players>")
+        local crateEnabledKey = "SCRIPT:CrateEnabled"
+        if g_DrawMode == 1 then
+            crateEnabledKey = "SCRIPT:CrateFunctionEnabled"
+        end
         for i = 1, 8, 1 do
             local playerName = "Player_" .. i
             local isHuman = EvaluateCondition("PLAYER_IS_HUMAN_OR_AI_PERSONALITY", playerName, "Human")
@@ -73,7 +80,7 @@ function TryEnableLuckyCrateIfAllowed()
                     position, 
                     0
                 )
-                TextDoActionLocalizedOnce("NAMED_SHOW_INFOBOX", GetObjectById(nextObjectId), "SCRIPT:CrateEnabled", 120, "")
+                TextDoActionLocalizedOnce("NAMED_SHOW_INFOBOX", GetObjectById(nextObjectId), crateEnabledKey, 120, "")
             end
         end
     end
@@ -104,4 +111,3 @@ function CountAsFortressShipEgg(createdObjId, createdObjInstanceId, ownerPlayerN
 end
 g_UnitCreateEventFunc[FastHash("JapanFortressShip")] = CountAsFortressShipEgg
 g_UnitCreateEventFunc[FastHash("JapanGigaFortress_Land")] = CountAsFortressShipEgg
-
