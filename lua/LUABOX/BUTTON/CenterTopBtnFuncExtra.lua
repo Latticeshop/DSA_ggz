@@ -1025,9 +1025,9 @@ g_ForgeRarityRolls = {
 g_ForgeRarityBase = { 50, 40, 10 }
 -- 1 倍经济口径；Rarity 3=白银 2=黄金 1=棱彩（与 HextechRune.RarityNames 同号）。棱彩没有移速档。
 g_ForgeStatTable = {
-    [3] = { dmg = 5, as = 5, hp = 5, spd = 10, rng = 2, armor = 4, unitTier = 2 },
-    [2] = { dmg = 10, as = 10, hp = 10, spd = 20, rng = 4, armor = 10, unitTier = 3 },
-    [1] = { dmg = 20, as = 20, hp = 20, spd = 0, rng = 10, armor = 16, unitTier = 4 },
+    [3] = { dmg = 5, as = 5, hp = 5, spd = 10, rng = 2, armor = 2, unitTier = 2 },
+    [2] = { dmg = 10, as = 10, hp = 10, spd = 20, rng = 4, armor = 5, unitTier = 3 },
+    [1] = { dmg = 20, as = 20, hp = 20, spd = 0, rng = 10, armor = 10, unitTier = 4 },
 }
 g_ForgeRarityNameKey = {
     [3] = "market.forge.name.silver",
@@ -1117,10 +1117,11 @@ function g_ForgeFormatPercent(value)
     return text
 end
 
--- 数值段：护甲是点数不带 %，其余都是百分比
+-- 数值段：护甲是点数不带 %，其余都是百分比；护甲按经济倍率折算后可以是小数
+--（如 2 倍经济黄金档 = 2.5），统一用去尾零的两位小数格式化，不能用 %d 截断。
 function g_ForgeValueText(kind, value)
     if kind == "armor" then
-        return format("%d", value)
+        return g_ForgeFormatPercent(value)
     end
     return g_ForgeFormatPercent(value)
 end
@@ -1467,9 +1468,7 @@ function g_ForgeIsNoChoicePlayer(playerIndex)
     return HextechRune:HasOwnedRuneEffect(playerIndex, g_ForgeNoChoiceEffect)
 end
 
--- 本次抽品质用的权重：基础 50/40/10，再叠加玩家持有符文给的偏移。越界归零，总量不为 100 时重新归一。
--- 偏移可以是负数（属性叠属性 -10 / 属性叠属性叠属性 -10）：某一档被扣到 0 之后就再也扣不动了，
--- 下面的归零钳位保证不会出现负数，随后按剩余总量归一化。
+-- 本次抽品质用的权重：基础 50/40/10，再叠加玩家持有符文给的偏移，负数统一归零。
 function g_ForgeGetRarityWeights(playerIndex)
     local weights = { g_ForgeRarityBase[1], g_ForgeRarityBase[2], g_ForgeRarityBase[3] }
     local owned = nil
@@ -1486,12 +1485,10 @@ function g_ForgeGetRarityWeights(playerIndex)
             end
         end
     end
-    local total = 0
     for i = 1, 3, 1 do
         if weights[i] < 0 then
             weights[i] = 0
         end
-        total = total + weights[i]
     end
     -- 已经为 0 的档位没有可搬的余量，这里只搬真正剩下的那部分，搬完照旧归一化。
     if weights[1] > 0 and g_ForgeIsNoChoicePlayer(playerIndex) then
@@ -1500,17 +1497,12 @@ function g_ForgeGetRarityWeights(playerIndex)
         weights[2] = weights[2] + movedSilver
         weights[3] = weights[3] + movedSilver
     end
-    total = 0
+    local total = 0
     for i = 1, 3, 1 do
         total = total + weights[i]
     end
     if total <= 0 then
         return { 1, 1, 1 }
-    end
-    if total ~= 100 then
-        for i = 1, 3, 1 do
-            weights[i] = weights[i] * 100 / total
-        end
     end
     return weights
 end
@@ -1842,9 +1834,6 @@ HextechRune.ApplyForgeBuffToAssignments = function(self, assignments, typeLookup
                 end
                 if appliedCount > 0 then
                     applied.forge = true
-                    if self.PerfAdd ~= nil then
-                        self:PerfAdd("forge", appliedCount)
-                    end
                 end
             end
         end
@@ -1869,7 +1858,7 @@ function g_ForgeGetSummaryText(playerIndex, unitType)
     local armorTable = g_ForgeArmor[playerIndex]
     if armorTable ~= nil and (armorTable[unitType] or 0) > 0 then
         tinsert(parts, Localization.get(g_ForgeStatTextKey.armor,
-            format("%d", armorTable[unitType])))
+            g_ForgeValueText("armor", armorTable[unitType])))
     end
     if getn(parts) == 0 then
         return ""

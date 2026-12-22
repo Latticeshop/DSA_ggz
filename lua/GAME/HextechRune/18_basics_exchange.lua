@@ -151,7 +151,7 @@ HextechRune.ArmorRunePoints = {
     armor_heavy = 50,      -- 玄铁甲（黄金）
     armor_prismatic = 100, -- 金麟甲（棱彩）
     armor_shock = 25,      -- 装甲冲击（黄金）：25 点护甲，另外把护甲 1:1 折成伤害
-    titan_resolve = 25,    -- 泰坦的坚决（棱彩）：全兵种（不带 UnitType）。
+    titan_resolve = 30,    -- 泰坦的坚决（棱彩）：全兵种（不带 UnitType），总量 120 分摊后的四兵种值。
 }
 
 -- 护甲按「玩家 × 兵种」独立记账。兵种键与 UnitTypeOrder 一致。
@@ -186,8 +186,8 @@ function HextechRune:GetPlayerUnitTypeArmor(playerIndex, unitType)
     return total
 end
 
--- 泰坦的坚决：全兵种护甲把固定的 100 点按「还开着的兵种数」平摊。
-HextechRune.TitanResolveTotalArmor = 100
+-- 泰坦的坚决：全兵种护甲把固定的 120 点按「还开着的兵种数」平摊。
+HextechRune.TitanResolveTotalArmor = 120
 
 -- 当前还开着的护甲兵种数（四个护甲兵种里没被禁用模式关掉的那些）。
 function HextechRune:GetEnabledArmorUnitTypeCount()
@@ -204,7 +204,7 @@ function HextechRune:GetEnabledArmorUnitTypeCount()
     return count
 end
 
--- 单份泰坦的坚决给每个兵种多少护甲：100 / 可用兵种数，向下取整（3 兵种 → 33）。
+-- 单份泰坦的坚决给每个兵种多少护甲：120 / 可用兵种数，向下取整（四兵种→30、三兵种→40）。
 function HextechRune:GetTitanResolvePoints()
     local points = floor(self.TitanResolveTotalArmor / self:GetEnabledArmorUnitTypeCount())
     if points < 1 then
@@ -400,7 +400,6 @@ function HextechRune:ApplyArmorToAssignment(assignment, typeLookup)
             end
             -- 这一档没挂上任何东西就继续看下一档（多形态单位可能同时命中两个兵种表）。
             if applied then
-                self:PerfAdd("armor", 1)
                 return true
             end
         end

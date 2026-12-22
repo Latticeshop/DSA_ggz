@@ -563,8 +563,6 @@ function onPlayerUpgradeCompleteEvent(playerName, upgradeInstanceId, objectId)
     end
     local playerIndex = PlayerIndex[playerName];
 
-    local isFirstTeam = g_IsDevilSeat(playerIndex)
-
     local factionName = PlayerSideName[playerName]
     local targetPlayer = PlayerToComputer[playerName]
 
@@ -576,10 +574,15 @@ function onPlayerUpgradeCompleteEvent(playerName, upgradeInstanceId, objectId)
         local previous = SetWorldBuilderThisPlayer(1)
 
         ExecuteAction("ALLOW_DISALLOW_ONE_UPGRADE", playerName, RANK3_NAME, 'false')
-        if isFirstTeam then
-            exEnableWBScript("LEVELUP7")
-        else
-            exEnableWBScript("LEVELUP8")
+        -- 神州 T4 升星：直接按席位记到 LEVELUP[7/8]，不再启用全边共用的 LEVELUP7/8 脚本
+        --（共享脚本同一帧被多席 ENABLE 时只会执行一次，会少星）。
+        if g_AwardT4Star ~= nil then
+            g_AwardT4Star(playerIndex)
+        elseif LEVELUP ~= nil and g_SeatToSide ~= nil then
+            local sideIndex = g_SeatToSide(playerIndex)
+            if sideIndex ~= nil then
+                LEVELUP[sideIndex] = (tonumber(LEVELUP[sideIndex]) or 0) + 1
+            end
         end
 
         SetWorldBuilderThisPlayer(previous)

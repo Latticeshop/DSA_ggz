@@ -251,8 +251,6 @@ function HextechRune:GetSideVariantUnitsByIndex(sideIndex)
     local result = {}
     local variantIndex = self:GetVariantPoolIndex()
     local units, count = g_SideFindObjects(sideIndex, nil, self.AllSideUnitsFilter)
-    self:PerfAdd("scan", 1)
-    self:PerfAdd("obj", count)
     for i = 1, count, 1 do
         local unit = units[i]
         local instanceId = ObjectGetInstanceId(unit)

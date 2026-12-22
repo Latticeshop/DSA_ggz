@@ -4,6 +4,7 @@
 -- 抽取顺序：先确定全场稀有度，再按玩家状态筛池，最后无放回抽取 3 个。
 
 HextechRune = HextechRune or {}
+HextechRune.FutureTechRuneEffect = "future_arrived"
 
 HextechRune.RunePool = {
     -- 白银
@@ -77,7 +78,7 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.banzai_charge.desc",
         Effect = "upgrade_imperial_warrior", RequiredFaction = 3,
         RequiresType = "infantry",
-        Icon = "Button_JapanKamikazeBonzai" },
+        Icon = "JUA_Banzai_Charge" },
     { Id = "silver_wheeled_cannon", Rarity = 3,
         NameKey = "hextech.rune.wheeled_cannon.name",
         DescKey = "hextech.rune.wheeled_cannon.desc",
@@ -206,7 +207,7 @@ HextechRune.RunePool = {
         RequiredFaction = 2,
         ExclusiveRuneIds = { gold_oblivion_bomb = true,
             silver_factory_maintenance = true, prismatic_chrono_raid = true },
-        Icon = "Button_SovietAntiGroundAttacker" },
+        Icon = "Portrait_SovietAntiGroundAttackerTrans" },
     -- 烧福瑞：只对敌方步兵生效（禁步兵时对面没有步兵，整张下架）。
     { Id = "gold_burn_furry", Rarity = 2,
         NameKey = "hextech.rune.burn_furry.name",
@@ -405,6 +406,15 @@ HextechRune.RunePool = {
         Effect = "forge_draw", ForgeDrawCount = 10,
         ForgeRarityShift = { -10, -10, 20 },
         Icon = g_HextechForgePrismaticId },
+    -- 未来已到（棱彩，可重复）：只对符文拥有者生效的科技 +1，最多到 T4。
+    -- 实际解锁到哪一阶记录在 rune.UnlockedTechTier 上（继承时随符文原样带走，不按继承者重新结算）。
+    { Id = "prismatic_future_arrived", Rarity = 1,
+        NameKey = "hextech.rune.future_arrived.name",
+        DescKey = "hextech.rune.future_arrived.desc",
+        Effect = "future_arrived",
+        RequiresPlayerMoney = 2000,
+        OnlyStandardMode = true,
+        Icon = "Buuton_AlliedCommandControlSystem" },
     -- 虚幻武器：选中后连弹两次单位卡（先底座后炮台），回合开始给场上每个底座补一个隐形炮台。可重复获取。
     { Id = "prismatic_illusory_weapon", Rarity = 1,
         NameKey = "hextech.rune.illusory_weapon.name",
@@ -1289,6 +1299,10 @@ end
 -- 面板张数只是**展示口径**（一格 5 张，见 02_event.lua 的 PanelMaxRuneCount）：
 
 function HextechRune:IsRuneCandidateAvailable(playerIndex, rune)
+    if rune ~= nil and rune.Effect == HextechRune.FutureTechRuneEffect
+        and self:GetPlayerEffectiveTechLevel(playerIndex) >= 4 then
+        return false
+    end
     if not self:IsRuneNonRepeatable(rune) then
         return true
     end
@@ -1515,6 +1529,9 @@ function HextechRune:GetRuneDescriptionBase(rune, playerIndex)
     elseif rune.Effect == "grant_factory_maintenance" then
         -- 金额随经济倍率变档（0.5/1/1.5/2 倍 = 1000/1500/2000/3000），与 K 键提示同一口径。
         return Localization.get(rune.DescKey, self:GetFactoryMaintenanceMoney())
+    elseif rune.Effect == HextechRune.FutureTechRuneEffect then
+        return Localization.get(rune.DescKey,
+            self:GetFutureTechDisplayTier(rune, playerIndex))
     end
     return Localization.get(rune.DescKey)
 end

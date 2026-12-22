@@ -407,8 +407,8 @@ g_LocalizationExtraText = {
     -- 泰坦的坚决：全兵种护甲（不带兵种，所以文案里没有 %s），见 18_basics_exchange.lua。
     ["hextech.rune.titan_resolve.name"] = { zh = "泰坦的坚决", en = "Titan's Resolve" },
     ["hextech.rune.titan_resolve.desc"] =
-        { zh = "你的单位获得 25 点护甲",
-            en = "Your units gain 25 armor." },
+        { zh = "你的单位获得 30 点护甲",
+            en = "Your units gain 30 armor." },
 
     -- === 重随、广播与提示 ===
     ["hextech.reroll.available"] = { zh = "重随该符文（本次选择限用一次）", en = "Reroll this rune (once per selection)." },
@@ -504,4 +504,7 @@ g_LocalizationExtraText = {
     -- 报纸壳壳（金·可重复）：敌方指定兵种血量 -35%，同一兵种可再拿一份继续叠。
     ["hextech.rune.newspaper_shell.name"] = { zh = "报纸壳壳", en = "Paper Shell" },
     ["hextech.rune.newspaper_shell.desc"] = { zh = "敌方 %s 单位血量降低 35％", en = "Enemy %s units lose 35％ health." },
+    -- 未来已到（棱彩·可重复）：只对持有者生效的科技 +1，末尾标注这份符文实际解锁到哪一阶。
+    ["hextech.rune.future_arrived.name"] = { zh = "未来已到", en = "The Future Has Arrived" },
+    ["hextech.rune.future_arrived.desc"] = { zh = "你提前解锁更高一阶科技(T%d)", en = "You unlock the next tier of technology ahead of time (T%d)." },
 }

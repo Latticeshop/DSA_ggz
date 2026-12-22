@@ -17,6 +17,7 @@ g_PureDrawConfig = {
     MvcChance = 0.01,
     CollapseBatchRadius = 60,
     CollapseBatchMaxObjects = 24,
+    GigaFortressFrameWindow = 1,
 }
 
 g_PureDrawProductionAliases = {
@@ -102,6 +103,8 @@ g_PureDrawRegisteredProductionHashes = {}
 g_PureDrawAirdropSerial = 0
 g_PureDrawCustomSpawnSerial = 0
 g_PureDrawCollapseBatches = {}
+g_PureDrawFortressBirths = {}
+g_PureDrawFortressBirthList = {}
 
 -- 空投十连阵型。每个阵型都直接保存相对战场中心的 {X, Y} 偏移；生成箱子和
 -- 后续空投单位检测共用这份数据，避免增加阵型后两处坐标不同步。

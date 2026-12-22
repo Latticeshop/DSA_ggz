@@ -363,6 +363,7 @@ if yaoguangIndex ~= nil then
 end
 -- ===== 超级要塞：核心 + 全部形态共享同一个自走棋计数槽（第 135 格）=====
 -- 一个逻辑单位对应 4 个模板：核心（凭证）、空中要塞、历史空中模板、大头轰炸形态。
+-- 所有形态都走普通单位回收扫描计数，不再使用出生计数钩子。
 local gigaSlotIndex = g_UnitNameToUnitIndex["JapanGigaFortressShipEgg"]
 g_GigaFortressUnitNames = {
     "JapanGigaFortressShipEgg",
@@ -742,8 +743,6 @@ function unitgetcountanddelet (playindex)
                         actualUnitIndex = HextechRune:ResolveCollectedUnitIndex(
                             playindex, actualUnitIndex)
                     end
-                    local gigaSlot = g_UnitNameToUnitIndex["JapanGigaFortressShipEgg"]
-                    local isGigaSlot = (gigaSlot ~= nil and actualUnitIndex == gigaSlot)
                     -- 检查箱子单位
                     local producer = ObjectGetProducerObject(unitId)
                     local isProducedUnit = producer ~= nil
@@ -751,7 +750,6 @@ function unitgetcountanddelet (playindex)
                         and g_PureDrawProducedUnitIds[unitId] then
                         isProducedUnit = true
                     end
-                    -- 这一条**不**跟着 isGigaSlot 跳过：箱子单位账只管「它是从箱子/抽卡到货的」
                     if not isProducedUnit then
                         -- 没有生产者的单位，说明是箱子单位
                         CRATEUNITCOUNT[playindex][actualUnitIndex] = CRATEUNITCOUNT[playindex][actualUnitIndex] + 1
@@ -760,12 +758,10 @@ function unitgetcountanddelet (playindex)
                     if g_PureDrawProducedUnitIds ~= nil then
                         g_PureDrawProducedUnitIds[unitId] = nil
                     end
-                    if not isGigaSlot then
-                        ANYUNITCOUNT[playindex] = ANYUNITCOUNT[playindex] + 1
-                        UNITCOUNT[playindex][actualUnitIndex] = UNITCOUNT[playindex][actualUnitIndex] + 1
-                        unitCapBatchCount = unitCapBatchCount + 1
-                        unitCapBatch[unitCapBatchCount] = actualUnitIndex
-                    end
+                    ANYUNITCOUNT[playindex] = ANYUNITCOUNT[playindex] + 1
+                    UNITCOUNT[playindex][actualUnitIndex] = UNITCOUNT[playindex][actualUnitIndex] + 1
+                    unitCapBatchCount = unitCapBatchCount + 1
+                    unitCapBatch[unitCapBatchCount] = actualUnitIndex
                     -- 摇光限造 3 个只统计玩家实际生产的单位。
                     -- 海克斯/箱子赠送没有生产者，不增加此独立计数。
                     if isProducedUnit

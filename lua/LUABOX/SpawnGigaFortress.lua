@@ -15,54 +15,15 @@ function EnsureGigaFortressAirForm(objectName)
     end
 end
 
--- 池子出兵生成的要塞 id 记在这里：PureDraw/01_crate_event.lua 的 create 计数钩子要跳过它们。
--- 兵表（UNITCOUNT）里这一个要塞在「核心入池」时已经算过一次，生成实体再算一次就会越打越多
-g_GigaFortressPoolSpawnIds = g_GigaFortressPoolSpawnIds or {}
-
--- 引擎会回收 objectId，留下过期的标记会让将来某个无关单位误跳过记账。
-function g_ClearGigaFortressPoolSpawnMark(objectId)
-    if g_GigaFortressPoolSpawnIds ~= nil and objectId ~= nil then
-        g_GigaFortressPoolSpawnIds[objectId] = nil
-    end
-end
-
-function MarkGigaFortressPoolSpawn(objectName, preSpawnId)
-    if g_GigaFortressPoolSpawnIds == nil then
-        return
-    end
-    if preSpawnId ~= nil then
-        g_GigaFortressPoolSpawnIds[preSpawnId] = true
-        SchedulerModule.delay_call(g_ClearGigaFortressPoolSpawnMark, 60, { preSpawnId })
-    end
-    if GetObjectByScriptName == nil then
-        return
-    end
-    local unit = GetObjectByScriptName(objectName)
-    if unit == nil then
-        return
-    end
-    local objectId = ObjectGetId(unit)
-    if objectId == nil then
-        return
-    end
-    g_GigaFortressPoolSpawnIds[objectId] = true
-    SchedulerModule.delay_call(g_ClearGigaFortressPoolSpawnMark, 60, { objectId })
-end
-
 function SpawnRandomGigaFortress(name, team, spawnPos)
     if BanModeIsNameBanned ~= nil and BanModeIsNameBanned("JapanFortressShip") == 1 then
         return
-    end
-    local preSpawnId = nil
-    if GetNextObjectId ~= nil then
-        preSpawnId = GetNextObjectId()
     end
     local isBigHead = GetRandomNumber() < g_GigaFortressBigHeadSpawnChance
     if isBigHead then
         -- JapanGigaFortress_Land 才是大头轰炸形态，使用陆地载具出生点。
         ExecuteAction("UNIT_SPAWN_NAMED_OBJECT_ON_TEAM_AT_NAMED_OBJECT_LOCATION",
             name, "JapanGigaFortress_Land", team, spawnPos)
-        MarkGigaFortressPoolSpawn(name, preSpawnId)
         return
     end
 
@@ -70,7 +31,6 @@ function SpawnRandomGigaFortress(name, team, spawnPos)
     -- 生成后立即变形，再在第 1、30 帧复查，避免首次指令丢失。
     ExecuteAction("UNIT_SPAWN_NAMED_OBJECT_ON_TEAM_AT_NAMED_OBJECT_LOCATION",
         name, "JapanFortressShip", team, spawnPos)
-    MarkGigaFortressPoolSpawn(name, preSpawnId)
     EnsureGigaFortressAirForm(name)
     SchedulerModule.delay_call(EnsureGigaFortressAirForm, 1, {name})
     SchedulerModule.delay_call(EnsureGigaFortressAirForm, 30, {name})
@@ -91,25 +51,6 @@ function GetGigaFortressCount(playerIndex)
         return 0
     end
     return tonumber(UNITCOUNT[playerIndex][unitIndex]) or 0
-end
-
--- 核心实体入池：UnitCreate.lua 的 UnitCountFunc 在生成 8 帧后调这里，然后再把核心实体删掉。
--- 所以这里必须和 UNITCOUNT 成对累加，否则超级要塞只进兵表不进部队数量（见附录 D.20）。
-function CountGigaFortressCore(playerIndex)
-    local unitIndex = GetGigaFortressUnitIndex()
-    if unitIndex == nil or UNITCOUNT == nil or UNITCOUNT[playerIndex] == nil then
-        return false
-    end
-    UNITCOUNT[playerIndex][unitIndex] =
-        (tonumber(UNITCOUNT[playerIndex][unitIndex]) or 0) + 1
-    if ANYUNITCOUNT ~= nil and ANYUNITCOUNT[playerIndex] ~= nil then
-        ANYUNITCOUNT[playerIndex] = (tonumber(ANYUNITCOUNT[playerIndex]) or 0) + 1
-    end
-    -- 单位上限：超级要塞核心也算一个单位，入池后压回每人上限。
-    if TrimPlayerUnitPoolToCap ~= nil then
-        TrimPlayerUnitPoolToCap(playerIndex, nil, 0)
-    end
-    return true
 end
 
 function SpawnGigaFortressAir()

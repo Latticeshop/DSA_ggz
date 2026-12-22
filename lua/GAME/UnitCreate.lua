@@ -989,33 +989,11 @@ function JapanAIAirFormVehicleAndAirHunterBorn(createdObjId, createdObjInstanceI
 end
 
 g_UnitCount = g_UnitCount or {}
-g_UnitCount[FastHash("JapanGigaFortressShipEgg")] =
-    g_UnitCount[FastHash("JapanGigaFortressShipEgg")] or { 0, 0, 0, 0, 0, 0, 0, 0 }
 -- ACV 不需要特殊处理了，所以下面这两个应该是没用了？
 g_UnitCount[FastHash("AlliedAntiInfantryVehicle")] =
     g_UnitCount[FastHash("AlliedAntiInfantryVehicle")] or { 0, 0, 0, 0, 0, 0, 0, 0 }
 g_UnitCount[FastHash("AlliedAntiInfantryVehicle_Ground")] =
     g_UnitCount[FastHash("AlliedAntiInfantryVehicle_Ground")] or { 0, 0, 0, 0, 0, 0, 0, 0 }
-
-function UnitCountFunc(createdObjId, createdObjInstanceId, ownerPlayerName)
-    if g_PlayerNameToIndex[ownerPlayerName] == nil then
-        return
-    end
-    SchedulerModule.delay_call(function(id, instanceId, playerName)
-        local playerIndex = g_PlayerNameToIndex[playerName]
-        -- 超级要塞核心已统一进 UNITLIST 兵表（见附录 D.18），记账交给 SpawnGigaFortress.lua；
-        -- 其余仍走独立计数槽，方便回收表按 CountType 查数量。
-        if CountGigaFortressCore == nil or instanceId ~= FastHash("JapanGigaFortressShipEgg")
-            or CountGigaFortressCore(playerIndex) == false then
-            local count = g_UnitCount[instanceId][playerIndex];
-            g_UnitCount[instanceId][playerIndex] = count + 1;
-        end
-        if ObjectIsAlive(id) then
-            ExecuteAction("NAMED_DELETE", GetObjectById(id))
-        end
-    end, 8, {createdObjId, createdObjInstanceId, ownerPlayerName})
-
-end
 
 -- 自走棋不需要史普尼克勘查车（磁暴突袭的附带产物），出生时立即删除。
 function SovietSurveyorBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
@@ -1041,11 +1019,6 @@ g_UnitCreateEventFunc[FastHash("CelestialSpaceReinforceMarker")] = CelestialSpac
 
 g_UnitCreateEventFunc[FastHash("CelestialCenturionUpgradeObject")] = CelestialCenturionUpgradeBorn
 g_UnitCreateEventFunc[FastHash("AlliedSuperWeapon")] = AlliedSuperWeaponBorn
-
-g_UnitCreateEventFunc[FastHash("JapanGigaFortressShipEgg")] = UnitCountFunc
--- ACV 不需要特殊处理了
--- g_UnitCreateEventFunc[FastHash("AlliedAntiInfantryVehicle")] = UnitCountFunc
--- g_UnitCreateEventFunc[FastHash("AlliedAntiInfantryVehicle_Ground")] = UnitCountFunc
 
 -- 三阵营英雄不再限造；保留原调用作为配置参考。
 -- g_SovietCommandoLimitBorn = GetLimitCommandoUnitCreateFunc("SovietCommandoTech1", 2)
@@ -1240,11 +1213,6 @@ exObjectRegisterCreateEvent("CelestialSpaceReinforceMarker")
 
 exObjectRegisterCreateEvent("CelestialCenturionUpgradeObject")
 exObjectRegisterCreateEvent("AlliedSuperWeapon")
-exObjectRegisterCreateEvent("JapanGigaFortressShipEgg")
--- ACV 不需要特殊处理了
--- exObjectRegisterCreateEvent("AlliedAntiInfantryVehicle")
--- exObjectRegisterCreateEvent("AlliedAntiInfantryVehicle_Ground")
-
 exObjectRegisterCreateEvent("SovietCommandoTech1")
 exObjectRegisterCreateEvent("AlliedCommandoTech1")
 exObjectRegisterCreateEvent("JapanCommandoTech1")

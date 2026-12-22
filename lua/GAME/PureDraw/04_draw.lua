@@ -175,14 +175,19 @@ function PureDrawGetPlayerTechLimit(playerName)
     if seat == nil then
         return 1
     end
-    local side = nil
-    if g_SeatToSide ~= nil then
-        side = g_SeatToSide(seat)
-    end
     local level = 1
-    if side ~= nil and AICOMP ~= nil
-        and AICOMP.GetSideTechLevel ~= nil then
-        level = tonumber(AICOMP.GetSideTechLevel(side)) or 1
+    if HextechRune ~= nil and HextechRune.GetPlayerEffectiveTechLevel ~= nil then
+        -- 含「未来已到」只给符文拥有者的科技上限提升（按已生效记录的阶数；继承不重算）。
+        level = tonumber(HextechRune:GetPlayerEffectiveTechLevel(seat)) or 1
+    else
+        local side = nil
+        if g_SeatToSide ~= nil then
+            side = g_SeatToSide(seat)
+        end
+        if side ~= nil and AICOMP ~= nil
+            and AICOMP.GetSideTechLevel ~= nil then
+            level = tonumber(AICOMP.GetSideTechLevel(side)) or 1
+        end
     end
     if level < 1 then
         level = 1
@@ -193,35 +198,86 @@ function PureDrawGetPlayerTechLimit(playerName)
     return level
 end
 
--- 随科技等级：从 1..当前上限 的所有可抽类型里等概率取一个，不用 TierWeights。
--- T5/特殊池仍然只能由抽中 T4 后的升级概率进入。
+-- 随科技等级：按科技阶梯权重抽阶（低阶每阶 100，下一阶惊喜 10）。
+-- 上限 T1：T1 100 + T2 10；T2：T1 100 + T2 100 + T3 10；
+-- T3：T1 100 + T2 100 + T3 100 + T4 10；T4：T1~T4 各 100。
+-- 只有「本来就在普通 T4 池」的 T4（非下一阶惊喜）才进入 5% 特殊池；
+-- 因此 T3 上限抽到的惊喜 T4 只是普通 T4，不会连锁到特殊池/T5。
 function PureDrawChooseTechLimitedUnit(playerName)
     local techLimit = PureDrawGetPlayerTechLimit(playerName)
-    local eligible = {}
-    for tier = 1, techLimit, 1 do
-        local source = g_UnitCatalogDraw[tier]
-        if source ~= nil then
-            for i = 1, getn(source), 1 do
-                local info = source[i]
-                if BanModeIsNameBanned(info.Type) == 0 then
-                    tinsert(eligible, info)
+    local tierWeights = {}
+    local tierPools = {}
+    local totalWeight = 0
+    for tier = 1, 4, 1 do
+        local weight = 0
+        if tier <= techLimit then
+            weight = 100
+        elseif tier == techLimit + 1 then
+            weight = 10
+        end
+        if weight > 0 then
+            local eligible = {}
+            local source = g_UnitCatalogDraw[tier]
+            if source ~= nil then
+                for i = 1, getn(source), 1 do
+                    local info = source[i]
+                    if BanModeIsNameBanned(info.Type) == 0 then
+                        tinsert(eligible, info)
+                    end
                 end
+            end
+            if getn(eligible) > 0 then
+                tierWeights[tier] = weight
+                tierPools[tier] = eligible
+                totalWeight = totalWeight + weight
             end
         end
     end
-    if getn(eligible) == 0 then
+    if totalWeight <= 0 then
         return nil
     end
-    local index = floor(GetRandomNumber() * getn(eligible)) + 1
-    if index > getn(eligible) then
-        index = getn(eligible)
+    local roll = GetRandomNumber() * totalWeight
+    local cumulative = 0
+    local selectedTier = nil
+    local selectedIsSurprise = false
+    for tier = 1, 4, 1 do
+        local weight = tierWeights[tier]
+        if weight ~= nil then
+            cumulative = cumulative + weight
+            if roll < cumulative then
+                selectedTier = tier
+                selectedIsSurprise = (weight < 100)
+                break
+            end
+        end
     end
-    local info = eligible[index]
-    if techLimit >= 4 and info.Tier == 4
-        and GetRandomNumber() < (g_UnitCatalogSpecialChance or 0.05) then
-        local special = PureDrawChooseFromUnitList(g_UnitCatalogSpecial)
-        if special ~= nil then
-            return special
+    if selectedTier == nil then
+        -- 浮点边界兜底：取最后一个有权重的阶级
+        for tier = 4, 1, -1 do
+            if tierWeights[tier] ~= nil then
+                selectedTier = tier
+                selectedIsSurprise = (tierWeights[tier] < 100)
+                break
+            end
+        end
+    end
+    if selectedTier == nil then
+        return nil
+    end
+    local pool = tierPools[selectedTier]
+    local index = floor(GetRandomNumber() * getn(pool)) + 1
+    if index > getn(pool) then
+        index = getn(pool)
+    end
+    local info = pool[index]
+    -- 只让从正常 100 权重档抽出的 T4 触发特殊池；10 权重的下一阶惊喜桶（如 T3 上限的 T4）
+    -- 不触发特殊池，也不再二次连锁到 T5。这里只看中奖桶，不额外判断玩家科技等级。
+    if selectedTier == 4 and not selectedIsSurprise and info.Tier == 4 then
+        if GetRandomNumber() < (g_UnitCatalogSpecialChance or 0.05) then
+            local special = PureDrawChooseFromUnitList(g_UnitCatalogSpecial)
+            if special ~= nil then
+                return special
+            end
         end
     end
     return info
@@ -340,6 +396,7 @@ function PureDrawScanCollapseBatch(collapseId)
     end
 
     local capturedIds = {}
+    local capturedSet = {}
     local ownerPlayerName = nil
     local spawnX, spawnY, spawnZ = batch.X, batch.Y, batch.Z
     local maxCount = g_PureDrawConfig.CollapseBatchMaxObjects
@@ -380,6 +437,7 @@ function PureDrawScanCollapseBatch(collapseId)
             break
         end
         ownerPlayerName = unitOwner
+        capturedSet[id] = true
         tinsert(capturedIds, id)
         id = id - 1
     end
@@ -415,8 +473,42 @@ function PureDrawScanCollapseBatch(collapseId)
             break
         end
         ownerPlayerName = unitOwner
+        capturedSet[id] = true
         tinsert(capturedIds, id)
         id = id + 1
+    end
+
+    -- 超级要塞（除核心外）可能不与碎片连号：只按同帧、同玩家、离碎片 <60 纳入本批。
+    local frameWindow = g_PureDrawConfig.GigaFortressFrameWindow
+    for i = 1, getn(g_PureDrawFortressBirthList), 1 do
+        local fid = g_PureDrawFortressBirthList[i]
+        local rec = g_PureDrawFortressBirths[fid]
+        if rec ~= nil and not capturedSet[fid] and rec.Owner ~= nil
+            and rec.Frame >= batch.Frame - frameWindow
+            and rec.Frame <= batch.Frame + frameWindow
+            and (ownerPlayerName == nil or ownerPlayerName == rec.Owner)
+            and g_PlayerNameToIndex[rec.Owner] ~= nil then
+            local object = GetObjectById(fid)
+            if object ~= nil and ObjectIsAlive(object)
+                and ObjectGetId(object) == fid
+                and ObjectGetInstanceId(fid) == rec.InstanceId
+                and not g_PureDrawKnownPlayerUnitIds[fid]
+                and not g_PureDrawScriptCreatedUnitIds[fid]
+                and not g_PureDrawProducedUnitIds[fid]
+                and ObjectGetProducerObject(fid) == nil then
+                local x, y, z = ObjectGetPosition(object)
+                if x ~= nil and y ~= nil and not (x == 0 and y == 0) then
+                    local dx = x - batch.X
+                    local dy = y - batch.Y
+                    if dx * dx + dy * dy < radiusSquared then
+                        ownerPlayerName = rec.Owner
+                        capturedSet[fid] = true
+                        tinsert(capturedIds, fid)
+                        spawnX, spawnY, spawnZ = x, y, z
+                    end
+                end
+            end
+        end
     end
 
     if getn(capturedIds) == 0 then
@@ -445,6 +537,30 @@ end
 for i = 1, getn(g_PureDrawCollapseTemplateTypes), 1 do
     RegisterUnitCreateCallback(g_PureDrawCollapseTemplateTypes[i],
         PureDrawOnCrateCollapseBorn)
+end
+
+function PureDrawOnGigaFortressUnitBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if g_DrawMode == nil or g_DrawMode == 0
+        or g_PlayerNameToIndex[ownerPlayerName] == nil then
+        return
+    end
+    if g_PureDrawFortressBirths[createdObjId] == nil then
+        tinsert(g_PureDrawFortressBirthList, createdObjId)
+    end
+    g_PureDrawFortressBirths[createdObjId] = {
+        Frame = GetFrame(),
+        Owner = ownerPlayerName,
+        InstanceId = createdObjInstanceId,
+    }
+end
+
+if g_GigaFortressUnitNames ~= nil then
+    for i = 1, getn(g_GigaFortressUnitNames), 1 do
+        local unitType = g_GigaFortressUnitNames[i]
+        if unitType ~= "JapanGigaFortressShipEgg" then
+            RegisterUnitCreateCallback(unitType, PureDrawOnGigaFortressUnitBorn)
+        end
+    end
 end
 
 function PureDrawJoinAIAttackTeam(unitId)

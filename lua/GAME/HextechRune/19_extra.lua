@@ -1,76 +1,90 @@
 -- 海克斯溢出节点（HextechRuneExtra）—— 讲解见 analysis/地图注释说明文档.md 附录 A.84
 
--- 本节点比 04_buff.lua 先加载，这里先把表建出来，下面的探针与原有方法都直接用。
+-- 本节点比 04_buff.lua 先加载，这里先把表建出来，下面的方法与原有方法都直接用。
 HextechRune = HextechRune or {}
 
--- ============================================================================
--- 性能探针（附录 A.110.4）
---
--- 目的：符文「每回合扫描 → 分配 → 挂载」这条链到底有多贵，量化后再优化。
--- 引擎没有暴露墙钟时间（全仓只有 GetFrame()，而一趟扫描是同步跑完的、帧号不变），
--- 所以这里记的是**计数器**：扫了几次对象集、遍历了几个槽、认领了几只单位、挂了几次修正器。
--- 这些数字在优化前后必须同口径可比。
---
--- 开关：HextechRune.PerfProbeOn = 0 关闭（关闭后所有探针函数第一行就返回，几乎没有开销）。
--- 输出：每趟扫描一行，写进游戏消息区（`exMessageAppendToMessageArea`），形如
---   [HPF] 第7回合固定出兵 | scan=2 slot=0 obj=41 unit=0 assign=0 rune=0 forge=0 armor=0 lookup=0 skip=1 | 累计scan=1590
--- ============================================================================
-HextechRune.PerfProbeOn = 0
-HextechRune.PerfCounters = {}
-HextechRune.PerfTotalScan = 0
-HextechRune.PerfPassTag = nil
-
-function HextechRune:PerfReset()
-    local counters = {
-        scan = 0,     -- 引擎对象集扫描次数（g_SideFindObjects / ObjectFindObjects）
-        slot = 0,     -- 逐个兵种槽扫描的次数（优化目标：212 → 0）
-        obj = 0,      -- 扫描命中的对象个数累计
-        unit = 0,     -- 本次新登记（认领）的战斗单位数
-        assign = 0,   -- 交给符文挂载的 assignment 条数
-        rune = 0,     -- 成功挂上的「单位×符文」次数
-        forge = 0,    -- 锻造器数值挂载次数
-        armor = 0,    -- 护甲换算挂载次数
-        lookup = 0,   -- BuildAllBattleUnitTypeLookup 调用次数
-        skip = 0,     -- B3/B4 早退次数（没有新单位、连 typeLookup 都没建）
-    }
-    self.PerfCounters = counters
-    return counters
+-- ===== 未来已到：只对符文拥有者生效的科技上限权限 =====
+function HextechRune:GetRecordedFutureTechTier(rune)
+    if rune == nil or rune.Effect ~= HextechRune.FutureTechRuneEffect then
+        return nil
+    end
+    local tier = tonumber(rune.UnlockedTechTier)
+    if tier == nil then
+        return nil
+    end
+    if tier < 1 then
+        tier = 1
+    elseif tier > 4 then
+        tier = 4
+    end
+    return tier
 end
 
-function HextechRune:PerfAdd(key, n)
-    if self.PerfProbeOn ~= 1 then
-        return
+function HextechRune:GetPlayerBaseTechLevel(playerIndex)
+    if playerIndex == nil then
+        return 1
     end
-    if self.PerfCounters[key] == nil then
-        self.PerfCounters[key] = 0
+    local side = nil
+    if self.GetPlayerSideIndex ~= nil then
+        side = self:GetPlayerSideIndex(playerIndex)
+    elseif g_SeatToSide ~= nil then
+        side = g_SeatToSide(playerIndex)
     end
-    self.PerfCounters[key] = self.PerfCounters[key] + (n or 1)
+    local level = 1
+    if side ~= nil and AICOMP ~= nil and AICOMP.GetSideTechLevel ~= nil then
+        level = tonumber(AICOMP.GetSideTechLevel(side)) or 1
+    end
+    if level < 1 then
+        level = 1
+    elseif level > 4 then
+        level = 4
+    end
+    return level
 end
 
-function HextechRune:PerfBeginPass(tag)
-    if self.PerfProbeOn ~= 1 then
-        return
+function HextechRune:GetPlayerEffectiveTechLevel(playerIndex)
+    if playerIndex == nil then
+        return 1
     end
-    self.PerfPassTag = tag
-    self:PerfReset()
+    self:EnsurePlayerRuneState(playerIndex)
+    local level = self:GetPlayerBaseTechLevel(playerIndex)
+    local owned = self.PlayerOwnedRunes[playerIndex]
+    for i = 1, getn(owned), 1 do
+        local tier = self:GetRecordedFutureTechTier(owned[i])
+        if tier ~= nil and tier > level then
+            level = tier
+        end
+    end
+    if level < 1 then
+        level = 1
+    elseif level > 4 then
+        level = 4
+    end
+    return level
 end
 
--- 一趟结束：打一行日志并把 scan 累加进总数。
-function HextechRune:PerfEndPass()
-    if self.PerfProbeOn ~= 1 then
+function HextechRune:GetFutureTechNextTier(playerIndex)
+    local level = self:GetPlayerEffectiveTechLevel(playerIndex) + 1
+    if level > 4 then
+        level = 4
+    end
+    return level
+end
+
+function HextechRune:ApplyFutureTechArrival(playerIndex, rune)
+    if rune == nil or rune.Effect ~= HextechRune.FutureTechRuneEffect then
         return
     end
-    local c = self.PerfCounters
-    self.PerfTotalScan = self.PerfTotalScan + (c.scan or 0)
-    if exMessageAppendToMessageArea == nil then
-        return
+    -- AddOwnedRune 已先把这份（尚无 UnlockedTechTier）放进持有表，所以读到的是未加它之前的有效科技。
+    rune.UnlockedTechTier = self:GetFutureTechNextTier(playerIndex)
+end
+
+function HextechRune:GetFutureTechDisplayTier(rune, playerIndex)
+    local recorded = self:GetRecordedFutureTechTier(rune)
+    if recorded ~= nil then
+        return recorded
     end
-    exMessageAppendToMessageArea(format(
-        "[HPF] %s | scan=%d slot=%d obj=%d unit=%d assign=%d rune=%d forge=%d armor=%d lookup=%d skip=%d | 累计scan=%d",
-        tostring(self.PerfPassTag or "?"), c.scan or 0, c.slot or 0, c.obj or 0,
-        c.unit or 0, c.assign or 0, c.rune or 0, c.forge or 0, c.armor or 0,
-        c.lookup or 0, c.skip or 0, self.PerfTotalScan))
-    self.PerfPassTag = nil
+    return self:GetFutureTechNextTier(playerIndex)
 end
 
 -- 默认展开全部允许兵种；个别符文可用 UnitTypes 限制当前已经开放的版本。
@@ -117,6 +131,8 @@ function HextechRune:BuildFilteredPool(playerIndex, rarity)
         local rune = self.RunePool[i]
         local factionAllowed = self:IsRuneFactionAvailable(playerIndex, rune)
         if rune.Rarity == rarity and factionAllowed and not rune.Disabled
+            -- 「未来已到」只在标准模式出现：死亡/缩小(死亡效果)/升本模式都不发。
+            and (not rune.OnlyStandardMode or g_GameMode == 1)
             and (not rune.RequiresSea or BanModeIsTypeEnabled("navy") == 1)
             -- 通用兵种约束：只对某个兵种有效的符文（含 grant_* 直接生成单位的），该兵种被禁
             -- 时就不入池 —— 赠送路径不过出兵函数，漏声明会绕过整套禁用判定（见 §4.5.1）。
@@ -520,6 +536,10 @@ function HextechRune:AddOwnedRune(playerIndex, rune, slotIndex)
     self.PlayerSlotOwnedRuneIds[slotIndex][ownershipId] = true
     -- B7（附录 A.111.12）：新符文可能改变认领配额，把「本回合没人配得上」的跳过表清空。
     self.AssignmentSkipIds = {}
+    -- 未来已到：拿到那一刻把本次解锁到的科技阶数记在这份实例上（继承只带走记录，不重算）。
+    if rune.Effect == HextechRune.FutureTechRuneEffect and self.ApplyFutureTechArrival ~= nil then
+        self:ApplyFutureTechArrival(playerIndex, rune)
+    end
     -- 战斗要塞：拿到这张就先把卡池里已有的 4 的倍数合成掉（余数保留），
     -- 之后由入池回调继续累计（实现见 05_ultimate_creature.lua 末尾）。
     if rune.Effect == "battle_fortress_merge" and self.OnBattleFortressChosen ~= nil then

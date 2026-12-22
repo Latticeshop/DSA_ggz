@@ -811,7 +811,7 @@ function CreateIlBeaconButton(playerIndex)
         -- 阵营技能打标从 101 起（101 盟军 / 102 帝国 / 103 神州 / 104 苏联）
         SkillKind = 104,
         -- 图标沿用符文「视距打击」的伊尔图标。
-        IconId = 'Button_SovietAntiGroundAttacker',
+        IconId = 'Portrait_SovietAntiGroundAttackerTrans',
         Title = Localization.get("center_top.il_beacon.title"),
         Description = Localization.get("center_top.il_beacon.description"),
         -- 按当时的剩余回合数重算（见 CenterTopBtnFuncExtra），这里先放 0 回合的版本。

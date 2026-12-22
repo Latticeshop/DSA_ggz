@@ -37,6 +37,52 @@ function g_IsAngelSeat(seatIndex)
     return g_SeatSideTable[seatIndex] == 8
 end
 
+-- ===== T4 升星：按席位幂等记账（LEVELUP[边] + 1）=====
+g_T4StarAwarded = g_T4StarAwarded or {}
+function g_AwardT4Star(seat)
+    if seat == nil or g_T4StarAwarded[seat] == 1 then
+        return false
+    end
+    local side = g_SeatToSide(seat)
+    if side == nil then
+        return false
+    end
+    g_T4StarAwarded[seat] = 1
+    LEVELUP = LEVELUP or {}
+    LEVELUP[side] = (tonumber(LEVELUP[side]) or 0) + 1
+    return true
+end
+
+-- 与 Player_N/LEVELUP 的三个 WorldBuilder 条件同口径：
+-- 自己名下至少 1 座 htech(T4) 与 1 座 tech(T3) 科技建筑，且没有建筑正在展开（STRUCTURE_UNPACKING == 0）。
+function g_PlayerCanAwardT4Star(playerName)
+    if not EvaluateCondition("PLAYER_HAS_OBJECT_COMPARISON", playerName, ">", 0, "htech") then
+        return false
+    end
+    if not EvaluateCondition("PLAYER_HAS_OBJECT_COMPARISON", playerName, ">", 0, "tech") then
+        return false
+    end
+    if not EvaluateCondition("PLAYER_HAS_NUMBER_OBJECTS_WITH_MODELCONDITION", playerName, "==", 0, "STRUCTURE_UNPACKING") then
+        return false
+    end
+    return true
+end
+
+-- 出兵前兜底：Player_N/LEVELUP 是每秒轮询，可能比 ACTSPUNIT 晚一拍；此时先按当前建筑补记。
+-- 只处理真人席位（电脑走 AICOMP.ApplyT4Reward），已记过的席位由 g_T4StarAwarded 挡住。
+function g_SyncHumanT4StarsAtSpawn()
+    if AI == nil or P == nil then
+        return
+    end
+    for seat = 1, 8, 1 do
+        if P[seat] ~= nil and AI[seat] ~= 1 and g_T4StarAwarded[seat] ~= 1 then
+            if g_PlayerCanAwardT4Star("Player_" .. seat) then
+                g_AwardT4Star(seat)
+            end
+        end
+    end
+end
+
 -- 阵营号 → 该边座位列表（按左→右顺序）
 function g_SideSeatsOf(sideIndex)
     return g_SideSeats[sideIndex]

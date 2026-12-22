@@ -210,6 +210,11 @@ function SpawnAirEscortBatch()
 end
 
 function LandArmySpawn()
+    -- 出兵前兜底补记真人 T4 星：Player_N/LEVELUP 每秒轮询可能比本批出兵晚一拍，
+    -- 会把刚建好高科的那一席拖到下一回合才生效。
+    if g_SyncHumanT4StarsAtSpawn ~= nil then
+        g_SyncHumanT4StarsAtSpawn()
+    end
     -- 遭遇战电脑的编制同步（LUABOX/AI/AIINI_1.lua: AICOMP）：放在所有兵种批次之前，
     -- 补齐的 UNITCOUNT 当回合就能刷出来；内部按回合号去重，地编那四个 AIUNITBUILDACT 入口也调它。
     if AICOMP ~= nil and AICOMP.EnsureRound ~= nil then

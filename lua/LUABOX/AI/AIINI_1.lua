@@ -934,7 +934,9 @@ function AICOMP.ApplyT4Reward(seat, techLevel)
     g_PlayerT4TechUnlocked = g_PlayerT4TechUnlocked
         or { false, false, false, false, false, false, false, false }
     g_PlayerT4TechUnlocked[seat] = true
-    if LEVELUP ~= nil and g_SeatToSide ~= nil then
+    if g_AwardT4Star ~= nil then
+        g_AwardT4Star(seat)
+    elseif LEVELUP ~= nil and g_SeatToSide ~= nil then
         local side = g_SeatToSide(seat)
         if side ~= nil then
             LEVELUP[side] = (tonumber(LEVELUP[side]) or 0) + 1
