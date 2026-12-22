@@ -507,4 +507,5 @@ g_LocalizationExtraText = {
     -- 未来已到（棱彩·可重复）：只对持有者生效的科技 +1，末尾标注这份符文实际解锁到哪一阶。
     ["hextech.rune.future_arrived.name"] = { zh = "未来已到", en = "The Future Has Arrived" },
     ["hextech.rune.future_arrived.desc"] = { zh = "你提前解锁更高一阶科技(T%d)", en = "You unlock the next tier of technology ahead of time (T%d)." },
+    ["hextech.rune.future_arrived.desc_candidate"] = { zh = "你提前解锁更高一阶科技", en = "You unlock the next tier of technology ahead of time." },
 }

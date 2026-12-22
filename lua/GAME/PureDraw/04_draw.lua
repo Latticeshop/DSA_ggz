@@ -115,7 +115,15 @@ function PureDrawChooseFromUnitList(source)
     return eligible[index]
 end
 
--- MCV 特殊单位池：四阵营基础基地车，统一 2% 默认概率，不看科技等级。
+-- T4→T5 特殊独立池里的 CelestialMCV 是「召唤原版龙船」结果；1% MCV 特殊池里的
+-- CelestialMCV 不经过这里，仍走玩家 MCV → 伏龙殿 / 回收路线。
+for i = 1, getn(g_UnitCatalogSpecial), 1 do
+    if g_UnitCatalogSpecial[i].Type == "CelestialMCV" then
+        g_UnitCatalogSpecial[i].SummonDragonShip = true
+    end
+end
+
+-- MCV 特殊单位池：四阵营基础基地车，按 g_PureDrawConfig.MvcChance（当前 1%）判定，不看科技等级。
 -- 具体阵营复用 MCV 符文的持有检测：只从玩家尚未拥有阵营的基地车中随机。
 g_PureDrawMvcSpecial = {
     { Type = "AlliedMCV", CustomDrawCount = 1 },
@@ -297,10 +305,53 @@ function PureDrawChooseCustomDrawUnit(playerName)
     return PureDrawChooseWeightedUnit()
 end
 
+-- 抽卡特殊池开出 CelestialMCV：不发给玩家、不进 UNITLIST/UNITCOUNT，按龙行天下的
+-- 前塔落点给本方 AI 的攻击队生成一条原版数值的青龙战斗核心舰（一次一条）。
+function PureDrawSummonDrawnDragonShip(playerIndex)
+    if playerIndex == nil then
+        return false
+    end
+    local sideAIPlayer = "PlyrCivilian"
+    local sideIndex = 7
+    local waypoint = "TD7"
+    local angle = "0"
+    if g_IsAngelSeat(playerIndex) then
+        sideAIPlayer = "PlyrCreeps"
+        sideIndex = 8
+        waypoint = "TD8"
+        angle = "180"
+    end
+    local pos = exWaypointGetPos(waypoint)
+    if pos == nil then
+        return false
+    end
+    exAddTextToPublicBoard(
+        Localization.get("pure_draw.dragon_ship.summoned", playerIndex), 10)
+    ExecuteAction("PLAY_SOUND_EFFECT", "CEL_DragonShip_VoicePack")
+    local nextObjectId = GetNextObjectId()
+    ExecuteAction("CREATE_OBJECT", "CelestialMCV", sideAIPlayer .. "/ATTACK",
+        { X = pos[1], Y = pos[2], Z = pos[3] }, angle)
+    local dragonship = GetObjectById(nextObjectId)
+    if dragonship ~= nil and ObjectIsAlive(dragonship)
+        and LEVELUP ~= nil and LEVELUP[sideIndex] ~= nil then
+        local levelCount = tonumber(LEVELUP[sideIndex]) or 0
+        for i = 1, levelCount, 1 do
+            ExecuteAction("UNIT_GAIN_LEVEL", dragonship, 1)
+        end
+    end
+    return true
+end
+
 function PureDrawSpawnCustomUnit(playerName, x, y, z)
     local info = PureDrawChooseCustomDrawUnit(playerName)
     if info == nil then
         return
+    end
+    if info.SummonDragonShip == true then
+        local playerIndex = g_PlayerNameToIndex[playerName]
+        if playerIndex ~= nil and PureDrawSummonDrawnDragonShip(playerIndex) then
+            return
+        end
     end
     local spawnCount = info.CustomDrawCount or 1
     for spawnIndex = 1, spawnCount, 1 do

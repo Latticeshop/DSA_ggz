@@ -1530,8 +1530,13 @@ function HextechRune:GetRuneDescriptionBase(rune, playerIndex)
         -- 金额随经济倍率变档（0.5/1/1.5/2 倍 = 1000/1500/2000/3000），与 K 键提示同一口径。
         return Localization.get(rune.DescKey, self:GetFactoryMaintenanceMoney())
     elseif rune.Effect == HextechRune.FutureTechRuneEffect then
-        return Localization.get(rune.DescKey,
-            self:GetFutureTechDisplayTier(rune, playerIndex))
+        local recorded = self:GetRecordedFutureTechTier(rune)
+        if recorded == nil then
+            -- 选择候选时还没有 UnlockedTechTier：不展示具体 (Tx)；
+            -- 拿到后（海克斯面板展示已持有实例）仍按记录阶数显示。
+            return Localization.get("hextech.rune.future_arrived.desc_candidate")
+        end
+        return Localization.get(rune.DescKey, recorded)
     end
     return Localization.get(rune.DescKey)
 end

@@ -166,6 +166,7 @@ Localization._text_sources = {
     ["pure_draw.quota.exceeded"] = { zh = "生产余额不足，超额单位已取消", en = "No production quota remained; the extra unit was cancelled" },
     ["draw.unit_received"] = { zh = "获得了%d个%s喵~", en = "Obtained %d %s, meow~" },
     ["pure_draw.airdrop"] = { zh = "中央战场出现了一次十连空投！", en = "A ten-crate airdrop has landed in the center!" },
+    ["pure_draw.dragon_ship.summoned"] = { zh = "$p%dName通过抽卡召唤了一个青龙战斗核心舰！", en = "$p%dName summoned a Dragon Ship through a card draw!" },
 
     -- === 技能系统 ===
     ["skill.name.1"] = { zh = "炸弹+达摩克利斯之剑", en = "Bomb ＆ Damocles Sword" },

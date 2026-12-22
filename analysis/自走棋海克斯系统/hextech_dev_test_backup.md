@@ -1,6 +1,11 @@
 # 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
-> **最新状态：2026-12 发版态 —— 源码里已全部删净（本轮删除，未回贴）。**
+> **2026-12-22 已按用户要求回贴（当前为测试态）**：`02_event.lua` / `19_extra.lua` 四处代码已恢复，
+> 并已 `sync_scriptsdata.py` 回填 4v4 的 `ScriptsData.json`。当前四选一测试卡 =
+> 准备背包 / 顺手的事 / **超级要塞**（`silver_giga_fortress`）/ **未来已到**（`prismatic_future_arrived`）
+> —— 原来的精挑细选、潘多拉魔盒换成了后两张。发版前仍按 §3 清理。
+
+> **此前状态（2026-12 发版态）：源码已全部删净（未回贴）。**
 > 删除清单（`02_event.lua` / `19_extra.lua`，用 `analysis/tools/strip_opening_test.py` 一次删完）：
 > `EnableOpeningRealTest` / `OpeningTestRounds` / `OpeningTestTriggered`（02_event 顶部开关）、
 > `OpeningTestRuneIds` + `OpeningTestTargetOverrides` + `BuildOpeningTestFallbackCandidate` +

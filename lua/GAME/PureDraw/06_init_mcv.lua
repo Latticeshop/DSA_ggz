@@ -404,10 +404,10 @@ function IsSkillDragonShip(unit)
 end
 
 function NoMCVInCenter()
-    -- 检测 MCV（包括青龙核心舰）
+    -- 只检测非青龙的普通 MCV（g_TargetGroupNames.StandardMCV：Allied / Soviet / Japan 共 12 形态）。
     local mcvFilter = CreateObjectFilter({
         Rule = "ANY",
-        IncludeThing = g_MCVTypes
+        IncludeThing = g_TargetGroupNames.StandardMCV
     })
     local mcvs, mcvCount = ObjectFindObjects(nil, nil, mcvFilter)
     for i = 1, mcvCount, 1 do
@@ -422,7 +422,6 @@ function NoMCVInCenter()
                 local ownerPlayerName = ObjectPlayerScriptName(mcv)
                 local playerIndex = g_PlayerNameToIndex[ownerPlayerName]
                 if playerIndex == nil and not IsSkillDragonShip(mcv) then
-                    -- 非技能召唤的 AI MCV → 击杀
                     ExecuteAction("NAMED_KILL", mcv)
                 end
             end

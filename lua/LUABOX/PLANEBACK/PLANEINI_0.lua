@@ -154,6 +154,18 @@ function PLANEREBORN(UNITSP, UNITTEAM, UNITATTACKTEAM, UNITCH)
                         local plane = units[i]
                         if plane ~= nil and ObjectIsAlive(plane) then
                             local wrote, full = g_RearmRefillAmmo(plane)
+                            -- 机场补弹完成：同一批（含各机型混编）在轰炸机侧置位，
+                            -- 下一拍整体重新随机分单（见 19_extra.lua 的轰炸机段）。
+                            if wrote and g_BomberAssignmentRebuildBySide ~= nil
+                                and IsBomberPriorityUnit ~= nil
+                                and IsBomberPriorityUnit(plane) then
+                                g_BomberAssignmentRebuildBySide[sideIndex] = true
+                                -- 已经在这里消费过「补弹」事件，别让下一拍再置一次、
+                                -- 连着洗两轮牌。
+                                if g_BomberEmptyByUnitId ~= nil then
+                                    g_BomberEmptyByUnitId[ObjectGetId(plane)] = nil
+                                end
+                            end
                             if g_RearmPushOn == 1 and (wrote or full) then
                                 g_RearmRelaunch(plane, sideIndex)
                             end

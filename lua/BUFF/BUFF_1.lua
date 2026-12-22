@@ -292,9 +292,9 @@ FilterAlliedAntiStructureVehicle = CreateObjectFilter({
     IncludeThing = g_BalanceNamesAlliedAntiStructureVehicle,
 })
 
--- 祝融雷铳（神州 T3 防空战车）：基础伤害 ×1.5（= +50%）。
-if not g_CelestialHeavyAntiAirDamageX15Modifier then
-    g_CelestialHeavyAntiAirDamageX15Modifier = exAttributeModifierCreate({ DAMAGE_MULT = 1.5 }, 1)
+-- 祝融雷铳（神州 T3 防空战车）：基础伤害 ×1.25（= +25%；由 ×1.5 下调 0.25）。
+if not g_CelestialHeavyAntiAirDamageX125Modifier then
+    g_CelestialHeavyAntiAirDamageX125Modifier = exAttributeModifierCreate({ DAMAGE_MULT = 1.25 }, 1)
 end
 g_BalanceNamesCelestialHeavyAntiAir = {
     "CelestialHeavyAntiAirVehicleTech3",
@@ -418,7 +418,7 @@ FilterAlliedCryoLegionnaire = CreateObjectFilter({
     IncludeThing = g_BalanceNamesCryoLegionnaire,
 })
 
--- 樱花回天雷：覆盖空中、地面和船厂水面三种形态，生命值提升为 3 倍。
+-- 樱花回天雷：覆盖空中、地面和船厂水面三种形态，生命值提升为 3 倍，伤害 -40%。
 g_BalanceNamesJapanInterceptor = {
     "JapanInterceptorAircraft",
     "JapanInterceptorAircraft_Ground",
@@ -473,6 +473,9 @@ end
 if not g_JapanInterceptorHealthX3Modifier then
     g_JapanInterceptorHealthX3Modifier = exAttributeModifierCreate({ HEALTH_MULT = 3.0 }, 1)
 end
+if not g_JapanInterceptorDamageX060Modifier then
+    g_JapanInterceptorDamageX060Modifier = exAttributeModifierCreate({ DAMAGE_MULT = 0.6 }, 1)
+end
 if not g_AlliedGunshipHealthX2Modifier then
     g_AlliedGunshipHealthX2Modifier = exAttributeModifierCreate({ HEALTH_MULT = 2.0 }, 1)
 end
@@ -524,7 +527,7 @@ g_BalanceBuffRegister(g_BalanceNamesAlliedAntiStructureVehicle, {
     { g_AlliedAntiStructureVehicleDamageX085Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesCelestialHeavyAntiAir, {
-    { g_CelestialHeavyAntiAirDamageX15Modifier },
+    { g_CelestialHeavyAntiAirDamageX125Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesAntiGroundAircraft, {
     { "AttributeMod_AlliedPrismAttackBoost", 9999 },
@@ -566,6 +569,7 @@ g_BalanceBuffRegister(g_BalanceNamesCryoLegionnaire, {
 })
 g_BalanceBuffRegister(g_BalanceNamesJapanInterceptor, {
     { g_JapanInterceptorHealthX3Modifier },
+    { g_JapanInterceptorDamageX060Modifier },
 })
 g_BalanceBuffRegister(g_BalanceNamesTeslaTank, {
     { g_TeslaDamageX175Modifier, 9999 },

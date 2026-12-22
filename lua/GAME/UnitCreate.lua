@@ -1460,14 +1460,11 @@ function IsBattleUnitLifetimeExempt(objectId, unit)
             return true
         end
     end
-    -- 龙船家族 + 电脑方自己的攻击队 = 技能「龙行天下」召唤的船（同 IsSkillDragonShip 口径）。
-    if g_PlayerDragonShipHashes[ObjectGetInstanceId(unit)] then
-        local ownerName = ObjectPlayerScriptName(unit)
-        local teamName = ObjectTeamName(unit)
-        if (ownerName == "PlyrCivilian" or ownerName == "PlyrCreeps")
-            and (teamName == "ATTACK" or teamName == ownerName .. "/ATTACK") then
-            return true
-        end
+    -- 只有技能「龙行天下」登记过的龙船才豁免 4 回合寿命；
+    if g_PlayerDragonShipHashes[ObjectGetInstanceId(unit)]
+        and IsSkillSummonedUnitId ~= nil
+        and IsSkillSummonedUnitId(ObjectGetId(unit)) then
+        return true
     end
     return false
 end
@@ -1514,7 +1511,6 @@ function RegisterBattleUnitLifetime(createdObjId, createdObjInstanceId, ownerPla
     if g_BattleUnitLifetimeExcludedTypes[createdObjInstanceId] then
         return
     end
-    -- 守护神与技能龙船根本不登记（到期回调里还有一次判定兜底）。
     if IsBattleUnitLifetimeExempt(createdObjId, GetObjectById(createdObjId)) then
         return
     end

@@ -450,6 +450,13 @@ g_TargetGroupNames.DragonShip = {
     "CelestialMCV_Enhanced_Air",
 }
 
+-- 非青龙的普通 MCV：仍按「基地车」排除在冰天雪地 / 九头蛇的目标池外；
+g_TargetGroupNames.StandardMCV = {
+    "AlliedMCV", "AlliedMCV_Enhanced", "AlliedMCV_Naval", "AlliedMCV_Enhanced_Naval",
+    "SovietMCV", "SovietMCV_Enhanced", "SovietMCV_Naval", "SovietMCV_Enhanced_Naval",
+    "JapanMCV", "JapanMCV_Enhanced", "JapanMCV_Naval", "JapanMCV_Enhanced_Naval",
+}
+
 -- 地编直接摆放在双方基地的 AI 阵营锚点 MCV（其它阵营的 MCV 不在此列）。
 g_TargetGroupNames.AIAnchorMCV = { "AlliedMCV" }
 

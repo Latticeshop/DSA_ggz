@@ -11,7 +11,7 @@ function g_GetEnemyFieldUnitFilter()
             Relationship="SAME_PLAYER",
             Include="SELECTABLE",
             Exclude="STRUCTURE",
-            ExcludeThing=g_CollectTargetNames({"DefenseTower", "Transport", "MCV"}),
+            ExcludeThing=g_CollectTargetNames({"DefenseTower", "Transport", "StandardMCV"}),
         })
     end
     return g_EnemyFieldUnitFilter

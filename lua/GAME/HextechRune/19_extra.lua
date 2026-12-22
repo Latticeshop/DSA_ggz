@@ -3,7 +3,7 @@
 -- 本节点比 04_buff.lua 先加载，这里先把表建出来，下面的方法与原有方法都直接用。
 HextechRune = HextechRune or {}
 
--- ===== 未来已到：只对符文拥有者生效的科技上限权限 =====
+-- ===== 未来已到：只对符文拥有者生效的科技上限与解锁脚本 =====
 function HextechRune:GetRecordedFutureTechTier(rune)
     if rune == nil or rune.Effect ~= HextechRune.FutureTechRuneEffect then
         return nil
@@ -77,6 +77,30 @@ function HextechRune:ApplyFutureTechArrival(playerIndex, rune)
     end
     -- AddOwnedRune 已先把这份（尚无 UnlockedTechTier）放进持有表，所以读到的是未加它之前的有效科技。
     rune.UnlockedTechTier = self:GetFutureTechNextTier(playerIndex)
+    self:EnableFutureTechUnlockScripts(playerIndex, rune.UnlockedTechTier)
+end
+
+-- 把「未来已到」的科技上限落到该席位真实的建造许可上：
+function HextechRune:EnableFutureTechUnlockScripts(playerIndex, targetTier)
+    if playerIndex == nil or targetTier == nil then
+        return false
+    end
+    targetTier = tonumber(targetTier) or 1
+    if targetTier < 2 then
+        return false
+    end
+    if targetTier > 4 then
+        targetTier = 4
+    end
+    local playerName = "Player_" .. playerIndex
+    for tier = 1, targetTier - 1, 1 do
+        exEnableWBScript(playerName .. "/UNLOCK" .. tier .. "__" .. playerIndex)
+    end
+    -- 推塔解锁的同款收尾：抽卡模式的按钮可造性由余额统一重套，科技放开后要重算一次。
+    if PureDrawReapplyPlayerQuota ~= nil then
+        PureDrawReapplyPlayerQuota(playerIndex)
+    end
+    return true
 end
 
 function HextechRune:GetFutureTechDisplayTier(rune, playerIndex)
@@ -576,6 +600,10 @@ function HextechRune:TransferOwnedRuneToPlayer(playerIndex, rune)
     tinsert(self.PlayerOwnedRunes[playerIndex], rune)
     -- B7（附录 A.111.12）：新符文可能改变认领配额，把「本回合没人配得上」的跳过表清空。
     self.AssignmentSkipIds = {}
+    -- 未来已到：继承只带走实例与记录阶数，不重算；但新持有者必须补上自己的解锁脚本。
+    if rune.Effect == HextechRune.FutureTechRuneEffect then
+        self:EnableFutureTechUnlockScripts(playerIndex, self:GetRecordedFutureTechTier(rune))
+    end
 end
 
 HextechRune.RoundSlots = HextechRune.RoundSlots or {}
@@ -881,4 +909,641 @@ function HextechRune:GetRuneTitleFontSize(rune, cardSize)
         result = 3
     end
     return result
+end
+
+-- 开发测试用：按 Id 直接取符文池里的原始模板，绕过筛池（发版前与 02_event.lua 的
+-- ShowOpeningTestEvent 一并删除，见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
+function HextechRune:FindRuneById(runeId)
+    for i = 1, getn(self.RunePool), 1 do
+        if self.RunePool[i].Id == runeId then
+            return self.RunePool[i]
+        end
+    end
+    return nil
+end
+
+-- 轰炸机全图索敌优先攻敌方陆地炮车。
+-- 名单收四种轰炸机：维护者（含超时空信标形态）、伊尔攻击机、金乌轰炸机、樱花回天雷（含陆基/船坞形态）。
+g_BomberPriorityUnitTypes = {
+    "AlliedAntiGroundAircraft",             -- 维护者轰炸机
+    "AlliedChronoBeacon_Vindicator",        -- 维护者轰炸机（超时空信标形态）
+    "SovietAntiGroundAttacker",             -- 伊尔攻击机
+    "SovietAntiGroundAttacker_Enhanced",    -- 伊尔攻击机（升级形态）
+    "CelestialBomberAircraft",              -- 金乌轰炸机
+    "CelestialBomberAircraft_Enhanced",     -- 金乌轰炸机（升级形态）
+    "JapanInterceptorAircraft",             -- 樱花回天雷
+    "JapanInterceptorAircraft_Ground",      -- 樱花回天雷（陆基形态）
+    "JapanInterceptorAircraft_WarfactoryWater" -- 樱花回天雷（船坞/水上形态）
+}
+
+-- 模板哈希缓存：机场补弹后 PLANEINI 用它判断「这一架是不是轰炸机」，
+-- 是的话给该侧置一次重新分单（不按机型拆批）。
+g_BomberPriorityUnitHashes = g_BomberPriorityUnitHashes or {}
+for bomberTypeIndex = 1, getn(g_BomberPriorityUnitTypes), 1 do
+    g_BomberPriorityUnitHashes[FastHash(g_BomberPriorityUnitTypes[bomberTypeIndex])] = true
+end
+
+function IsBomberPriorityUnit(unit)
+    return unit ~= nil
+        and g_BomberPriorityUnitHashes[ObjectGetInstanceId(unit)] == true
+end
+
+-- 维护者系（含超时空信标形态）：没有炮车目标时回原生编队；回到本方机场范围后再入轰炸机队列。
+g_BomberVindicatorHashes = g_BomberVindicatorHashes or {}
+g_BomberVindicatorHashes[FastHash("AlliedAntiGroundAircraft")] = true
+g_BomberVindicatorHashes[FastHash("AlliedChronoBeacon_Vindicator")] = true
+g_BomberNativeReleasedByUnitId = g_BomberNativeReleasedByUnitId or {}
+
+-- 优先档：敌方陆地炮车 + 对空单位，同级同池。对空名单含全部衍生形态；
+g_FilterBomberPrioritySiegeVehicle = CreateObjectFilter({
+    Rule = "ANY",
+    Relationship = "ENEMIES",
+    IncludeThing = {
+        -- 陆地炮车
+        "CelestialAntiStructureVehicle",             -- 白虎量子重炮运载车
+        "CelestialAntiStructureVehicle_Enhanced",
+        "SovietAntiStructureVehicle",                -- V4 导弹发射车
+        "SovietAntiStructureVehicle_Enhanced",
+        "JapanAntiStructureVehicle",                 -- 波能坦克
+        "JapanAntiStructureVehicle_Enhanced",
+        "AlliedAntiStructureVehicle",                -- 雅典娜炮
+        "AlliedAntiStructureVehicle_Enhanced",
+        "AlliedChronoBeacon_AthenaCannon",           -- 雅典娜炮（超时空信标形态）
+        "SovietHeavyMortarVehicle",                  -- 郁金香自行迫击炮
+        "VUMissileAntiVehicleVehicleTech1",          -- “菊花”导弹车
+        "AlliedPacifierFAV",                         -- 平定者
+        "AlliedArtilleryVehicle",                    -- 平定者（旧形态）
+
+        -- 对空单位（与炮车同级同池；含全部衍生）
+        "SovietAntiAirShip",                         -- 牛蛙战车
+        "SovietAntiAirShip_Ground",
+        "CelestialAntiAirShip",                      -- 磁弩
+        "CelestialAntiAirShip_Water",
+        "CelestialAntiAirShip_Enhanced",
+        "CelestialAntiAirShip_Enhanced_Water",
+        "CelestialAntiAirVehicle",                   -- 磁弩高射炮
+        "CelestialShipNearDefenseMissileTurret",     -- 磁弩高射炮（另一形态）
+        "SovietAntiAirVehicle",                      -- 石勒喀河自行高射炮
+        "SovietAntiAirVehicle_Transport",
+        "AlliedAntiAirShip",                         -- 水翼船
+        "AlliedAntiAirShip_Enhanced",
+        "AlliedChronoBeacon_Hydrofoil",              -- 水翼船（超时空信标形态）
+        "JapanAntiAirVehicleTech1",                  -- VX（陆上 / 空中同一模板）
+        "JapanAntiAirVehicleTech1_Enhanced",
+        "JapanAntiAirVehicleTech1_Enhanced_Water",
+        "SovietHeavyAntiAirVehicleTech2",            -- ZSU-85自行防空炮
+        "VUAntiAirVehicleTech1",                     -- “偏流”两栖高射炮
+        "WinterArmyReaperHeavyMecha",                -- 收割机甲
+        "winterarmyreaperheavymecha",                -- 收割机甲（单位ID写法）
+        "CelestialAntiInfantryInfantryAdvanced",     -- 迅雷天罡
+        "CelestialAIIT3_S01",                        -- 迅雷天罡（天火塔特供形态）
+        "CelestialHeavyAntiAirVehicleTech3",         -- 祝融雷铳
+        "CelestialAntiVehicleVehicleTech3_EMC"       -- 祝融雷铳战车（EMC）
+    }
+})
+
+-- 自己方轰炸机的过滤器只需要一个：阵营由 g_SideFindObjects 的锚点（PlyrCivilian / PlyrCreeps）
+-- 决定，SAME_PLAYER 是相对锚点算的，和 FilterPrioritySiegeVehicle 同一套写法。
+g_FilterBomberPrioritySelf = CreateObjectFilter({
+    Rule = "ANY",
+    Relationship = "SAME_PLAYER",
+    IncludeThing = g_BomberPriorityUnitTypes
+})
+
+-- 必须排除 UNATTACKABLE / NOT_AUTOACQUIRABLE / IGNORE_IN_AI_HUNT_TACTIC：
+-- 最近的那个「目标」如果落在这些对象上，压过去的攻击令会被引擎判无效，
+g_FilterBomberFallbackGroundEnemy = CreateObjectFilter({
+    Rule = "ANY",
+    Relationship = "ENEMIES",
+    Include = "INFANTRY VEHICLE HUGE_VEHICLE STRUCTURE",
+    Exclude = "AIRCRAFT SHIP DEBRIS UNATTACKABLE NOT_AUTOACQUIRABLE IGNORE_IN_AI_HUNT_TACTIC",
+    StatusBitFlagsExclude = "AIRBORNE_TARGET"
+})
+
+-- 就近档的第一优先：只挑有生力量，建筑留到没有部队时才打（免得轰炸机去啃墙）。
+g_FilterBomberFallbackGroundUnit = CreateObjectFilter({
+    Rule = "ANY",
+    Relationship = "ENEMIES",
+    Include = "INFANTRY VEHICLE HUGE_VEHICLE",
+    Exclude = "AIRCRAFT SHIP DEBRIS UNATTACKABLE NOT_AUTOACQUIRABLE IGNORE_IN_AI_HUNT_TACTIC",
+    StatusBitFlagsExclude = "AIRBORNE_TARGET"
+})
+
+-- 轰炸机只写 CompareFilterList、不写 CustomFilter：能打谁完全交回引擎，
+-- 轰炸机会自己飞过去，而不是先就近随便找个步兵开火。
+function ConfigureBomberPriorityTargetChooser(unit)
+    ObjectSetCustomTargetChooserData(unit, {
+        CompareFilterList = { g_FilterBomberPrioritySiegeVehicle },
+        ReverseRangeCompare = false,
+        PreferTargetInsideRange = false
+    })
+    ObjectSetTargetChooserNextAutoAcquireDelay(unit, 0)
+end
+
+function BomberPrioritySiegeTargetChooserBorn(createdObjId, createdObjInstanceId, ownerPlayerName)
+    if ownerPlayerName ~= "PlyrCreeps" and ownerPlayerName ~= "PlyrCivilian" then
+        return
+    end
+    SchedulerModule.delay_call(function(id)
+        if ObjectIsAlive(id) then
+            ConfigureBomberPriorityTargetChooser(GetObjectById(id))
+        end
+    end, 1, {createdObjId})
+end
+
+-- 引擎索敌扫描半径未必够到全图，所以再用一次“整侧只查一遍全图”的搜索把轰炸机拽过去。
+-- 扫描周期 3 帧：与 TGMICRO 的节拍，
+g_BomberPrioritySiegeScanIntervalFrames = 3
+g_BomberPrioritySiegeNextScanFrame = g_BomberPrioritySiegeNextScanFrame or 0
+g_BomberPrioritySiegeTargetByUnitId = g_BomberPrioritySiegeTargetByUnitId or {}
+g_BomberAmmoSlotByUnitId = g_BomberAmmoSlotByUnitId or {}
+-- 本侧轰炸机当前的随机分单表 / 是否要重排（机场补弹、目标或机群变化时重排）
+g_BomberAssignmentPlanBySide = g_BomberAssignmentPlanBySide or {}
+g_BomberAssignmentRebuildBySide = g_BomberAssignmentRebuildBySide or {}
+-- 弹药打空的轰炸机：等它补满弹药回来，给同一侧开新一轮分单
+g_BomberEmptyByUnitId = g_BomberEmptyByUnitId or {}
+
+-- 弹药打空的轰炸机会自动回机场补给；这时候压攻击令会把补给流程顶掉，
+function BomberHasWeaponAmmo(self, selfId)
+    if ObjectGetWeaponSetUpdateWeaponCurrentAmmoCount == nil then
+        return true
+    end
+    local slot = g_BomberAmmoSlotByUnitId[selfId]
+    if slot ~= nil then
+        local ammo = ObjectGetWeaponSetUpdateWeaponCurrentAmmoCount(
+            self, slot.Hardpoint, slot.Ordering, slot.WeaponIndex)
+        if ammo ~= nil then
+            return ammo ~= 0
+        end
+        g_BomberAmmoSlotByUnitId[selfId] = nil
+    end
+    local sawWeapon = false
+    for hardpoint = 1, 2, 1 do
+        for weaponIndex = 1, 6, 1 do
+            local ammo = ObjectGetWeaponSetUpdateWeaponCurrentAmmoCount(
+                self, hardpoint, 1, weaponIndex)
+            if ammo ~= nil then
+                sawWeapon = true
+                if ammo ~= 0 then
+                    g_BomberAmmoSlotByUnitId[selfId] = {
+                        Hardpoint = hardpoint,
+                        Ordering = 1,
+                        WeaponIndex = weaponIndex
+                    }
+                    return true
+                end
+            end
+        end
+    end
+    -- 一个武器都读不到（单位没有 WeaponSetUpdate 组件）：不拦，交给引擎判断。
+    return not sawWeapon
+end
+
+-- 不在攻击编队里的轰炸机 = 被摘进 idle 队的那些（例如视距打击召唤的信标机）。
+-- 常规轰炸机那样把目标交回原生逻辑，得补一个保底目标，否则它会呆在原地不动也不开火。
+function IsBomberTeamDetached(self)
+    local teamName = ObjectTeamName(self)
+    if teamName == nil then
+        return false
+    end
+    if teamName == DEFAULTIDLETEAM[7] or teamName == DEFAULTIDLETEAM[8] then
+        return true
+    end
+    -- 日冕的编队名有全名和短名两种写法，idle 队的短名是这两个。
+    return teamName == "teamPlyrCivilian" or teamName == "teamPlyrCreeps"
+end
+
+function GetBomberSideIndex(self)
+    if ObjectPlayerScriptName(self) == "PlyrCreeps" then
+        return 8
+    end
+    return 7
+end
+
+-- 摘出去之前记一下原来在哪支编队：弹药打空时要塞回去，好让引擎的返航补给流程接管。
+g_BomberOriginalTeamByUnitId = g_BomberOriginalTeamByUnitId or {}
+
+function DetachBomberFromAttackTeam(self, selfId)
+    if IsBomberTeamDetached(self) then
+        return
+    end
+    g_BomberOriginalTeamByUnitId[selfId] =
+        g_BomberOriginalTeamByUnitId[selfId] or ObjectTeamName(self)
+    ExecuteAction("NAMED_STOP", self)
+    ObjectSetAssignedTarget(self, nil)
+    g_SetSideTeam(self, DEFAULTIDLETEAM[GetBomberSideIndex(self)])
+end
+
+-- 弹药打空：塞回原编队，把返航补给交给引擎。摘出编队的飞机没人指挥，
+-- 压攻击令又会顶掉补给流程，所以这一步必须做，否则它会一直挂在原地发呆。
+function ReattachBomberForRearm(self, selfId)
+    local originalTeam = g_BomberOriginalTeamByUnitId[selfId]
+    if originalTeam == nil and IsOrdinaryVindicatorBomber(self) then
+        -- 原队名丢失时的兜底：普通维护者回原生空军攻击队（不是 idle 队）。
+        originalTeam = GetBomberNativeAirTeam(self)
+    end
+    if originalTeam == nil or not IsBomberTeamDetached(self) then
+        return
+    end
+    g_BomberOriginalTeamByUnitId[selfId] = nil
+    ExecuteAction("NAMED_STOP", self)
+    ObjectSetAssignedTarget(self, nil)
+    g_SetSideTeam(self, originalTeam)
+end
+
+function IsVindicatorBomber(unit)
+    if unit == nil then
+        return false
+    end
+    return g_BomberVindicatorHashes[ObjectGetInstanceId(unit)] == true
+end
+
+-- 普通维护者：只有它走「释放回原生 AIRATTACK 队」这条路。
+g_BomberOrdinaryVindicatorHashes = g_BomberOrdinaryVindicatorHashes or {}
+g_BomberOrdinaryVindicatorHashes[FastHash("AlliedAntiGroundAircraft")] = true
+
+function IsOrdinaryVindicatorBomber(unit)
+    return unit ~= nil
+        and g_BomberOrdinaryVindicatorHashes[ObjectGetInstanceId(unit)] == true
+end
+
+function GetBomberNativeAirTeam(self)
+    local sideIndex = GetBomberSideIndex(self)
+    if AIRATTACK ~= nil and AIRATTACK[sideIndex] ~= nil
+        and AIRATTACK[sideIndex][1] ~= nil then
+        return AIRATTACK[sideIndex][1]
+    end
+    return nil
+end
+
+function IsBomberAtOwnAirfield(self, sideIndex)
+    if self == nil or sideIndex == nil then
+        return false
+    end
+    local airfield = nil
+    if AIRFIELD ~= nil then
+        airfield = AIRFIELD[sideIndex]
+    end
+    if airfield == nil and GetObjectByScriptName ~= nil then
+        airfield = GetObjectByScriptName("AIRFIELD" .. sideIndex)
+    end
+    if airfield == nil then
+        return false
+    end
+    local ux, uy = ObjectGetPosition(self)
+    local ax, ay = ObjectGetPosition(airfield)
+    if ux == nil or ax == nil then
+        return false
+    end
+    local radius = g_RearmZoneRadius or 500
+    local dx = ux - ax
+    local dy = uy - ay
+    return dx * dx + dy * dy <= radius * radius
+end
+
+function ReleaseVindicatorBomberToNative(self, selfId)
+    local hadTarget = (g_BomberPrioritySiegeTargetByUnitId[selfId] ~= nil)
+    if g_BomberPrioritySiegeTargetByUnitId[selfId] ~= nil then
+        g_BomberPrioritySiegeTargetByUnitId[selfId] = nil
+        ObjectSetAssignedTarget(self, nil)
+    end
+    if IsOrdinaryVindicatorBomber(self) then
+        -- 真正交回原生 AI：去掉轰炸机专属排序表，让引擎默认索敌接管。
+        ObjectSetCustomTargetChooserData(self, nil)
+        if g_BomberPriorityChooserConfiguredByUnitId ~= nil then
+            g_BomberPriorityChooserConfiguredByUnitId[selfId] = nil
+        end
+    elseif hadTarget then
+        ConfigureBomberPriorityTargetChooser(self)
+    end
+    ReattachBomberForRearm(self, selfId)
+end
+
+function CleanupStaleBomberNativeFlags()
+    for unitId, releasedFlag in g_BomberNativeReleasedByUnitId do
+        if not ObjectIsAlive(unitId) then
+            g_BomberNativeReleasedByUnitId[unitId] = nil
+        end
+    end
+    for unitId, emptyFlag in g_BomberEmptyByUnitId do
+        if not ObjectIsAlive(unitId) then
+            g_BomberEmptyByUnitId[unitId] = nil
+        end
+    end
+end
+
+-- 没有炮车时的保底目标：最近的可攻击地面单位（含建筑、不含空中 —— 轰炸机打不了飞机）。
+-- 候选按「侧 + 帧」缓存：引擎的敌对关系是按玩家算的，同一侧所有轰炸机的可攻击集合完全相同，
+g_BomberFallbackCache = g_BomberFallbackCache or { Frame = nil, BySide = {} }
+
+function GetBomberSideFallbackCandidates(self, sideIndex)
+    local frame = GetFrame()
+    if g_BomberFallbackCache.Frame ~= frame then
+        g_BomberFallbackCache.Frame = frame
+        g_BomberFallbackCache.BySide = {}
+    end
+    local cached = g_BomberFallbackCache.BySide[sideIndex]
+    if cached ~= nil then
+        return cached.List, cached.Count
+    end
+    local list = {}
+    local count = 0
+    -- 只用「能锁得住」的过滤器（见 g_FilterBomberFallbackGroundEnemy 的注释）。
+    if g_FilterBomberFallbackGroundUnit ~= nil then
+        list, count = ObjectFindObjects(self, nil, g_FilterBomberFallbackGroundUnit)
+    end
+    if count == 0 and g_FilterBomberFallbackGroundEnemy ~= nil then
+        list, count = ObjectFindObjects(self, nil, g_FilterBomberFallbackGroundEnemy)
+    end
+    if count == 0 and g_FilterOptimizedGroundEnemy ~= nil then
+        list, count = ObjectFindObjects(self, nil, g_FilterOptimizedGroundEnemy)
+    end
+    if count == 0 and FilterALLENEMYUNIT ~= nil then
+        list, count = ObjectFindObjects(self, nil, FilterALLENEMYUNIT)
+    end
+    g_BomberFallbackCache.BySide[sideIndex] = { List = list, Count = count }
+    return list, count
+end
+
+function FindNearestBomberFallbackTarget(self, sideIndex)
+    if sideIndex == nil then
+        sideIndex = GetBomberSideIndex(self)
+    end
+    local list, count = GetBomberSideFallbackCandidates(self, sideIndex)
+    return FindNearestTargetFromList(self, list, count)
+end
+
+-- target 是这一轮「均分」下来的那个炮车目标；为 nil 表示这一轮没分到（场上没有炮车了）。
+function UpdateBomberPrioritySiegeTarget(self, target, sideIndex)
+    local selfId = ObjectGetId(self)
+    if sideIndex == nil then
+        sideIndex = GetBomberSideIndex(self)
+    end
+    if not BomberHasWeaponAmmo(self, selfId) then
+        -- 弹药打空的轰炸机要自己飞回机场补给，这时候压攻击令会把返航顶掉。
+        g_BomberEmptyByUnitId[selfId] = true
+        ReattachBomberForRearm(self, selfId)
+        return
+    end
+    if g_BomberEmptyByUnitId[selfId] then
+        -- 补弹完成：同一侧这轮重新随机分单（同一批补弹的轰炸机一起参与）。
+        g_BomberEmptyByUnitId[selfId] = nil
+        g_BomberAssignmentRebuildBySide[sideIndex] = true
+    end
+    local current = ObjectGetTarget(self)
+    local currentId = nil
+    if current ~= nil and ObjectIsAlive(current) then
+        currentId = ObjectGetId(current)
+    end
+    if IsVindicatorBomber(self)
+        and (target == nil
+            or (g_BomberPrioritySiegeTargetByUnitId[selfId] ~= nil
+                and currentId == nil)) then
+        ReleaseVindicatorBomberToNative(self, selfId)
+        if not IsBomberAtOwnAirfield(self, sideIndex) then
+            g_BomberNativeReleasedByUnitId[selfId] = true
+        end
+        return
+    end
+    if target == nil then
+        -- 没分到炮车（场上炮车已经清空）：退化为「最近目标」，和制空机一个口径。
+        -- 这一档仍由脚本压目标而不是交回引擎 —— 交回引擎就是各挑各的、全撞在同一只身上，
+        -- 那正是「轰炸机有点蠢」的来源。
+        target = FindNearestBomberFallbackTarget(self, sideIndex)
+        -- 粘性（附录 A.114.12）：目标还活着、还能锁、且新目标不是明显更近，就不换。
+        -- 每 3 帧换一次目标 = 每 3 帧重下一次攻击令，飞机会原地转圈，一发都投不出去。
+        if target ~= nil and current ~= nil and currentId ~= nil
+            and ObjectGetId(target) ~= currentId
+            and ObjectIsAlive(current)
+            and (g_FilterBomberFallbackGroundEnemy == nil
+                or ObjectTestTargetObjectWithFilter(self, current,
+                    g_FilterBomberFallbackGroundEnemy))
+            and ObjectsDistance2D(self, current) <= ObjectsDistance2D(self, target) * 1.5 then
+            target = current
+        end
+    end
+    if target == nil then
+        -- 让引擎的编队推进接管，免得摘队以后永久挂在半空。
+        ReattachBomberForRearm(self, selfId)
+        if g_BomberPrioritySiegeTargetByUnitId[selfId] ~= nil then
+            g_BomberPrioritySiegeTargetByUnitId[selfId] = nil
+            ObjectSetAssignedTarget(self, nil)
+            ConfigureBomberPriorityTargetChooser(self)
+        end
+        return
+    end
+    -- 要压目标了：先确保它不在公共编队里，否则引擎的编队攻击令会把目标顶掉。
+    if not IsBomberTeamDetached(self) then
+        DetachBomberFromAttackTeam(self, selfId)
+        currentId = nil
+    end
+    local targetId = ObjectGetId(target)
+    if currentId ~= nil and targetId == currentId then
+        -- 目标没变就不重复下令，免得抖航路。
+        g_BomberPrioritySiegeTargetByUnitId[selfId] = targetId
+        return
+    end
+    ObjectSetAssignedTarget(self, target)
+    ExecuteAction("NAMED_ATTACK_NAMED", self, target)
+    g_BomberPrioritySiegeTargetByUnitId[selfId] = targetId
+end
+
+-- 索敌器只需配一次：原生索敌是「压目标失败」时的兜底，仍按炮车优先排序。
+g_BomberPriorityChooserConfiguredByUnitId =
+    g_BomberPriorityChooserConfiguredByUnitId or {}
+
+function EnsureBomberPriorityTargetChooser(unit)
+    local unitId = ObjectGetId(unit)
+    if unitId == nil or g_BomberPriorityChooserConfiguredByUnitId[unitId] then
+        return
+    end
+    g_BomberPriorityChooserConfiguredByUnitId[unitId] = true
+    ConfigureBomberPriorityTargetChooser(unit)
+end
+
+-- 把「本轮参与统分的所有轰炸机」随机、尽量均衡地分给目标：
+-- 所有机型混在同一个池子里洗牌（不按兵种拆批）。机数 >= 目标数时每个目标至少一架，
+-- 多出来的按轮转叠加，最多差 1（4 架 / 3 目标 → 2 / 1 / 1；20 / 3 → 7 / 7 / 6）；
+-- 机数 < 目标数时随机挑若干目标，每个目标一架。Lua 4 没有 %，用 +1 回绕。
+function BomberShuffleIds(ids, count)
+    for i = count, 2, -1 do
+        local j = floor(GetRandomNumber() * i) + 1
+        if j < 1 then
+            j = 1
+        elseif j > i then
+            j = i
+        end
+        local temp = ids[i]
+        ids[i] = ids[j]
+        ids[j] = temp
+    end
+end
+
+function BuildBomberAssignmentPlan(active, activeCount, sieges, siegeCount, sideIndex)
+    local order = {}
+    for i = 1, activeCount, 1 do
+        order[i] = ObjectGetId(active[i])
+    end
+    BomberShuffleIds(order, activeCount)
+    local targetIds = {}
+    for i = 1, siegeCount, 1 do
+        targetIds[i] = ObjectGetId(sieges[i])
+    end
+    local slotByBomberId = {}
+    local slot = floor(GetRandomNumber() * siegeCount) + 1
+    if slot < 1 then
+        slot = 1
+    elseif slot > siegeCount then
+        slot = siegeCount
+    end
+    for i = 1, activeCount, 1 do
+        slotByBomberId[order[i]] = slot
+        slot = slot + 1
+        if slot > siegeCount then
+            slot = 1
+        end
+    end
+    local plan = {
+        ActiveCount = activeCount,
+        TargetCount = siegeCount,
+        TargetIds = targetIds,
+        SlotByBomberId = slotByBomberId,
+    }
+    g_BomberAssignmentPlanBySide[sideIndex] = plan
+    return plan
+end
+
+function BomberAssignmentPlanIsValid(plan, active, activeCount, sieges, siegeCount)
+    if plan == nil or plan.ActiveCount ~= activeCount
+        or plan.TargetCount ~= siegeCount then
+        return false
+    end
+    for i = 1, activeCount, 1 do
+        if plan.SlotByBomberId[ObjectGetId(active[i])] == nil then
+            return false
+        end
+    end
+    local targetSeen = {}
+    for i = 1, siegeCount, 1 do
+        targetSeen[ObjectGetId(sieges[i])] = true
+    end
+    for i = 1, siegeCount, 1 do
+        if targetSeen[plan.TargetIds[i]] == nil then
+            return false
+        end
+    end
+    return true
+end
+
+function AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, sideIndex)
+    if bomberCount == nil or bomberCount <= 0 then
+        return
+    end
+    local hasTargets = (siegeCount ~= nil and siegeCount > 0)
+    local active = {}
+    local activeCount = 0
+    for i = 1, bomberCount, 1 do
+        local bomber = bombers[i]
+        local bomberId = ObjectGetId(bomber)
+        local isVindicator = IsVindicatorBomber(bomber)
+        local atAirfield = false
+        local released = (g_BomberNativeReleasedByUnitId[bomberId] == true)
+        if isVindicator then
+            atAirfield = IsBomberAtOwnAirfield(bomber, sideIndex)
+            if released and atAirfield then
+                g_BomberNativeReleasedByUnitId[bomberId] = nil
+                released = false
+            end
+        end
+        if isVindicator and released then
+            -- 维护者已回原生编队，等它回到本方机场范围（空载）再入轰炸机队列。
+            -- 上一拍 UNIT_SET_TEAM 可能还没落地：若它此刻仍在 idle 队，继续重试回队。
+            if IsBomberTeamDetached(bomber) then
+                ReleaseVindicatorBomberToNative(bomber, bomberId)
+            end
+        else
+            activeCount = activeCount + 1
+            active[activeCount] = bomber
+        end
+    end
+    if not hasTargets then
+        g_BomberAssignmentPlanBySide[sideIndex] = nil
+        -- 没有优先目标：非维护者照旧退化为「最近目标」那一档（带粘性）。
+        for i = 1, activeCount, 1 do
+            local bomber = active[i]
+            EnsureBomberPriorityTargetChooser(bomber)
+            UpdateBomberPrioritySiegeTarget(bomber, nil, sideIndex)
+        end
+        return
+    end
+    if activeCount < 1 then
+        return
+    end
+    -- 目标/机群变化或机场补弹（由 UpdateBomberPrioritySiegeTarget 置位）才重排；
+    -- 其余时间沿用上一轮，避免每 3 帧重新洗牌把攻击令抖掉。
+    local plan = g_BomberAssignmentPlanBySide[sideIndex]
+    local rebuild = (g_BomberAssignmentRebuildBySide[sideIndex] == true)
+        or not BomberAssignmentPlanIsValid(plan, active, activeCount, sieges, siegeCount)
+    if rebuild then
+        plan = BuildBomberAssignmentPlan(active, activeCount, sieges, siegeCount, sideIndex)
+    end
+    g_BomberAssignmentRebuildBySide[sideIndex] = nil
+    local targetById = {}
+    for i = 1, siegeCount, 1 do
+        targetById[ObjectGetId(sieges[i])] = sieges[i]
+    end
+    for i = 1, activeCount, 1 do
+        local bomber = active[i]
+        local bomberId = ObjectGetId(bomber)
+        local slot = plan.SlotByBomberId[bomberId]
+        local target = nil
+        if slot ~= nil then
+            target = targetById[plan.TargetIds[slot]]
+        end
+        -- 索敌器的排序表每架都要有：炮车清空后原生索敌还会按「炮车优先」排序。
+        EnsureBomberPriorityTargetChooser(bomber)
+        UpdateBomberPrioritySiegeTarget(bomber, target, sideIndex)
+    end
+end
+
+-- 每 3 帧（TGMICRO 周期）只做一件最便宜的事：看自己压着的那台优先目标还在不在。
+function BomberPrioritySiegeWatchdog()
+    if g_BomberPrioritySiegeTargetByUnitId == nil then
+        return
+    end
+    for unitId, targetId in g_BomberPrioritySiegeTargetByUnitId do
+        local bomber = GetObjectById(unitId)
+        if bomber == nil or not ObjectIsAlive(bomber) then
+            -- 引擎会复用对象 id，死机不清理就会拿旧目标一直触发重扫。
+            g_BomberPrioritySiegeTargetByUnitId[unitId] = nil
+        else
+            local target = GetObjectById(targetId)
+            if target == nil or not ObjectIsAlive(target) then
+                -- 目标没了：把下一次全图扫描提前到本拍，重新均分 + 下令都走原来那条路。
+                g_BomberPrioritySiegeNextScanFrame = 0
+                return
+            end
+        end
+    end
+end
+
+-- 每 3 帧（TGMICRO 周期，与空军其它微操同节拍）整侧扫一遍轰炸机与优先目标
+-- （炮车 + 对空单位，同一张池子），然后统一分配目标。
+function BomberPrioritySiegeMICROCONTROL()
+    if g_FilterBomberPrioritySiegeVehicle == nil or g_FilterBomberPrioritySelf == nil then
+        return
+    end
+    local frame = GetFrame()
+    if frame < g_BomberPrioritySiegeNextScanFrame then
+        return
+    end
+    g_BomberPrioritySiegeNextScanFrame = frame + g_BomberPrioritySiegeScanIntervalFrames
+    CleanupStaleBomberNativeFlags()
+    for playindex = 7, 8, 1 do
+        local bombers, bomberCount = g_SideFindObjects(playindex, nil,
+            g_FilterBomberPrioritySelf)
+        local sieges, siegeCount = g_SideFindObjects(playindex, nil,
+            g_FilterBomberPrioritySiegeVehicle)
+        AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, playindex)
+    end
 end

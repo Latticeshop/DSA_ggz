@@ -625,6 +625,7 @@ g_UnitCatalogSpecial = {
 {Type="CelestialAntiStructureShip",Name="玄武",Tier=4},
 {Type="JapanGigaFortressShipEgg",Name="超级要塞",Tier=4},
 {Type="AlliedThetisBattleShip",Name="忒提斯战列舰",Tier=4},
+{Type="CelestialMCV",Name="青龙战斗核心舰",Tier=5},
 {Type="AlliedGaintAirCraftCarrier_B",Name="奥林匹斯级航空母舰",Tier=5},
 {Type="JapanYumiAircraftCarrier",Name="千鸟特攻母舰",Tier=5},
 {Type="JapanMechaKing",Name="将军侩子手",Tier=5},
@@ -634,6 +635,7 @@ g_UnitCatalogSpecialSet["CelestialAdvanceAircraftTech4"]=true
 g_UnitCatalogSpecialSet["CelestialAntiStructureShip"]=true
 g_UnitCatalogSpecialSet["JapanGigaFortressShipEgg"]=true
 g_UnitCatalogSpecialSet["AlliedThetisBattleShip"]=true
+g_UnitCatalogSpecialSet["CelestialMCV"]=true
 g_UnitCatalogSpecialSet["AlliedGaintAirCraftCarrier_B"]=true
 g_UnitCatalogSpecialSet["JapanYumiAircraftCarrier"]=true
 g_UnitCatalogSpecialSet["JapanMechaKing"]=true
@@ -1054,7 +1056,7 @@ g_UnitCatalogComplete[4] = {
 {Name="忒提斯战列舰",Tier=4,Flags="S",Types={"AlliedThetisBattleShip"}},
 }
 g_UnitCatalogComplete[5] = {
-{Name="青龙战斗核心舰",Tier=5,Flags="M",Types={"CelestialMCV"}},
+{Name="青龙战斗核心舰",Tier=5,Flags="MS",Types={"CelestialMCV"}},
 {Name="东风洲际导弹发射车",Tier=5,Flags="",Types={"CelestialDF41"}},
 {Name="奥林匹斯级航空母舰",Tier=5,Flags="S",Types={"AlliedGaintAirCraftCarrier_B"}},
 {Name="千鸟特攻母舰",Tier=5,Flags="S",Types={"JapanYumiAircraftCarrier"}},
