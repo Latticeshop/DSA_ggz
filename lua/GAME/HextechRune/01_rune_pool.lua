@@ -419,7 +419,7 @@ HextechRune.RunePool = {
     { Id = "prismatic_illusory_weapon", Rarity = 1,
         NameKey = "hextech.rune.illusory_weapon.name",
         DescKey = "hextech.rune.illusory_weapon.desc", Effect = "illusory_weapon",
-        Icon = "SUA_Tank_LeechBeam" },
+        Icon = "SUA_Tank_LeechBeam", Disabled = true },
     -- 以一当二：与登神/究极生物同一族「随机指向一只可生产单位」的符文（TargetUnitType 见
     { Id = "prismatic_one_equals_two", Rarity = 1,
         NameKey = "hextech.rune.one_equals_two.name",
@@ -1173,12 +1173,7 @@ function HextechRune:CollectBuyTwoGetOneCandidates(factionPool, producible, alia
     return candidates
 end
 
--- ignoreFaction：跳过全部阵营判定。正式流程一律传 nil（照常判定），只有开发测试事件
--- （见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）按原样贴回时才会传 true。
-function HextechRune:IsRuneFactionAvailable(playerIndex, rune, ignoreFaction)
-    if ignoreFaction then
-        return true
-    end
+function HextechRune:IsRuneFactionAvailable(playerIndex, rune)
     local faction = nil
     if g_PlayerSide ~= nil then
         faction = g_PlayerSide[playerIndex]
@@ -1202,9 +1197,8 @@ function HextechRune:IsRuneFactionAvailable(playerIndex, rune, ignoreFaction)
     return faction ~= nil and faction == rune.RequiredFaction
 end
 
-function HextechRune:CreateRuneCandidateForPlayer(playerIndex, rune, unitType,
-        ignoreFaction)
-    if not self:IsRuneFactionAvailable(playerIndex, rune, ignoreFaction) then
+function HextechRune:CreateRuneCandidateForPlayer(playerIndex, rune, unitType)
+    if not self:IsRuneFactionAvailable(playerIndex, rune) then
         return nil
     end
     local candidate = self:CopyRuneForCandidate(rune, unitType)

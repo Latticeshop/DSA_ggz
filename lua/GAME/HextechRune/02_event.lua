@@ -18,12 +18,6 @@ HextechRune.RarityFrameImageIds = {
     [3] = g_HextechFrameSilverId,
 }
 
--- 开发测试开关：开局前几回合固定显示指定的测试符文（发版前整段删除）。
--- OpeningTestRounds = 1 表示只在第 1 回合发一次同一组候选；改成 2 会连着两回合各弹一次。
-HextechRune.EnableOpeningRealTest = true
-HextechRune.OpeningTestRounds = 1
-HextechRune.OpeningTestTriggered = {}
-
 -- PlayerOptions / PlayerOwnedRunes / PlayerOwnedRuneIds 由 01_rune_pool.lua 初始化。
 
 -- 正式事件已触发的回合（防止重复触发）
@@ -1092,56 +1086,6 @@ function HextechRune:ShowFormalEvent(round)
     self:ShowRuneEvent(round)
 end
 
--- 开发测试：第 1 回合固定四选一，展示 OpeningTestRuneIds 指定的符文。候选直接由符文模板
--- 造出来，绕过筛池/稀有度/阵营/"第一次正式选择不出"这些限制（这就是"测试符文豁免"）。
--- 发版前与本函数一并删除（备份见 analysis/自走棋海克斯系统/hextech_dev_test_backup.md）。
-HextechRune.OpeningTestRuneIds = {
-    "silver_prepare_backpack",   -- 准备背包：下一次选择升一阶
-    "silver_easy_does_it",       -- 顺手的事：下一次选择多拿一张
-    "silver_giga_fortress",      -- 超级要塞：获得 1 个超级要塞核心
-    "prismatic_future_arrived",  -- 未来已到：提前解锁一阶科技上限
-}
-
-function HextechRune:ShowOpeningTestEvent()
-    -- 4v4 共 8 个座席（`PanelSeatColumnGroups = { {1,2,8,3}, {4,5,7,6} }`），逐座位摆同一组卡；
-    -- 没有建筑的座席自动跳过。旧版 3v3 备份里这里是 `for playerIndex = 1, 6, 1`。
-    for playerIndex = 1, 8, 1 do
-        local playerName = "Player_" .. playerIndex
-        local previous = SetWorldBuilderThisPlayer(1)
-        local structures, structureCount = CopyPlayerRegisteredObjectSet(playerName, "STRUCTURES")
-        SetWorldBuilderThisPlayer(previous)
-        if structureCount > 0 then
-            local options = {}
-            for i = 1, getn(self.OpeningTestRuneIds), 1 do
-                local template = self:FindRuneById(self.OpeningTestRuneIds[i])
-                -- 第 4 个参数跳过阵营判定：非对应阵营座席也能拿到这张卡。
-                local candidate = nil
-                if template ~= nil then
-                    candidate = self:CreateRuneCandidateForPlayer(playerIndex, template, nil, true)
-                end
-                if candidate ~= nil then
-                    tinsert(options, candidate)
-                end
-            end
-            if getn(options) > 0 then
-                self.PlayerOptionCount[playerIndex] = getn(options)
-                self.PlayerOptions[playerIndex] = options
-                self:ResetRerollState(playerIndex, options)
-                for i = 1, getn(options), 1 do
-                    self:CreateOptionBox(playerIndex, i, options[i].Rarity,
-                        self.RarityFrameImageIds[options[i].Rarity], options[i])
-                    self:CreateRerollButton(playerIndex, i)
-                end
-                self.PlayerSelectionVisible[playerIndex] = true
-                self:HideSelectionHint(playerIndex)
-            else
-                exAddTextToPublicBoardForPlayer(playerName,
-                    Localization.get("hextech.error.not_enough_candidates"), 10)
-            end
-        end
-    end
-end
-
 -- 退出继承：退出者名下的全部符文（含之前继承来的）并进继承者的效果聚合；
 -- 各槽位的展示列表保持原样，只把槽位归属名字改成继承者。
 function HextechRune:TransferPlayerSlotRunes(fromIndex, toIndex)
@@ -1816,14 +1760,6 @@ function HextechRune:OnRoundBegin(round)
     -- 而所有死亡触发类符文（掷骰狂人 / 炽燃利息 / 狩猎律动 / 以战养战）都依赖它。
     if self.EnsureBattleDeathObserver ~= nil then
         self:EnsureBattleDeathObserver()
-    end
-    -- 开发测试：开局前几回合的固定候选必须先于正式事件判断。
-    if g_EnableHextechRune == 1 and self.EnableOpeningRealTest
-        and round <= self.OpeningTestRounds
-        and not self.OpeningTestTriggered[round] then
-        self.OpeningTestTriggered[round] = true
-        self:ShowOpeningTestEvent()
-        return
     end
     -- 正式海克斯事件：按配置次数截取的回合触发（全场统一稀有度）
     if g_EnableHextechRune == 1 and not self.FormalTriggered[round] and self:IsFormalRound(round) then
