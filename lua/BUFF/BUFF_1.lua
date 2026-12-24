@@ -263,11 +263,11 @@ FilterCELESTIALDRAGONFIRE = CreateObjectFilter({
     IncludeThing = g_BalanceNamesCelestialDragonfire,
 })
 
--- 迅雷天罡（神州 T3 步兵）：只保留射程 ×1.75（视野必须同倍率）；
+-- 迅雷天罡（神州 T3 步兵）：基础射程 +15%（倍率 1.15，视野同倍率）。
 if not g_CelestialThunderGangModifier then
     g_CelestialThunderGangModifier = exAttributeModifierCreate({
-        RANGE = 1.75,
-        VISION = 1.75,
+        RANGE = 1.15,
+        VISION = 1.15,
     }, 1)
 end
 g_BalanceNamesCelestialThunderGang = {

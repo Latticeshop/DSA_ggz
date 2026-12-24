@@ -324,6 +324,9 @@ index = index + 1 ;
 -- 鲁斯兰大型运输机：苏联空军，仅作非原生抽卡结果；与将军刽子手一样不接入常规出兵批次。
 UNITLIST [index] = "SovietHeavyTransportAircraft"
 index = index + 1 ;
+-- 勘察飞轮：T1 抽卡专属（非可生产、非箱子单位），无常规批次，走高移速延迟批 / LIGHTVEHSP。
+UNITLIST [index] = "WinterArmyScoutVehicle"
+index = index + 1 ;
 unitcountmax = index-1
 -----------------------------------------
 for playindex = 1 , 8 , 1 do
@@ -475,6 +478,8 @@ g_BanModeTypeOverrides = {
     JapanGigaFortress_Land = { "aircraft" },
     -- 鲁斯兰大型运输机：苏联空军，独立抽卡奖励单位。
     SovietHeavyTransportAircraft = { "aircraft" },
+    -- 勘察飞轮：完整表归 T1 步兵，游戏判定同时为步兵 & 载具。
+    WinterArmyScoutVehicle = { "infantry", "vehicle" },
 }
 
 function BanModeBuildTypes()

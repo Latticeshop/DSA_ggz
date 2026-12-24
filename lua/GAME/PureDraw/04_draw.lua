@@ -203,6 +203,10 @@ function PureDrawGetPlayerTechLimit(playerName)
     if level > 4 then
         level = 4
     end
+    if level >= 4 and g_PlayerHasT4TechBuilding ~= nil
+        and not g_PlayerHasT4TechBuilding(playerName) then
+        level = 3
+    end
     return level
 end
 

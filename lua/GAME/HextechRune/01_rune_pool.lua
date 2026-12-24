@@ -390,7 +390,7 @@ HextechRune.RunePool = {
         NameKey = "hextech.rune.forge_no_choice.name",
         DescKey = "hextech.rune.forge_no_choice.desc", Effect = "forge_no_choice",
         Icon = "SUA_Kirov_Afterburners" },
-    -- 报纸壳壳：敌方指定兵种血量 -35%，**可重复获取**（同一兵种再拿一份则再乘一次
+    -- 报纸壳壳：敌方指定兵种血量 -25%，**可重复获取**（同一兵种再拿一份则再乘一次
     { Id = "gold_newspaper_shell", Rarity = 2,
         NameKey = "hextech.rune.newspaper_shell.name",
         DescKey = "hextech.rune.newspaper_shell.desc", Effect = "newspaper_shell",
@@ -1113,7 +1113,8 @@ function HextechRune:BuildLockedTargetUnitTypes()
             if tierPool ~= nil then
                 for i = 1, getn(tierPool), 1 do
                     local info = tierPool[i]
-                    if info.LockPlayerProduction then
+                    -- LockPlayerProduction 只在死亡模式算「永远造不出来」；
+                    if info.LockPlayerProduction and g_GameMode == 2 then
                         locked[info.Type] = true
                         local aliases = nil
                         if g_PureDrawProductionAliases ~= nil then

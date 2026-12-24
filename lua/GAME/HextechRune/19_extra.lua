@@ -396,9 +396,9 @@ function HextechRune:ApplyResetRunes(playerIndex, rune, slotIndex)
         playerIndex, granted), 10)
 end
 
--- 「报纸壳壳」敌方指定兵种血量 -35%（HEALTH_MULT 0.65），**可重复获取**：同一兵种再拿一份就再乘一次 0.65。
-if not g_HextechEnemyHealthX065Modifier then
-    g_HextechEnemyHealthX065Modifier = exAttributeModifierCreate({ HEALTH_MULT = 0.65 }, 1)
+-- 「报纸壳壳」敌方指定兵种血量 -25%（HEALTH_MULT 0.75），**可重复获取**：同一兵种再拿一份就再乘一次 0.75。
+if not g_HextechEnemyHealthX075Modifier then
+    g_HextechEnemyHealthX075Modifier = exAttributeModifierCreate({ HEALTH_MULT = 0.75 }, 1)
 end
 
 HextechRune.NewspaperShellApplied = HextechRune.NewspaperShellApplied or {}
@@ -425,7 +425,7 @@ function HextechRune:ApplyNewspaperShell(playerIndex, rune, sourceName)
         local previous = applied[objectId]
         if not self:IsPresetMapUnit(unit)
             and (previous == nil or previous ~= unit) then
-            ObjectLoadAttributeModifier(unit, g_HextechEnemyHealthX065Modifier,
+            ObjectLoadAttributeModifier(unit, g_HextechEnemyHealthX075Modifier,
                 self.PersistentBuffDuration)
             applied[objectId] = unit
         end
@@ -984,8 +984,6 @@ g_FilterBomberPrioritySiegeVehicle = CreateObjectFilter({
         "VUAntiAirVehicleTech1",                     -- “偏流”两栖高射炮
         "WinterArmyReaperHeavyMecha",                -- 收割机甲
         "winterarmyreaperheavymecha",                -- 收割机甲（单位ID写法）
-        "CelestialAntiInfantryInfantryAdvanced",     -- 迅雷天罡
-        "CelestialAIIT3_S01",                        -- 迅雷天罡（天火塔特供形态）
         "CelestialHeavyAntiAirVehicleTech3",         -- 祝融雷铳
         "CelestialAntiVehicleVehicleTech3_EMC"       -- 祝融雷铳战车（EMC）
     }

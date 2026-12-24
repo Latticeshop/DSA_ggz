@@ -5,7 +5,7 @@ end
 
 -- ===== 出生点容错（讲解见 analysis/地图注释说明文档.md 附录 A.90）=====
 g_SpawnPointMapLimit = 7800        -- 地图 775×775 格 ⇒ 世界坐标上限约 7750，留一点余量
-g_SpawnPointBad = g_SpawnPointBad or {}       -- ["物体id"] = 1，坏点只判一次
+g_SpawnPointBad = g_SpawnPointBad or {}       -- 按物体id记 1，坏点只判一次
 g_SpawnPointAlerted = g_SpawnPointAlerted or {} -- 播报去重
 g_SpawnPointAlertCount = g_SpawnPointAlertCount or 0
 g_SpawnPointAlertMax = 8           -- 一局最多播 8 条，别刷屏
@@ -200,16 +200,29 @@ function g_SpawnUnitAtPoint(points, sideIndex, teams, pointIndex, unitType, angl
     return resolved
 end
 
-function UNITSPST (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
-    UNITSPST_left(unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
-    UNITSPST_right(unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
+function UNITSPST (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH,mode)
+    UNITSPST_left(unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH,mode)
+    UNITSPST_right(unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH,mode)
 end
 
-function UNITSPST_left (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
+function UNITSPST_left (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH,mode)
     local spindex = 1
     for unitindex = unitmin , unitmax , 1 do
+        -- 25 帧延迟批 / 5 秒前线步兵延迟批：普通批跳过两个名单；
+        local delayedUnit = g_FastSpawnDelayUnitSet ~= nil
+            and g_FastSpawnDelayUnitSet[UNITLIST[unitindex]] == true
+        local lateFrontUnit = g_LateFrontDelayUnitSet ~= nil
+            and g_LateFrontDelayUnitSet[UNITLIST[unitindex]] == true
+        local spawnLimit = BanModeSpawnCount(unitindex, getn(g_Seat7))
+        if mode == "delayed" then
+            if not delayedUnit then spawnLimit = 0 end
+        elseif mode == "delayed5" then
+            if not lateFrontUnit then spawnLimit = 0 end
+        elseif delayedUnit or lateFrontUnit then
+            spawnLimit = 0
+        end
         -- 禁用模式：该槽位全部兵种都被禁时整槽不出兵（上限 0 让内层直接空转）。
-        for _si = 1 , BanModeSpawnCount(unitindex, getn(g_Seat7)) , 1 do
+        for _si = 1 , spawnLimit , 1 do
             local playindex = g_Seat7[_si]
             local spiunitcount = UNITCOUNT[playindex][unitindex]
             if spiunitcount > 0 then
@@ -244,10 +257,22 @@ function UNITSPST_left (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
     -----------------------------------------------------------
 end
 
-function UNITSPST_right (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
+function UNITSPST_right (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH,mode)
     local spindex = 1
     for unitindex = unitmin , unitmax , 1 do
-        for _si = 1 , BanModeSpawnCount(unitindex, getn(g_Seat8)) , 1 do
+        local delayedUnit = g_FastSpawnDelayUnitSet ~= nil
+            and g_FastSpawnDelayUnitSet[UNITLIST[unitindex]] == true
+        local lateFrontUnit = g_LateFrontDelayUnitSet ~= nil
+            and g_LateFrontDelayUnitSet[UNITLIST[unitindex]] == true
+        local spawnLimit = BanModeSpawnCount(unitindex, getn(g_Seat8))
+        if mode == "delayed" then
+            if not delayedUnit then spawnLimit = 0 end
+        elseif mode == "delayed5" then
+            if not lateFrontUnit then spawnLimit = 0 end
+        elseif delayedUnit or lateFrontUnit then
+            spawnLimit = 0
+        end
+        for _si = 1 , spawnLimit , 1 do
             local playindex = g_Seat8[_si]
             local spiunitcount = UNITCOUNT[playindex][unitindex]
             if spiunitcount > 0 then
@@ -281,4 +306,3 @@ function UNITSPST_right (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH)
     end
     -----------------------------------------------------------
 end
-

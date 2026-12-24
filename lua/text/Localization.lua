@@ -88,8 +88,8 @@ Localization._text_sources = {
     ["upgrade.Upgrade_SovietAdvancedTeslaCoil"] = { zh = "获得过载线圈!", en = "Unlocked SovietAdvancedTeslaCoil!" },
 
     -- === 原生协议奖励 ===
-    ["satellite_sweep.reward"] = { zh = "每使用一次侦查，后续所有回合加入1个维护者轰炸机",
-        en = "Each Satellite Sweep adds 1 Vindicator bomber to your army for all following rounds." },
+    ["satellite_sweep.reward"] = { zh = "每使用一次侦查，获得1个维护者轰炸机",
+        en = "Each Satellite Sweep grants 1 Vindicator bomber." },
 
     -- === 游戏模式 ===
     ["game_mode.name.1"] = { zh = "标准模式", en = "Standard Mode" },
@@ -117,8 +117,8 @@ Localization._text_sources = {
     ["game_mode.no_navy_suffix"] = { zh = " (禁止海军)", en = " (No Navy)" },
     ["game_mode.lucky_crate_suffix"] = { zh = "已启用抽卡功能", en = "Lucky Crate Enabled" },
     ["game_mode.pure_draw_suffix"] = { zh = "已启用抽卡模式", en = "Pure Draw Enabled" },
-    ["game_mode.tech_draw_suffix"] = { zh = "已启用抽卡模式(随科技等级)", en = "Tech-Limited Draw Enabled" },
-    ["game_mode.random_draw_suffix"] = { zh = "已启用抽卡模式(全随机)", en = "Full-Random Draw Enabled" },
+    ["game_mode.tech_draw_suffix"] = { zh = "已启用抽卡模式（随科技等级）", en = "Tech-Limited Draw Enabled" },
+    ["game_mode.random_draw_suffix"] = { zh = "已启用抽卡模式（全随机）", en = "Full-Random Draw Enabled" },
     ["game_mode.shrink_name"] = { zh = "缩小", en = "Shrink" },
     ["game_mode.no_navy_name"] = { zh = "禁海", en = "No Navy" },
     ["game_mode.feature_separator"] = { zh = "，", en = ", " },
@@ -128,8 +128,8 @@ Localization._text_sources = {
     ["draw_mode.disabled"] = { zh = "不启用抽卡", en = "Draw Disabled" },
     ["draw_mode.original"] = { zh = "抽卡功能", en = "Lucky Crate" },
     ["draw_mode.pure"] = { zh = "抽卡模式", en = "Pure Draw" },
-    ["draw_mode.tech"] = { zh = "抽卡模式(随科技等级)", en = "Draw Mode (Tech-Limited)" },
-    ["draw_mode.random"] = { zh = "抽卡模式(全随机)", en = "Draw Mode (Full-Random)" },
+    ["draw_mode.tech"] = { zh = "抽卡模式（随科技等级）", en = "Draw Mode (Tech-Limited)" },
+    ["draw_mode.random"] = { zh = "抽卡模式（全随机）", en = "Draw Mode (Full-Random)" },
     ["draw_mode.back"] = { zh = "返回上一页", en = "Back" },
     ["more_options.dialog.title"] = { zh = "更多选项", en = "More Options" },
     ["more_options.entry"] = { zh = "更多选项", en = "More Options" },
@@ -505,8 +505,8 @@ Localization._text_sources = {
 升本模式：玩家需要花钱来解锁更多的电厂和更高科技权限，科技权限所需金额随时间减少，同一阵营共同解锁
 缩小模式：场上的单位获得缩小BUFF！
 抽卡功能：可以使用抽卡技能获得额外单位。禁止在战场中央抽卡！
-抽卡模式(随科技等级)：开局开放抽卡；每3回合内只能生产5个单位，玩家抽卡结果按当前科技等级转换为随机自定义抽卡单位，并有小概率抽到下一阶单位，场地中间会有随机空投！
-抽卡模式(全随机)：开局开放抽卡；每3回合内只能生产5个单位，玩家抽卡结果按概率转换为自定义抽卡单位，场地中间会有随机空投！
+抽卡模式（随科技等级）：开局开放抽卡；每3回合内只能生产5个单位，玩家抽卡结果按当前科技等级转换为随机自定义抽卡单位，并有小概率抽到下一阶单位，场地中间会有随机空投！
+抽卡模式（全随机）：开局开放抽卡；每3回合内只能生产5个单位，玩家抽卡结果按概率转换为自定义抽卡单位，场地中间会有随机空投！
 海克斯符文：发放回合为第 3/10/18/27 回合，每次全场统一发放稀有度为 棱彩/黄金/白银 的海克斯符文，为战场带来随机可能性！按 J 键可收起/重新展开选择界面，上方技能栏有海克斯面板可查看全场玩家符文。交易市场出现'购买锻造器'，每个锻造器给予随机数值来加强你的部队！在回收按钮详情可查看当前锻造器数值。
 护甲计算公式：减伤百分比＝护甲值／（护甲值＋100）
 可点击下方"更新日志"按钮查看更新内容]],

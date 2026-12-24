@@ -876,6 +876,10 @@ g_SatelliteSweepUnlockRound = 3
 g_SatelliteSweepLatched = g_SatelliteSweepLatched or {}
 g_SatelliteSweepAnnounced = g_SatelliteSweepAnnounced or {}
 g_SatelliteSweepLocked = g_SatelliteSweepLocked or {}
+-- 第 3 回合及以后才第一次取得协议：下一帧再清零原生初始 CD（等技能实例就绪）。
+g_SatelliteSweepReadyPending = g_SatelliteSweepReadyPending or {}
+-- 解锁后到第一次真正释放之前：持续校验并补施「Available + COUNTDOWN 0」。
+g_SatelliteSweepAwaitingFirstCast = g_SatelliteSweepAwaitingFirstCast or {}
 
 -- 当前回合号（与 CelestialCenturionUpgradeCD.lua 同一口径）。
 function g_SatelliteSweepCurrentRound()
@@ -896,6 +900,17 @@ function g_SatelliteSweepSideName(playerIndex)
         return PlayerSideName[playerName]
     end
     return ""
+end
+
+-- 协议首次可用时把原生 Countdown 清零并开放。
+function g_SatelliteSweepMakeReady(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    local previous = SetWorldBuilderThisPlayer(1)
+    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
+        g_SatelliteSweepPower, "Available")
+    ExecuteAction("PLAYER_SET_SPECIAL_POWER_COUNTDOWN", playerName,
+        g_SatelliteSweepPower, 0)
+    SetWorldBuilderThisPlayer(previous)
 end
 
 -- 往兵表里加一只维护者：池子在下一回合出兵时生效，所以等于「后续所有回合都有」。
@@ -923,7 +938,7 @@ function g_SatelliteSweepOnCast(playerIndex)
     end
 end
 
--- 取得协议（Upgrade.lua 的 onPlayerGetTechEvent 调）：播一次取得播报；前 2 回合拿到就顺手禁掉。
+-- 取得协议（Upgrade.lua 的 onPlayerGetTechEvent 调）：播一次取得播报；
 function g_OnSatelliteSweepProtocolAcquired(playerIndex)
     if playerIndex == nil then
         return
@@ -938,6 +953,9 @@ function g_OnSatelliteSweepProtocolAcquired(playerIndex)
         if exMessageAppendToMessageArea ~= nil then
             exMessageAppendToMessageArea(
                 Localization.get(key, g_SatelliteSweepSideName(playerIndex), playerIndex))
+        end
+        if round >= g_SatelliteSweepUnlockRound then
+            g_SatelliteSweepReadyPending[playerIndex] = true
         end
     end
     if round < g_SatelliteSweepUnlockRound then
@@ -965,29 +983,41 @@ function g_SatelliteSweepTick()
                 g_OnSatelliteSweepProtocolAcquired(playerIndex)
             end
         end
+        local triggered = false
         if g_SatelliteSweepLocked[playerIndex] ~= nil then
             if round >= g_SatelliteSweepUnlockRound then
                 g_SatelliteSweepLocked[playerIndex] = nil
-                ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
-                    g_SatelliteSweepPower, "Available")
-                ExecuteAction("PLAYER_SET_SPECIAL_POWER_COUNTDOWN", playerName,
-                    g_SatelliteSweepPower, 0)
+                g_SatelliteSweepReadyPending[playerIndex] = nil
+                g_SatelliteSweepMakeReady(playerIndex)
+                g_SatelliteSweepAwaitingFirstCast[playerIndex] = true
             else
                 -- 锁着时把闩锁清掉，免得解锁那一帧把残留的按下状态误算成一次释放。
                 g_SatelliteSweepLatched[playerIndex] = nil
             end
+        elseif g_SatelliteSweepReadyPending[playerIndex] ~= nil then
+            g_SatelliteSweepReadyPending[playerIndex] = nil
+            g_SatelliteSweepMakeReady(playerIndex)
+            g_SatelliteSweepAwaitingFirstCast[playerIndex] = true
         else
-            local triggered = EvaluateCondition("PLAYER_TRIGGERED_SPECIAL_POWER",
+            triggered = EvaluateCondition("PLAYER_TRIGGERED_SPECIAL_POWER",
                 playerName, g_SatelliteSweepPower)
             if triggered then
                 if g_SatelliteSweepLatched[playerIndex] == nil then
                     g_SatelliteSweepLatched[playerIndex] = true
                     g_SatelliteSweepOnCast(playerIndex)
                 end
+                -- 已经真的释放出来了：停掉首次解锁自愈，之后正常走 120 秒冷却。
+                g_SatelliteSweepAwaitingFirstCast[playerIndex] = nil
             elseif g_SatelliteSweepLatched[playerIndex] ~= nil then
                 -- 闩锁落下才能算「下一次释放」，否则一次释放会被连续计数。
                 g_SatelliteSweepLatched[playerIndex] = nil
             end
+        end
+        -- 首次真正释放前持续校验（只对真人席位；AI 席位解锁一次就够）。
+        if g_SatelliteSweepLocked[playerIndex] == nil and not triggered
+            and g_SatelliteSweepAwaitingFirstCast[playerIndex] ~= nil
+            and (AI == nil or AI[playerIndex] ~= 1) then
+            g_SatelliteSweepRepairFirstCast(playerIndex)
         end
     end
 end

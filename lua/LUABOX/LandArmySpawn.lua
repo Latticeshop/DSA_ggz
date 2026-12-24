@@ -145,38 +145,77 @@ function SpawnSeaWingFromSea_right()
 end
 
 ------------------------------------------------------------------------------
--- 火炮机车（UNITLIST 第 42 格，轻型载具段）移速快，跟通用 LIGHTVEH 批一起出生会送
--- 刷兵仍走 UNITSPST*；WB 脚本 attackLIGHTVEH__7/__8 每 8 帧重下发一次 attack-move，会自己接管。
+-- 高移速 / 抢节奏单位的 25 帧延迟批：普通载具/空军批会跳过名单里的单位，
+g_FastSpawnDelayUnitNames = {
+    "SovietMortarCycle",
+    "SovietScoutVehicle",                   -- 恐怖机器人
+    "CelestialScoutDrone",                  -- 天眼哨机
+    "JapanScoutInfantry",                   -- 爆裂机器人
+    "WinterArmyScoutVehicle",               -- 勘察飞轮（新槽 143）
+    "SovietAntiAirShip",                    -- 牛蛙战车
+    "AlliedAntiAirVehicleTech1",            -- 收尾批 137：多功能步兵战车
+    "AlliedAirForceDispatchVehicle",        -- 收尾批 138：空军调度车
+    "JapanAntiAirVehicleTech3",             -- 收尾批 139：帝国防空车
+    "SovietPineElectronicRadarTruck",       -- 收尾批 140：电子雷达车
+}
+g_FastSpawnDelayUnitSet = {}
+for i = 1, getn(g_FastSpawnDelayUnitNames), 1 do
+    g_FastSpawnDelayUnitSet[g_FastSpawnDelayUnitNames[i]] = true
+end
+
+-- 步兵出生点在最前线：迅雷天罡 / 百合子改到与飞机护航批相同的 5 秒再出。
+g_LateFrontDelayUnitNames = {
+    "CelestialAntiInfantryInfantryAdvanced", -- 迅雷天罡
+    "JapanCommandoTech1",                   -- 百合子
+}
+g_LateFrontDelayUnitSet = {}
+for i = 1, getn(g_LateFrontDelayUnitNames), 1 do
+    g_LateFrontDelayUnitSet[g_LateFrontDelayUnitNames[i]] = true
+end
+
 g_MortarCycleDelayFrames = 25     -- 25 帧 ≈ 0.8 秒（30 帧/秒）；调大 = 更晚出发
 
 -- 延迟回调。mode 为 "both" 时左右一起刷（UNITSPST），"left"/"right" 只在补充军队技能里用。
-function SpawnMortarCycleLand(mode)
-    local mortarIndex = g_UnitNameToUnitIndex["SovietMortarCycle"]
-    if mortarIndex == nil then
-        return
-    end
-    if mode == "left" then
-        UNITSPST_left(mortarIndex, mortarIndex, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
-    elseif mode == "right" then
-        UNITSPST_right(mortarIndex, mortarIndex, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
-    else
-        UNITSPST(mortarIndex, mortarIndex, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
-    end
-end
-
--- 轻型载具段的通用批：跳过火炮机车那一格，它改由 SpawnMortarCycleLand 延迟生成。
-function SpawnLightVehicleBatch(spawnBatch, mode)
-    local mortarIndex = g_UnitNameToUnitIndex["SovietMortarCycle"]
-    if mortarIndex == nil or mortarIndex <= step1 or mortarIndex > step2 then
-        spawnBatch(step1+1, step2, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
-        return
-    end
-    spawnBatch(step1+1, mortarIndex-1, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
-    spawnBatch(mortarIndex+1, step2, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
+function SpawnDelayedFastUnits(mode)
     if mode == nil then
         mode = "both"
     end
-    SchedulerModule.delay_call(SpawnMortarCycleLand, g_MortarCycleDelayFrames, {mode})
+    local spawnST = UNITSPST
+    local spawnAir = UNITSPAIRST
+    if mode == "left" then
+        spawnST = UNITSPST_left
+        spawnAir = UNITSPAIRST_left
+    elseif mode == "right" then
+        spawnST = UNITSPST_right
+        spawnAir = UNITSPAIRST_right
+    end
+    spawnST(step1+1, step2, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH, "delayed")
+    spawnAir(step3+1, step35, LIGHTVEHSP, AIRTEAM, AIRATTACK, LIGHTVEHSPCH, "delayed")
+    spawnST(step5+1, unitcountmax, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH, "delayed")
+end
+
+-- 前线步兵（迅雷天罡 / 百合子）的 5 秒延迟批：出生点仍用 INFANTSP，只改出场时间。
+function SpawnLateFrontDelayUnits(mode)
+    if mode == nil then
+        mode = "both"
+    end
+    local spawnST = UNITSPST
+    if mode == "left" then
+        spawnST = UNITSPST_left
+    elseif mode == "right" then
+        spawnST = UNITSPST_right
+    end
+    spawnST(1, step1, INFANTSP, INFANTTEAM, INFANTATTACK, INFANTSPCH, "delayed5")
+end
+
+-- 轻型载具段的通用批：延迟名单里的车已由 SpawnDelayedFastUnits 统一晚 25 帧单独刷。
+function SpawnLightVehicleBatch(spawnBatch, mode)
+    spawnBatch(step1+1, step2, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
+    if mode == nil then
+        mode = "both"
+    end
+    SchedulerModule.delay_call(SpawnDelayedFastUnits, g_MortarCycleDelayFrames, {mode})
+    SchedulerModule.delay_call(SpawnLateFrontDelayUnits, g_AirEscortDelayFrames, {mode})
 end
 
 -- 空军护航批次（见附录 A.60）：非轰炸机、非摇光的飞机比空军主批提前 5 秒出场。

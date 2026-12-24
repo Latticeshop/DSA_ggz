@@ -399,11 +399,11 @@ g_LocalizationExtraText = {
     ["hextech.rune.armor_shock.desc"] =
         { zh = "你单位的护甲还会提供等比例的伤害加成。\n你的 %s 单位获得 25 点护甲",
             en = "Your units' armor also grants an equal share of bonus damage.\nYour %s units gain 25 armor." },
-    -- 最后的轻语（棱彩 · 可重复获取）：敌方的护甲值 -35，换算与负数易伤见 18_basics_exchange.lua。
+    -- 最后的轻语（棱彩 · 可重复获取）：敌方的护甲值 -50，换算与负数易伤见 18_basics_exchange.lua。
     ["hextech.rune.last_whisper.name"] = { zh = "最后的轻语", en = "Last Whisper" },
     ["hextech.rune.last_whisper.desc"] =
-        { zh = "敌方 %s 单位减少 35 护甲",
-            en = "Enemy %s units lose 35 armor." },
+        { zh = "敌方 %s 单位减少 50 护甲",
+            en = "Enemy %s units lose 50 armor." },
     -- 泰坦的坚决：全兵种护甲（不带兵种，所以文案里没有 %s），见 18_basics_exchange.lua。
     ["hextech.rune.titan_resolve.name"] = { zh = "泰坦的坚决", en = "Titan's Resolve" },
     ["hextech.rune.titan_resolve.desc"] =
@@ -501,9 +501,9 @@ g_LocalizationExtraText = {
     -- 不计代价：锻造器品质整体升一阶，代价是不再展开三选一面板。
     ["hextech.rune.forge_no_choice.name"] = { zh = "不计代价", en = "At All Costs" },
     ["hextech.rune.forge_no_choice.desc"] = { zh = "你的锻造器品质会提升一阶，但你无法进行选择", en = "Your Forges are one tier better, but you no longer get to choose their stat." },
-    -- 报纸壳壳（金·可重复）：敌方指定兵种血量 -35%，同一兵种可再拿一份继续叠。
+    -- 报纸壳壳（金·可重复）：敌方指定兵种血量 -25%，同一兵种可再拿一份继续叠。
     ["hextech.rune.newspaper_shell.name"] = { zh = "报纸壳壳", en = "Paper Shell" },
-    ["hextech.rune.newspaper_shell.desc"] = { zh = "敌方 %s 单位血量降低 35％", en = "Enemy %s units lose 35％ health." },
+    ["hextech.rune.newspaper_shell.desc"] = { zh = "敌方 %s 单位血量降低 25％", en = "Enemy %s units lose 25％ health." },
     -- 未来已到（棱彩·可重复）：只对持有者生效的科技 +1，末尾标注这份符文实际解锁到哪一阶。
     ["hextech.rune.future_arrived.name"] = { zh = "未来已到", en = "The Future Has Arrived" },
     ["hextech.rune.future_arrived.desc"] = { zh = "你提前解锁更高一阶科技(T%d)", en = "You unlock the next tier of technology ahead of time (T%d)." },

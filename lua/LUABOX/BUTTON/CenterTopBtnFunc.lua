@@ -1363,7 +1363,6 @@ function RequestSpawnArmyImmediately(playerIndex)
             exEnableWBScript('ShrinkMode_Trigger')
 
             UNITSPAIRST_left (step3+1,step35,LIGHTVEHSP,AIRTEAM,AIRATTACK,LIGHTVEHSPCH)
-            UNITSPST_left (step5+1,step6,LIGHTVEHSP,LIGHTVEHTEAM,LIGHTVEHATTACK,LIGHTVEHSPCH)
             exEnableWBScript('PlyrCivilian/attackAIR__7')
             exEnableWBScript('BUFFACTONCE__AIR')
             -- 海克斯由 ShrinkMode_Trigger 统一延迟 45 帧后扫描，
@@ -1394,7 +1393,6 @@ function RequestSpawnArmyImmediately(playerIndex)
             exEnableWBScript('ShrinkMode_Trigger')
 
             UNITSPAIRST_right (step3+1,step35,LIGHTVEHSP,AIRTEAM,AIRATTACK,LIGHTVEHSPCH)
-            UNITSPST_right (step5+1,step6,LIGHTVEHSP,LIGHTVEHTEAM,LIGHTVEHATTACK,LIGHTVEHSPCH)
             exEnableWBScript('PlyrCreeps/attackAIR__8')
             exEnableWBScript('BUFFACTONCE__AIR')
             -- 海克斯延迟扫描会在两段补充出兵完成后统一处理。

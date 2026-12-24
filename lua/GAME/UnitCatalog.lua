@@ -497,6 +497,7 @@ g_UnitCatalogDraw[1] = {
 {Type="CelestialAntiInfantryInfantry",Name="龙炎军",Tier=1,CustomDrawCount=5},
 {Type="CelestialAntiVehicleInfantry",Name="破甲铁卫",Tier=1,CustomDrawCount=4},
 {Type="SovietMortarCycle",Name="火炮机车",Tier=1,CustomDrawCount=2},
+{Type="WinterArmyScoutVehicle",Name="勘察飞轮",Tier=1,CustomDrawCount=3},
 {Type="AlliedRangerInfantry",Name="游骑兵",Tier=1,CustomDrawCount=5},
 {Type="JapanKamikazeInfantry",Name="狂热帝国武士",Tier=1,CustomDrawCount=5},
 {Type="AlliedAntiInfantryVehicle_Ground",Name="激流ACV",Tier=1,CustomDrawCount=2},

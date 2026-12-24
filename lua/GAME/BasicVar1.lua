@@ -37,6 +37,49 @@ function g_IsAngelSeat(seatIndex)
     return g_SeatSideTable[seatIndex] == 8
 end
 
+-- TECH 节点原有 soviet/allied/japan 三个高科；神州 T4 科技建筑是导流尖塔
+ExecuteAction("OBJECTLIST_ADDOBJECTTYPE", "celestialpowerplantadvanced", "htech")
+
+g_T4TechBuildingFilter = CreateObjectFilter({
+    Rule = "ANY",
+    Relationship = "SAME_PLAYER",
+    IncludeThing = {
+        "SovietHighTechStructure",
+        "AlliedTechStructure",
+        "JapanHighTechStructure",
+        "CelestialPowerPlantAdvanced",
+    },
+})
+
+-- 任意四阵营 T4 科技建筑之一且已经建成。T4 升星和抽卡模式的 T4 门槛都只用这一个扫描。
+-- 只检查这四类建筑自身是否还在展开/建造中；其它建筑在展开不会影响结果。
+function g_PlayerHasT4TechBuilding(playerName)
+    if playerName == nil or g_PlayerNameToIndex == nil or P == nil then
+        return false
+    end
+    local seat = g_PlayerNameToIndex[playerName]
+    local anchor = seat ~= nil and P[seat] or nil
+    if anchor == nil then
+        return false
+    end
+    local units, count = ObjectFindObjects(anchor, nil, g_T4TechBuildingFilter)
+    if units == nil then
+        return false
+    end
+    if count == nil then
+        count = getn(units)
+    end
+    for i = 1, count, 1 do
+        local unit = units[i]
+        if unit ~= nil and ObjectIsAlive(unit)
+            and not EvaluateCondition("UNIT_HAS_MODELCONDITION", unit, "STRUCTURE_UNPACKING")
+            and not EvaluateCondition("UNIT_HAS_OBJECT_STATUS", unit, "UNDER_CONSTRUCTION") then
+            return true
+        end
+    end
+    return false
+end
+
 -- ===== T4 升星：按席位幂等记账（LEVELUP[边] + 1）=====
 g_T4StarAwarded = g_T4StarAwarded or {}
 function g_AwardT4Star(seat)
@@ -53,19 +96,20 @@ function g_AwardT4Star(seat)
     return true
 end
 
--- 与 Player_N/LEVELUP 的三个 WorldBuilder 条件同口径：
--- 自己名下至少 1 座 htech(T4) 与 1 座 tech(T3) 科技建筑，且没有建筑正在展开（STRUCTURE_UNPACKING == 0）。
+-- 与 Player_N/LEVELUP 的条件同口径：任意一座已建成的四阵营 T4 科技建筑。
 function g_PlayerCanAwardT4Star(playerName)
-    if not EvaluateCondition("PLAYER_HAS_OBJECT_COMPARISON", playerName, ">", 0, "htech") then
+    return g_PlayerHasT4TechBuilding(playerName)
+end
+
+-- Player_N/LEVELUP 的 Then 调用：先确认是已经建成的 T4 建筑，再去发星。
+function g_TryAwardT4Star(seat)
+    if seat == nil then
         return false
     end
-    if not EvaluateCondition("PLAYER_HAS_OBJECT_COMPARISON", playerName, ">", 0, "tech") then
-        return false
+    if g_PlayerHasT4TechBuilding("Player_" .. seat) then
+        return g_AwardT4Star(seat)
     end
-    if not EvaluateCondition("PLAYER_HAS_NUMBER_OBJECTS_WITH_MODELCONDITION", playerName, "==", 0, "STRUCTURE_UNPACKING") then
-        return false
-    end
-    return true
+    return false
 end
 
 -- 出兵前兜底：Player_N/LEVELUP 是每秒轮询，可能比 ACTSPUNIT 晚一拍；此时先按当前建筑补记。
@@ -81,6 +125,17 @@ function g_SyncHumanT4StarsAtSpawn()
             end
         end
     end
+end
+
+-- mainloop 每 15 帧扫一次；不依赖地编 LEVELUP 的全局“是否有建筑展开”条件。
+g_T4StarScanNextFrame = g_T4StarScanNextFrame or 0
+function g_T4StarScanTick()
+    local frame = GetFrame()
+    if frame < g_T4StarScanNextFrame then
+        return
+    end
+    g_T4StarScanNextFrame = frame + 15
+    g_SyncHumanT4StarsAtSpawn()
 end
 
 -- 阵营号 → 该边座位列表（按左→右顺序）

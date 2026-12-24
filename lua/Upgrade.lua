@@ -324,6 +324,25 @@ function g_SyncSatelliteSweepToAISeats(sideIndex)
         end
     end
 end
+
+-- 首次真正释放前持续校验：解锁那一帧的引擎状态可能又被原生冷却刷新。
+-- 倒计时还没归零就重施 MakeReady；已经归零只补 Available，不再碰 CD。
+function g_SatelliteSweepRepairFirstCast(playerIndex)
+    local spellbookId = g_PlayerSpellBookId
+        and g_PlayerSpellBookId[playerIndex] or 0
+    local countdown = nil
+    if exObjectGetSpecialCountDownFrame ~= nil and spellbookId ~= 0 then
+        countdown = exObjectGetSpecialCountDownFrame(spellbookId,
+            g_SatelliteSweepPower)
+    end
+    if countdown ~= nil and countdown <= 0 then
+        ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY",
+            "Player_" .. playerIndex, g_SatelliteSweepPower, "Available")
+    else
+        g_SatelliteSweepMakeReady(playerIndex)
+    end
+end
+
 -- 帝国全体坦克护盾技能（第三个按钮）的解锁标志，由天皇协议3级置位。
 g_JapanShieldGet = g_JapanShieldGet or {}
 -- 机械化组装：每回合开始给自己发一笔资金，判定用既有的 g_ProductionBonus_JapanGet（同一条协议的持有标志）。
@@ -574,17 +593,6 @@ function onPlayerUpgradeCompleteEvent(playerName, upgradeInstanceId, objectId)
         local previous = SetWorldBuilderThisPlayer(1)
 
         ExecuteAction("ALLOW_DISALLOW_ONE_UPGRADE", playerName, RANK3_NAME, 'false')
-        -- 神州 T4 升星：直接按席位记到 LEVELUP[7/8]，不再启用全边共用的 LEVELUP7/8 脚本
-        --（共享脚本同一帧被多席 ENABLE 时只会执行一次，会少星）。
-        if g_AwardT4Star ~= nil then
-            g_AwardT4Star(playerIndex)
-        elseif LEVELUP ~= nil and g_SeatToSide ~= nil then
-            local sideIndex = g_SeatToSide(playerIndex)
-            if sideIndex ~= nil then
-                LEVELUP[sideIndex] = (tonumber(LEVELUP[sideIndex]) or 0) + 1
-            end
-        end
-
         SetWorldBuilderThisPlayer(previous)
         return
     end

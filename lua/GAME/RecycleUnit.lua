@@ -93,6 +93,7 @@ g_InfantrySoviet = {
     {Type = "SovietMortarCycle", Image = "Button_SovietMortarCycle", Name = Localization.recycle('unit.SovietMortarCycle'), Money = 750},
     {Type = "SovietHeavyAntiVehicleInfantry", Image = "Button_SovietHeavyAntiVehicleInfantry_small", Name = Localization.recycle('unit.SovietHeavyAntiVehicleInfantry'), Money = 850},
     {Type = "SovietCommandoTech1", Image = "Button_SovietCommando_small", Name = Localization.recycle('unit.SovietCommandoTech1'), Money = 2000},
+    {Type = "WinterArmyScoutVehicle", Image = "Button_WinterArmyScoutVehicle", Name = Localization.recycle('unit.WinterArmyScoutVehicle'), Money = 300},
 }
 
 g_InfantryJapan = {

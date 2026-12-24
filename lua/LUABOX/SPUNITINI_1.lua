@@ -49,6 +49,9 @@ function UNITSPAIRST_left (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITCH
         -- 避免双倍出货（见附录 D.18）。
         local skipGigaFortress = (UNITLIST[unitindex] == "JapanGigaFortressShipEgg")
         local acceptsBatch = g_AirBatchAcceptsUnit(unitindex, mode)
+        local delayedUnit = g_FastSpawnDelayUnitSet ~= nil
+            and g_FastSpawnDelayUnitSet[UNITLIST[unitindex]] == true
+        if (mode == "delayed") ~= delayedUnit then acceptsBatch = false end
         -- 禁用模式：该槽位全部兵种都被禁时整槽不出兵（上限 0 让内层直接空转）。
         for _si = 1 , BanModeSpawnCount(unitindex, getn(g_Seat7)) , 1 do
             local playindex = g_Seat7[_si]
@@ -93,6 +96,9 @@ function UNITSPAIRST_right (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITC
         -- 避免双倍出货（见附录 D.18）。
         local skipGigaFortress = (UNITLIST[unitindex] == "JapanGigaFortressShipEgg")
         local acceptsBatch = g_AirBatchAcceptsUnit(unitindex, mode)
+        local delayedUnit = g_FastSpawnDelayUnitSet ~= nil
+            and g_FastSpawnDelayUnitSet[UNITLIST[unitindex]] == true
+        if (mode == "delayed") ~= delayedUnit then acceptsBatch = false end
         for _si = 1 , BanModeSpawnCount(unitindex, getn(g_Seat8)) , 1 do
             local playindex = g_Seat8[_si]
             local spiunitcount = UNITCOUNT[playindex][unitindex]
@@ -128,4 +134,3 @@ function UNITSPAIRST_right (unitmin,unitmax,UNITSP,UNITTEAM,UNITATTACKTEAM,UNITC
     end
     -----------------------------------------------------------
 end
-

@@ -314,11 +314,11 @@ function HextechRune:GetArmorShockModifier(armor)
     return modifier
 end
 
--- ===== 最后的轻语（棱彩 · 兵种）：敌方该兵种护甲值 -35 =====
+-- ===== 最后的轻语（棱彩 · 兵种）：敌方该兵种护甲值 -50 =====
 -- 护甲值变负时那一支的分母取 100 − 护甲值，结果就是易伤：
 -- 不能另外挂一个 ARMOR 修改器（ARMOR 之间乘算，见那边的注释）。
 HextechRune.LastWhisperRuneEffect = "last_whisper"
-HextechRune.LastWhisperArmorPoints = 35
+HextechRune.LastWhisperArmorPoints = 50
 
 -- 某个持有者在该兵种上持有几份最后的轻语（份数=可重复获取的叠加层数）。
 function HextechRune:CountLastWhisperCopies(holderIndex, unitType)
@@ -1791,8 +1791,6 @@ end
 
 -- ===== 工厂维护解锁时不能碰的「自带额度」单位 =====
 function HextechRune:RestoreIndependentBuildGates(playerIndex)
-    -- 抽卡模式里这两类本来就不许手动生产（LockPlayerProduction 的语义就是「抽卡模式下
-    -- 玩家永远无法自行产出这些单位」），保持关闭，别在解锁时反而把它们打开。
     if g_DrawMode == 2 or g_DrawMode == 3 then
         return
     end
@@ -1837,8 +1835,8 @@ function HextechRune:SetPlayerProductionEnabled(playerIndex, enabled)
     elseif PureDrawSetPlayerBuildability ~= nil then
         PureDrawSetPlayerBuildability(playerIndex, true)
     end
-    -- 池子统一 enable 会按 LockPlayerProduction 把摇光 / 超级要塞核心判成不可造，
-    -- 这两类必须按各自额度逻辑单独复算，否则窗口结束后永不恢复。
+    -- 非抽卡模式下池子统一 enable 也会按 LockPlayerProduction / IsYaoguang 复算；
+    -- 这两类仍按各自额度逻辑单独复算，确保窗口结束后恢复（含同步 FLAGENYAOGUANG）。
     self:RestoreIndependentBuildGates(playerIndex)
     -- 摩托与磁爆快艇：地编一次性禁造、只在该解锁的那回合打开（见 UNITCOUNTERINI_0.lua）。
     if g_SovietMortarCycleUnlocked ~= 1 then

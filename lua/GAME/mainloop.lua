@@ -15,4 +15,8 @@ function mainloop()
     if g_SatelliteSweepTick ~= nil then
         g_SatelliteSweepTick()
     end
+    -- T4 升星：每 15 帧扫一次四阵营 T4 科技建筑是否已建成
+    if g_T4StarScanTick ~= nil then
+        g_T4StarScanTick()
+    end
 end

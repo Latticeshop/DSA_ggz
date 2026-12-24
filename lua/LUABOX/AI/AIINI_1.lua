@@ -210,12 +210,15 @@ function AICOMP.GetSideTechLevel(side)
     return level
 end
 
--- UNITLIST 的出兵分段 → 类别号。出兵批次只覆盖到 step5，之后（step5+1..step6）没有批次可用，
--- 这类槽位直接返回 0（电脑不镜像它们，因为镜像了也刷不出来）。
+-- UNITLIST 的出兵分段 → 类别号。出兵批次只覆盖到 step5；step5+1..step6 已并入延迟批，这类槽位返回 0。
 function AICOMP.GetBandOfUnitIndex(unitIndex)
     if step1 == nil or step2 == nil or step3 == nil or step35 == nil
         or step4 == nil or step5 == nil then
         return 0
+    end
+    -- 勘察飞轮在尾部槽 143，但完整表归 T1 步兵；按步兵段让电脑能镜像它。
+    if UNITLIST ~= nil and UNITLIST[unitIndex] == "WinterArmyScoutVehicle" then
+        return 1
     end
     if unitIndex <= step1 then
         return 1
@@ -271,7 +274,7 @@ function AICOMP.IsFullRandomDrawMode()
     return g_DrawMode == 3
 end
 
--- 可生产池名单：UnitCatalog 的生产表里玩家造得出来的单位（去掉 LockPlayerProduction）。
+-- 可生产池名单：UnitCatalog 的生产表里玩家造得出来的单位。
 function AICOMP.GetBuildableSet()
     if AICOMP.BuildableSet ~= nil then
         return AICOMP.BuildableSet
@@ -283,7 +286,8 @@ function AICOMP.GetBuildableSet()
             if list ~= nil then
                 for i = 1, getn(list), 1 do
                     local info = list[i]
-                    if info.Type ~= nil and info.LockPlayerProduction ~= true then
+                    if info.Type ~= nil
+                        and (info.LockPlayerProduction ~= true or g_GameMode ~= 2) then
                         set[info.Type] = true
                     end
                 end
