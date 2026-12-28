@@ -41,12 +41,25 @@ function PureDrawSpawnQuotaWall(playerIndex, slot)
 end
 
 function PureDrawCreateQuotaDisplay(playerIndex)
-    for slot = 1, g_PureDrawConfig.ProductionQuota, 1 do
+    if g_PureDrawQuotaDisplaySlots == nil then
+        g_PureDrawQuotaDisplaySlots = {}
+    end
+    local quota = g_PureDrawQuota[playerIndex] or 0
+    local displaySlots = PureDrawGetQuotaCap(playerIndex)
+    local previousSlots = g_PureDrawQuotaDisplaySlots[playerIndex] or 0
+    if previousSlots > displaySlots then
+        displaySlots = previousSlots
+    end
+    if quota > displaySlots then
+        displaySlots = quota
+    end
+    for slot = 1, displaySlots, 1 do
         ExecuteAction("NAMED_DELETE", format("PureDrawQuota_%d_%d", playerIndex, slot))
-        if slot <= g_PureDrawQuota[playerIndex] then
+        if slot <= quota then
             PureDrawSpawnQuotaWall(playerIndex, slot)
         end
     end
+    g_PureDrawQuotaDisplaySlots[playerIndex] = displaySlots
     if not PureDrawIsHumanPlayer(playerIndex) then
         return
     end
@@ -61,6 +74,18 @@ function PureDrawCreateQuotaDisplay(playerIndex)
             Z = p[3],
         }, 0)
     TextDoActionLocalizedOnce("NAMED_SHOW_INFOBOX", labelName, "SCRIPT:PureDrawQuota", 0, "")
+end
+
+function PureDrawGetQuotaCap(playerIndex)
+    if g_PureDrawQuotaCap == nil then
+        g_PureDrawQuotaCap = {}
+    end
+    local cap = g_PureDrawQuotaCap[playerIndex]
+    if cap == nil then
+        cap = g_PureDrawConfig.ProductionQuota
+        g_PureDrawQuotaCap[playerIndex] = cap
+    end
+    return cap
 end
 
 function PureDrawCanEnableUnit(playerIndex, info)
@@ -81,8 +106,16 @@ function PureDrawCanEnableUnit(playerIndex, info)
         return false
     end
     if info.IsBigShip then
-        if not g_PureDrawT4ShipUnlocked[playerIndex] then
-            return false
+        local unlocked = g_PureDrawT4ShipUnlocked ~= nil
+            and g_PureDrawT4ShipUnlocked[playerIndex] == true
+        if not unlocked then
+            -- 标准 / 升本模式的核心也可能由 T4 科技正常开放，海 3 塔标志只是其中一条解锁路径。
+            -- 不能只认标志，否则工厂维护结束后会把本来可造的核心留在禁造状态。
+            if info.Type ~= "JapanGigaFortressShipEgg"
+                or g_PlayerHasT4TechBuilding == nil
+                or not g_PlayerHasT4TechBuilding("Player_" .. playerIndex) then
+                return false
+            end
         end
         if info.Type ~= "JapanGigaFortressShipEgg"
             and exCounterGetByName("bigshiplimit" .. playerIndex) >= 2 then
@@ -134,13 +167,47 @@ function PureDrawReapplyExhaustedQuotaAfterProduction(playerIndex)
 end
 
 function PureDrawRefreshQuota(playerIndex)
-    g_PureDrawQuota[playerIndex] = g_PureDrawConfig.ProductionQuota
+    g_PureDrawQuota[playerIndex] = PureDrawGetQuotaCap(playerIndex)
     PureDrawSetPlayerBuildability(playerIndex, true)
     PureDrawCreateQuotaDisplay(playerIndex)
     if PureDrawIsHumanPlayer(playerIndex) then
         exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
             Localization.get("pure_draw.quota.refreshed", g_PureDrawQuota[playerIndex]), 8)
     end
+end
+
+-- 继承：当前余额与上限一起并入；退出者上限归零，避免之后的刷新又给他补出余额。
+function PureDrawTransferQuota(fromIndex, toIndex)
+    if (g_DrawMode ~= 2 and g_DrawMode ~= 3) or g_PureDrawQuota == nil then
+        return
+    end
+    if fromIndex == nil or toIndex == nil or fromIndex == toIndex then
+        return
+    end
+    g_PureDrawQuotaCap[toIndex] = PureDrawGetQuotaCap(toIndex)
+        + PureDrawGetQuotaCap(fromIndex)
+    g_PureDrawQuotaCap[fromIndex] = 0
+    g_PureDrawQuota[toIndex] = (g_PureDrawQuota[toIndex] or 0)
+        + (g_PureDrawQuota[fromIndex] or 0)
+    g_PureDrawQuota[fromIndex] = 0
+    -- 退出者名下的围墙可能被引擎连同资产转给继承者；按名字重新画能一并清掉旧槽位。
+    PureDrawCreateQuotaDisplay(fromIndex)
+    PureDrawCreateQuotaDisplay(toIndex)
+    if PureDrawReapplyPlayerQuota ~= nil then
+        PureDrawReapplyPlayerQuota(toIndex)
+    end
+end
+
+-- 无人继承：余额和上限一起清空，并删除旧围墙。
+function PureDrawClearQuotaOnRemoval(playerIndex)
+    if (g_DrawMode ~= 2 and g_DrawMode ~= 3) or g_PureDrawQuota == nil then
+        return
+    end
+    g_PureDrawQuota[playerIndex] = 0
+    if g_PureDrawQuotaCap ~= nil then
+        g_PureDrawQuotaCap[playerIndex] = 0
+    end
+    PureDrawCreateQuotaDisplay(playerIndex)
 end
 
 function PureDrawGetBuildCost(createdObjInstanceId)

@@ -102,23 +102,6 @@ function RecordPlayerGrantedYaoguang(playindex, count)
         GetPlayerGrantedYaoguangCount(playindex) + addCount
 end
 
--- 实际控制的席位数：继承一个队友就多一个席位（与小电 / 东风同一套判法）。
-function GetPlayerControlledSeatCount(playerIndex)
-    local slotCount = 0
-    if g_PowerSlotController ~= nil and g_PowerSlotPresent ~= nil then
-        for slotIndex = 1, 8, 1 do
-            if g_PowerSlotPresent[slotIndex] == 1
-                and g_PowerSlotController[slotIndex] == playerIndex then
-                slotCount = slotCount + 1
-            end
-        end
-    end
-    if slotCount < 1 then
-        slotCount = 1
-    end
-    return slotCount
-end
-
 -- 海克斯「穿云定海」（Effect = grant_yaoguang）赠送的池位：按「当前持有几张该符文」算，
 -- 保证符文被消耗时不会把已经送到的摇光当成超额卖掉。
 function GetPlayerYaoguangRuneBonusSlots(playindex)
@@ -134,10 +117,10 @@ function GetPlayerYaoguangRuneBonusSlots(playindex)
     return runeCount
 end
 
--- 摇光池上限：每控制一个席位 3 辆（继承一个席位 +3），再加上海克斯「穿云定海」的池位。
+-- 摇光池上限：固定 3 辆 +「穿云定海」符文池位。席位不再作为单位上限继承：
+-- 单位不随退出转移，继承者不能因为多控制一个席位就多出 3 个摇光池位。
 function GetPlayerYaoguangPoolCap(playindex)
-    local cap = YAOGUANG_LIMIT * GetPlayerControlledSeatCount(playindex)
-        + GetPlayerYaoguangRuneBonusSlots(playindex)
+    local cap = YAOGUANG_LIMIT + GetPlayerYaoguangRuneBonusSlots(playindex)
     if g_PowerSlotInitialized ~= 1 then
         local produced = GetPlayerYaoguangCount(playindex)
         if produced > cap then
@@ -639,22 +622,9 @@ function GetPlayerPowerPlantReferenceLimit(playerIndex, celestial)
     return slotCount * (LIMITPOWERC + 1)
 end
 
--- 东风 DF41 建造上限：每控制一个玩家席位 1 辆 + 东风速递额外额度。
--- 继承队友会多控制一个席位，因此上限也 +1；与小电/阵营无关。
+-- 东风 DF41 建造上限：固定 1 辆 + 东风速递额外额度。
 function GetPlayerDF41BuildLimit(playerIndex)
-    local slotCount = 1
-    if g_PowerSlotController ~= nil and g_PowerSlotPresent ~= nil then
-        slotCount = 0
-        for slotIndex = 1, 8, 1 do
-            if g_PowerSlotPresent[slotIndex] == 1
-                and g_PowerSlotController[slotIndex] == playerIndex then
-                slotCount = slotCount + 1
-            end
-        end
-        if slotCount < 1 then
-            slotCount = 1
-        end
-    end
+    local baseLimit = 1
     local extraQuota = 0
     if g_HextechDF41ExtraQuota ~= nil then
         extraQuota = g_HextechDF41ExtraQuota[playerIndex]
@@ -663,7 +633,7 @@ function GetPlayerDF41BuildLimit(playerIndex)
         end
         extraQuota = tonumber(extraQuota) or 0
     end
-    return slotCount + extraQuota
+    return baseLimit + extraQuota
 end
 
 -- 只把 Player_1..Player_8（8 席）认成有效归属；PlyrCivilian/PlyrCreeps 等返回 nil。
@@ -919,88 +889,6 @@ function TransferRuneNamedCounts(sourceTable, fromIndex, toIndex)
     end
 end
 
-function TransferPlayerUnitPools(fromIndex, toIndex)
-    if UNITCOUNT == nil or UNITCOUNT[fromIndex] == nil or UNITCOUNT[toIndex] == nil then
-        return
-    end
-    local maxUnitIndex = 200
-    if unitcountmax ~= nil then
-        maxUnitIndex = unitcountmax
-    end
-    for unitIndex = 1, maxUnitIndex, 1 do
-        local count = tonumber(UNITCOUNT[fromIndex][unitIndex]) or 0
-        if count > 0 then
-            UNITCOUNT[toIndex][unitIndex] =
-                (tonumber(UNITCOUNT[toIndex][unitIndex]) or 0) + count
-            UNITCOUNT[fromIndex][unitIndex] = 0
-        end
-        if CRATEUNITCOUNT ~= nil and CRATEUNITCOUNT[fromIndex] ~= nil
-            and CRATEUNITCOUNT[toIndex] ~= nil then
-            local crateCount = tonumber(CRATEUNITCOUNT[fromIndex][unitIndex]) or 0
-            if crateCount > 0 then
-                CRATEUNITCOUNT[toIndex][unitIndex] =
-                    (tonumber(CRATEUNITCOUNT[toIndex][unitIndex]) or 0) + crateCount
-                CRATEUNITCOUNT[fromIndex][unitIndex] = 0
-            end
-        end
-    end
-    -- 摇光产量计数跟单位池一起转，保持限造口径。
-    if g_PlayerProducedYaoguangCount ~= nil then
-        local produced = tonumber(g_PlayerProducedYaoguangCount[fromIndex]) or 0
-        if produced > 0 then
-            g_PlayerProducedYaoguangCount[toIndex] =
-                (tonumber(g_PlayerProducedYaoguangCount[toIndex]) or 0) + produced
-            g_PlayerProducedYaoguangCount[fromIndex] = 0
-            if ReconcilePlayerProducedYaoguang ~= nil then
-                ReconcilePlayerProducedYaoguang(toIndex)
-            end
-        end
-    end
-    -- 海克斯赠送的摇光池位跟着走，否则继承者的池上限会缩水，把继承来的赠送摇光当超额卖掉。
-    if g_PlayerGrantedYaoguangCount ~= nil then
-        local granted = tonumber(g_PlayerGrantedYaoguangCount[fromIndex]) or 0
-        if granted > 0 then
-            g_PlayerGrantedYaoguangCount[toIndex] =
-                (tonumber(g_PlayerGrantedYaoguangCount[toIndex]) or 0) + granted
-            g_PlayerGrantedYaoguangCount[fromIndex] = 0
-        end
-    end
-    if ANYUNITCOUNT ~= nil then
-        ANYUNITCOUNT[toIndex] = (tonumber(ANYUNITCOUNT[toIndex]) or 0)
-            + (tonumber(ANYUNITCOUNT[fromIndex]) or 0)
-        ANYUNITCOUNT[fromIndex] = 0
-    end
-    -- 东风速递额度按数值累加：继承队友的额外导弹上限。
-    if g_HextechDF41ExtraQuota ~= nil then
-        local fromExtra = g_HextechDF41ExtraQuota[fromIndex]
-        if fromExtra == true then
-            fromExtra = 1
-        end
-        fromExtra = tonumber(fromExtra) or 0
-        if fromExtra > 0 then
-            local toExtra = g_HextechDF41ExtraQuota[toIndex]
-            if toExtra == true then
-                toExtra = 1
-            end
-            g_HextechDF41ExtraQuota[toIndex] =
-                (tonumber(toExtra) or 0) + fromExtra
-            g_HextechDF41ExtraQuota[fromIndex] = nil
-        end
-    end
-    -- 抽卡模式的建造余额也属于单位资源。
-    if g_PureDrawQuota ~= nil then
-        g_PureDrawQuota[toIndex] = (g_PureDrawQuota[toIndex] or 0)
-            + (g_PureDrawQuota[fromIndex] or 0)
-        g_PureDrawQuota[fromIndex] = 0
-    end
-    if g_PureDrawT4ShipUnlocked ~= nil and g_PureDrawT4ShipUnlocked[fromIndex] then
-        g_PureDrawT4ShipUnlocked[toIndex] = true
-    end
-    if PureDrawReapplyPlayerQuota ~= nil then
-        PureDrawReapplyPlayerQuota(toIndex)
-    end
-end
-
 function ZeroPlayerUnitPools(fromIndex)
     if UNITCOUNT == nil or UNITCOUNT[fromIndex] == nil then
         return
@@ -1027,8 +915,13 @@ function ZeroPlayerUnitPools(fromIndex)
     if g_HextechDF41ExtraQuota ~= nil then
         g_HextechDF41ExtraQuota[fromIndex] = nil
     end
-    if g_PureDrawQuota ~= nil then
+    if PureDrawClearQuotaOnRemoval ~= nil then
+        PureDrawClearQuotaOnRemoval(fromIndex)
+    elseif g_PureDrawQuota ~= nil then
         g_PureDrawQuota[fromIndex] = 0
+        if g_PureDrawQuotaCap ~= nil then
+            g_PureDrawQuotaCap[fromIndex] = 0
+        end
     end
 end
 
@@ -1210,6 +1103,9 @@ function TransferPlayerAssets(vacatedIndex, beneficiaryIndex)
     -- 先保证小电份额一定跟着走；符文随后接管。
     AssignPowerSlotController(vacatedIndex, beneficiaryIndex)
     TransferPlayerRuneState(vacatedIndex, beneficiaryIndex)
+    if PureDrawTransferQuota ~= nil then
+        PureDrawTransferQuota(vacatedIndex, beneficiaryIndex)
+    end
 end
 
 function LosePlayerAssets(vacatedIndex)

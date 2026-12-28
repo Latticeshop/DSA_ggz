@@ -165,7 +165,7 @@ g_LocalizationExtraText = {
     ["hextech.rune.takizawa_rola.desc"] =
         { zh = "获得三级轨道垃圾雨协议", en = "Gain the Rank-3 Orbital Refuse protocol." },
     ["hextech.rune.chicken_soup.name"] = { zh = "鸡汤来咯", en = "Here Comes the Chicken Soup" },
-    ["hextech.rune.chicken_soup.desc"] = { zh = "回合开始时，敌方随机 %d 个载具或海军获得毒质腐蚀", en = "At the start of each round, %d random enemy vehicles or naval units gain Toxic Corrosion." },
+    ["hextech.rune.chicken_soup.desc"] = { zh = "回合开始时，敌方随机 %d 个载具获得毒质腐蚀", en = "At the start of each round, %d random enemy vehicles gain Toxic Corrosion." },
     ["hextech.rune.divine_might.name"] = { zh = "神威", en = "Divine Might" },
     ["hextech.rune.divine_might.desc"] = { zh = "获得时空裂缝协议", en = "Gain the Chrono Rift protocol." },
     ["hextech.rune.radiant_bliss.name"] = { zh = "享辐", en = "Radiant Bliss" },
@@ -465,7 +465,7 @@ g_LocalizationExtraText = {
     ["market.forge.stat.armor"] = { zh = "+%s护甲", en = "+%s Armor" },
     -- 单位卡（单行）与小电卡（数字单独一行）。
     ["market.forge.unit"] = { zh = "随机T%s单位", en = "Random Tier %s Unit" },
-    ["market.forge.power"] = { zh = "小电额外收入\n+1", en = "Power Plant\nIncome +1" },
+    ["market.forge.power"] = { zh = "小电额外收入\n+%s", en = "Power Plant\nIncome +%s" },
     -- 悬浮详情（完整句子）。
     ["market.forge.desc.damage"] = { zh = "%s单位造成的伤害提高 %s%%", en = "%s units deal %s%% more damage." },
     ["market.forge.desc.rate_of_fire"] = { zh = "%s单位的攻速提高 %s%%", en = "%s units fire %s%% faster." },
@@ -474,7 +474,7 @@ g_LocalizationExtraText = {
     ["market.forge.desc.range"] = { zh = "%s单位的射程提高 %s%%", en = "%s units gain %s%% more range." },
     ["market.forge.desc.armor"] = { zh = "%s单位获得 %s 点护甲", en = "%s units gain %s armor." },
     ["market.forge.desc.unit"] = { zh = "在基地附近生成 1 个随机 T%s 单位", en = "Spawn 1 random Tier %s unit near your base." },
-    ["market.forge.desc.power"] = { zh = "每座电厂每次收入额外 +1 元", en = "Every power plant pays 1 extra money per income tick." },
+    ["market.forge.desc.power"] = { zh = "每座电厂每次收入额外 +%s 元", en = "Every power plant pays %s extra money per income tick." },
     -- 超时兜底与空池提示（单位卡的到货播报走回收端的 draw.unit_received，见 A.108.14）。
     ["market.forge.timeout"] = { zh = "锻造器选择超时，已自动选择：%s", en = "Forge selection timed out; auto-picked：%s." },
     ["market.forge.no_unit"] = { zh = "锻造器：当前禁兵种设置下没有可用的随机单位", en = "Forge：no random unit is available under the current ban settings." },
@@ -495,17 +495,16 @@ g_LocalizationExtraText = {
     ["hextech.rune.reset_runes.name"] = { zh = "重置！", en = "Reset!" },
     ["hextech.rune.reset_runes.desc"] = { zh = "将你当前符文全部替换为随机符文，稀有度不变", en = "Replace all of your current runes with random runes of the same rarity." },
     ["hextech.rune.reset_runes.broadcast"] = { zh = "$p%dName选择了“重置！”：当前符文被替换为 %d 个随机符文", en = "$p%dName picked “Reset!”：current runes were replaced by %d random runes." },
-    -- 来个好伙计：只影响「摆候选」那一刻，不消耗次数、可以和其他升阶效果并存。
+    -- 来个好伙计：符文、锻造器、单位卡等所有选项页各随机升一项，不消耗次数。
     ["hextech.rune.rune_tier_lift.name"] = { zh = "来个好伙计", en = "A Good Buddy" },
-    ["hextech.rune.rune_tier_lift.desc"] = { zh = "你后续符文选择中的一项会提升一阶", en = "One of the options in each of your later rune selections is upgraded by one tier." },
+    ["hextech.rune.rune_tier_lift.desc"] = { zh = "你后续选择中的一项会提升一阶", en = "One of the options in each of your later selections is upgraded by one tier." },
     -- 不计代价：锻造器品质整体升一阶，代价是不再展开三选一面板。
     ["hextech.rune.forge_no_choice.name"] = { zh = "不计代价", en = "At All Costs" },
     ["hextech.rune.forge_no_choice.desc"] = { zh = "你的锻造器品质会提升一阶，但你无法进行选择", en = "Your Forges are one tier better, but you no longer get to choose their stat." },
     -- 报纸壳壳（金·可重复）：敌方指定兵种血量 -25%，同一兵种可再拿一份继续叠。
     ["hextech.rune.newspaper_shell.name"] = { zh = "报纸壳壳", en = "Paper Shell" },
     ["hextech.rune.newspaper_shell.desc"] = { zh = "敌方 %s 单位血量降低 25％", en = "Enemy %s units lose 25％ health." },
-    -- 未来已到（棱彩·可重复）：只对持有者生效的科技 +1，末尾标注这份符文实际解锁到哪一阶。
+    -- 未来已到（棱彩·可重复）：持续按持有份数领先基础科技，不再展示固定阶数。
     ["hextech.rune.future_arrived.name"] = { zh = "未来已到", en = "The Future Has Arrived" },
-    ["hextech.rune.future_arrived.desc"] = { zh = "你提前解锁更高一阶科技(T%d)", en = "You unlock the next tier of technology ahead of time (T%d)." },
-    ["hextech.rune.future_arrived.desc_candidate"] = { zh = "你提前解锁更高一阶科技", en = "You unlock the next tier of technology ahead of time." },
+    ["hextech.rune.future_arrived.desc"] = { zh = "你领先更高一阶科技", en = "You are one tier ahead in technology." },
 }

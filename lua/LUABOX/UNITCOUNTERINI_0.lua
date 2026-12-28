@@ -527,7 +527,6 @@ end
 
 -- 出兵过滤的豁免名单：只作用于「出兵」这一个入口（BanModeSpawnCount）。
 g_BanModeSpawnExempt = {
-    AlliedAntiNavyShipTech3 = 1,
     SovietAntiNavyShipTech1 = 1,
 }
 

@@ -80,20 +80,51 @@ function g_PlayerHasT4TechBuilding(playerName)
     return false
 end
 
--- ===== T4 升星：按席位幂等记账（LEVELUP[边] + 1）=====
-g_T4StarAwarded = g_T4StarAwarded or {}
-function g_AwardT4Star(seat)
-    if seat == nil or g_T4StarAwarded[seat] == 1 then
-        return false
-    end
-    local side = g_SeatToSide(seat)
-    if side == nil then
-        return false
-    end
-    g_T4StarAwarded[seat] = 1
+-- ===== T4 升星：按该边当前仍拥有已建成 T4 建筑的玩家数动态重算 =====
+function g_RefreshT4Stars()
     LEVELUP = LEVELUP or {}
-    LEVELUP[side] = (tonumber(LEVELUP[side]) or 0) + 1
-    return true
+    if AI == nil or P == nil then
+        return false
+    end
+    local counts = { [7] = 0, [8] = 0 }
+    for seat = 1, 8, 1 do
+        if g_PowerSlotVacated == nil or g_PowerSlotVacated[seat] ~= 1 then
+            local side = g_SeatToSide(seat)
+            if side ~= nil then
+                local countsThisSeat = false
+                -- 真人按「自己名下至少一座已建成的 T4 科技建筑」计数；多座仍只算一人。
+                if g_PlayerHasT4TechBuilding ~= nil
+                    and g_PlayerHasT4TechBuilding("Player_" .. seat) then
+                    countsThisSeat = true
+                -- 电脑不造建筑，沿用原有口径：科技到 T4 的席位算一个持有者。
+                elseif AI[seat] == 1 and AICOMP ~= nil and AICOMP.T4Rewarded ~= nil
+                    and AICOMP.T4Rewarded[seat] == 1
+                    and P[seat] ~= nil and ObjectIsAlive(P[seat]) then
+                    countsThisSeat = true
+                end
+                if countsThisSeat then
+                    counts[side] = counts[side] + 1
+                end
+            end
+        end
+    end
+    local changed = false
+    for side = 7, 8, 1 do
+        local count = counts[side]
+        if (tonumber(LEVELUP[side]) or 0) ~= count then
+            LEVELUP[side] = count
+            changed = true
+        end
+    end
+    return changed
+end
+
+-- 兼容旧入口：地图节点和 AICOMP 仍可能调用 Award / Try。
+function g_AwardT4Star(seat)
+    if seat == nil then
+        return false
+    end
+    return g_RefreshT4Stars()
 end
 
 -- 与 Player_N/LEVELUP 的条件同口径：任意一座已建成的四阵营 T4 科技建筑。
@@ -106,28 +137,15 @@ function g_TryAwardT4Star(seat)
     if seat == nil then
         return false
     end
-    if g_PlayerHasT4TechBuilding("Player_" .. seat) then
-        return g_AwardT4Star(seat)
-    end
-    return false
+    return g_RefreshT4Stars()
 end
 
--- 出兵前兜底：Player_N/LEVELUP 是每秒轮询，可能比 ACTSPUNIT 晚一拍；此时先按当前建筑补记。
--- 只处理真人席位（电脑走 AICOMP.ApplyT4Reward），已记过的席位由 g_T4StarAwarded 挡住。
+-- 出兵前兜底：Player_N/LEVELUP 是每秒轮询，可能比 ACTSPUNIT 晚一拍；出兵前按当前持有者重算。
 function g_SyncHumanT4StarsAtSpawn()
-    if AI == nil or P == nil then
-        return
-    end
-    for seat = 1, 8, 1 do
-        if P[seat] ~= nil and AI[seat] ~= 1 and g_T4StarAwarded[seat] ~= 1 then
-            if g_PlayerCanAwardT4Star("Player_" .. seat) then
-                g_AwardT4Star(seat)
-            end
-        end
-    end
+    return g_RefreshT4Stars()
 end
 
--- mainloop 每 15 帧扫一次；不依赖地编 LEVELUP 的全局“是否有建筑展开”条件。
+-- mainloop 每 15 帧扫一次；每回合出兵前也会再扫一次。扫描是重算而不是补记，因此会掉星。
 g_T4StarScanNextFrame = g_T4StarScanNextFrame or 0
 function g_T4StarScanTick()
     local frame = GetFrame()

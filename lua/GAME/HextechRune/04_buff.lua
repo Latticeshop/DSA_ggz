@@ -546,7 +546,6 @@ function HextechRune:GrantGigaFortress(playerIndex)
     -- 核心留在场上，由普通单位回收扫描转入超级要塞单位槽。
 end
 
--- 东风速递：赠送的东风不占建造额度；每拿一次额度 +1，继承时继续累加。
 function HextechRune:GrantDongfengExpress(playerIndex)
     local currentQuota = g_HextechDF41ExtraQuota[playerIndex]
     if currentQuota == true then
@@ -1313,7 +1312,7 @@ HextechRune.SkipPerUnitAssignmentEffects = {
     dice_maniac = true,
     -- 重置！：换符文的一次性动作（同潘多拉，见 ApplyResetRunes），不逐单位挂载。
     reset_runes = true,
-    -- 来个好伙计：只在「摆候选」那一刻起作用（02_event.lua 的 ShowRuneOptionsForPlayer）。
+    -- 来个好伙计：仅在各个选项页摆出候选时升一项，不逐单位挂载。
     rune_tier_lift = true,
     -- 不计代价：只改锻造器品质权重、并且让锻造器改走「不开面板直接给」，不逐单位挂载。
     forge_no_choice = true,

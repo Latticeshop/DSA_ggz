@@ -4,7 +4,6 @@ function SpawnNoNavyAmphibiousLand_left()
         UNITSPST_left(teslaBoatIndex, teslaBoatIndex, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
     end
     -- 驱逐舰单独延迟生成，避免其两栖形态异常中断磁暴快艇的生成流程。
-    SchedulerModule.delay_call(SpawnNoNavyAssaultDestroyerLand_left, 1, {})
     SchedulerModule.delay_call(SpawnNoNavyAlliedDestroyerLand_left, 1, {})
 end
 
@@ -13,7 +12,6 @@ function SpawnNoNavyAmphibiousLand_right()
     if teslaBoatIndex ~= nil then
         UNITSPST_right(teslaBoatIndex, teslaBoatIndex, LIGHTVEHSP, LIGHTVEHTEAM, LIGHTVEHATTACK, LIGHTVEHSPCH)
     end
-    SchedulerModule.delay_call(SpawnNoNavyAssaultDestroyerLand_right, 1, {})
     SchedulerModule.delay_call(SpawnNoNavyAlliedDestroyerLand_right, 1, {})
 end
 
@@ -44,46 +42,6 @@ end
 
 function SpawnNoNavyAlliedDestroyerLand_right()
     SpawnNoNavyAlliedDestroyerLandForSide(g_Seat8, 8, 180)
-end
-
-function SpawnNoNavyAssaultDestroyerLandForSide(seats, teamIndex, angle)
-    local unitIndex = g_UnitNameToUnitIndex["AlliedAntiNavyShipTech3"]
-    if unitIndex == nil then
-        return
-    end
-
-    local spindex = 1
-    for _si = 1, getn(seats), 1 do
-        local playindex = seats[_si]
-        local unitCount = UNITCOUNT[playindex][unitIndex]
-        for i = 1, unitCount, 1 do
-            -- 使用鬼王/联盟重型坦克的出生坐标和陆军编队，但不强制驻入出口建筑。
-            -- 出生点守卫：坏点自动顺延，6 个点全坏才跳过这一只（见 A.90）。
-            g_SpawnUnitAtPoint(HEAVYVEHSP, teamIndex, HEAVYVEHTEAM, spindex,
-                "AlliedAntiNavyShipTech3", angle)
-            spindex = spindex + 1
-            if spindex > 6 then
-                spindex = 1
-            end
-        end
-    end
-
-    for i = 1, 6, 1 do
-        if EvaluateCondition("TEAM_HAS_UNITS", HEAVYVEHTEAM[teamIndex][i]) then
-            for levelindex = 1, LEVELUP[teamIndex], 1 do
-                ExecuteAction("TEAM_GAIN_LEVEL", HEAVYVEHTEAM[teamIndex][i], 1)
-            end
-            ExecuteAction("TEAM_MERGE_INTO_TEAM", HEAVYVEHTEAM[teamIndex][i], HEAVYVEHATTACK[teamIndex][i])
-        end
-    end
-end
-
-function SpawnNoNavyAssaultDestroyerLand_left()
-    SpawnNoNavyAssaultDestroyerLandForSide(g_Seat7, 7, 0)
-end
-
-function SpawnNoNavyAssaultDestroyerLand_right()
-    SpawnNoNavyAssaultDestroyerLandForSide(g_Seat8, 8, 180)
 end
 
 function SpawnNoNavyAmphibiousLand()
@@ -249,8 +207,7 @@ function SpawnAirEscortBatch()
 end
 
 function LandArmySpawn()
-    -- 出兵前兜底补记真人 T4 星：Player_N/LEVELUP 每秒轮询可能比本批出兵晚一拍，
-    -- 会把刚建好高科的那一席拖到下一回合才生效。
+    -- 出兵前按当前 T4 建筑持有者重算星级：Player_N/LEVELUP 每秒轮询可能比本批出兵晚一拍，
     if g_SyncHumanT4StarsAtSpawn ~= nil then
         g_SyncHumanT4StarsAtSpawn()
     end

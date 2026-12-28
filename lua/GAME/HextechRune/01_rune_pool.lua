@@ -30,7 +30,7 @@ HextechRune.RunePool = {
     { Id = "silver_giga_fortress", Rarity = 3,
         NameKey = "hextech.rune.giga_fortress.name",
         DescKey = "hextech.rune.giga_fortress.desc", Effect = "grant_giga_fortress",
-        RequiresType = "aircraft",
+        RequiresType = "aircraft", MoneyGates = { [1] = 2000 },
         Icon = "Button_JapanGigaFortressShip" },
     { Id = "silver_five_tiger_generals", Rarity = 3,
         NameKey = "hextech.rune.five_tiger_generals.name",
@@ -162,9 +162,8 @@ HextechRune.RunePool = {
     { Id = "silver_chicken_soup", Rarity = 3,
         NameKey = "hextech.rune.chicken_soup.name",
         DescKey = "hextech.rune.chicken_soup.desc", Effect = "irradiate_enemy_vehicle",
-        -- 目标口径 = 引擎意义上的载具 / 舰船：只要载具、海军还有一个没被禁就能抽到，
-        -- 两个都被禁（禁载具 + 禁海同开）才整张不入池。
-        RequiresAnyType = { "vehicle", "navy" },
+        -- 目标只看引擎载具标签；部分兵种表归步兵的单位也带载具标签，
+        RequiresAnyType = { "vehicle", "infantry" },
         Icon = "Button_PlayerPower_IrradiateTarget" },
     { Id = "silver_easy_does_it", Rarity = 3,
         NameKey = "hextech.rune.easy_does_it.name",
@@ -236,12 +235,12 @@ HextechRune.RunePool = {
         -- 摇光是 UNITLIST 槽 103（飞机段），按纯空军算：禁空军时这张符文不入池。
         RequiresType = "aircraft",
         Icon = "Button_CelestialAdvancedAircraftTech4" },
-    -- 将军刽子手（银）：赠一个将军刽子手，可重复；和变形重组器一样第一次正式选择不发。
+    -- 将军刽子手（银）：赠一个将军刽子手，可重复；第一次选择需 2000 存款，后续无门槛。
     { Id = "gold_general_executioner", Rarity = 3,
         NameKey = "hextech.rune.general_executioner.name",
         DescKey = "hextech.rune.general_executioner.desc",
         Effect = "grant_mecha_king", RequiresType = "vehicle",
-        ExcludeOnFirstFormalSelection = true,
+        MoneyGates = { [1] = 2000 },
         Icon = "Button_JapanMechaKing" },
     -- 虎啸六合（金，唯一）：按符文拥有者 UNITLIST 的白虎数量，每回合共享 F 次数。
     { Id = "gold_white_tiger_roar", Rarity = 2,
@@ -305,6 +304,7 @@ HextechRune.RunePool = {
         Icon = "Button_CelestialAntiVehicleInfantry_Skill" },
     { Id = "gold_scope", Rarity = 2, NameKey = "hextech.rune.scope.gold.name",
         DescKey = "hextech.rune.scope.gold.desc", Effect = "range_gold", NeedsUnitType = true,
+        MoneyGatesByUnitType = { vehicle = { Default = 2000 } },
         Icon = "AUA_Tank_TargetPainter" },
     { Id = "gold_transcendent_evil", Rarity = 2,
         NameKey = "hextech.rune.transcendent_evil.name",
@@ -341,7 +341,7 @@ HextechRune.RunePool = {
     { Id = "gold_recombobulator", Rarity = 2,
         NameKey = "hextech.rune.recombobulator.name",
         DescKey = "hextech.rune.recombobulator.desc",
-        Effect = "recombobulator_same", ExcludeOnFirstFormalSelection = true,
+        Effect = "recombobulator_same", MoneyGates = { [1] = 2000 },
         Icon = "JUA_Nanotech_Upgrade1" },
     -- 可重复获取：每获得一次就立刻吸取一次。
     { Id = "gold_drain", Rarity = 2,
@@ -371,16 +371,15 @@ HextechRune.RunePool = {
         Effect = "forge_draw", ForgeDrawCount = 6,
         ForgeRarityShift = { -10, 5, 5 },
         Icon = g_HextechForgeGoldId },
-    -- 重置！：把「自身 + 当前槽位面板上看得见的符文」按**各自原来的稀有度**
-    -- 随机换成新符文（白银换白银、黄金换黄金），整池重掷但品质不变。代价是 2000 的资金门槛。在第2、 3 次正式选择里出现。
+    -- 重置！：把「自身 + 当前槽位面板上看得见的符文」按各自原稀有度重掷。
+    -- 第 1 次不发；第 2、3 次要求 2000，当前选择序号 >= 4 要求 4000。
     { Id = "gold_reset_runes", Rarity = 2,
         NameKey = "hextech.rune.reset_runes.name",
         DescKey = "hextech.rune.reset_runes.desc", Effect = "reset_runes",
         ExcludeOnFirstFormalSelection = true,
-        ExcludeFromFormalSelectionCount = 3,
-        RequiresPlayerMoney = 2000,
+        MoneyGates = { [2] = 2000, [3] = 2000, Default = 4000 },
         Icon = "Button_PlayerPowerAlliedChronoAccelerate" },
-    -- 来个好伙计）：之后每次摆符文候选时，随机把其中一张升一阶
+    -- 来个好伙计：之后每次摆选项页时，随机把其中一项升一阶
     { Id = "gold_rune_tier_lift", Rarity = 3,
         NameKey = "hextech.rune.rune_tier_lift.name",
         DescKey = "hextech.rune.rune_tier_lift.desc", Effect = "rune_tier_lift",
@@ -406,13 +405,13 @@ HextechRune.RunePool = {
         Effect = "forge_draw", ForgeDrawCount = 10,
         ForgeRarityShift = { -10, -10, 20 },
         Icon = g_HextechForgePrismaticId },
-    -- 未来已到（棱彩，可重复）：只对符文拥有者生效的科技 +1，最多到 T4。
-    -- 实际解锁到哪一阶记录在 rune.UnlockedTechTier 上（继承时随符文原样带走，不按继承者重新结算）。
+    -- 未来已到（棱彩，可重复）：每份让持有者比基础科技领先一阶，最多到 T4。
+    -- 基础科技之后自然上涨时，领先阶数跟着上涨；不把绝对阶数写死在符文实例上。
     { Id = "prismatic_future_arrived", Rarity = 1,
         NameKey = "hextech.rune.future_arrived.name",
         DescKey = "hextech.rune.future_arrived.desc",
         Effect = "future_arrived",
-        RequiresPlayerMoney = 2000,
+        MoneyGates = { Default = 2000 },
         OnlyStandardMode = true,
         Icon = "Buuton_AlliedCommandControlSystem" },
     -- 虚幻武器：选中后连弹两次单位卡（先底座后炮台），回合开始给场上每个底座补一个隐形炮台。可重复获取。
@@ -438,17 +437,18 @@ HextechRune.RunePool = {
         Icon = "Button_SovietInterceptorAircraft" },
     { Id = "prismatic_scope", Rarity = 1, NameKey = "hextech.rune.scope.prismatic.name",
         DescKey = "hextech.rune.scope.prismatic.desc", Effect = "range_prismatic", NeedsUnitType = true,
+        MoneyGatesByUnitType = { vehicle = { Default = 2000 } },
         Icon = "AUA_Tank_TargetPainter" },
     { Id = "prismatic_lethal_tempo", Rarity = 1,
         NameKey = "hextech.rune.lethal_tempo.name",
         DescKey = "hextech.rune.lethal_tempo.desc",
         Effect = "lethal_tempo", Icon = "Portrait_CelestialAntiVehicleVehicleTech3" },
     -- 可重复获取；稀有池与隐性特等奖概率见 10_recombobulator.lua。
-    -- ExcludeOnFirstFormalSelection：与金色变形重组器同口径，玩家第一次选择不发（见上条注释）。
+    -- 第一次选择需 4000 存款，后续无门槛。
     { Id = "prismatic_upgrade_recombobulator", Rarity = 1,
         NameKey = "hextech.rune.upgrade_recombobulator.name",
         DescKey = "hextech.rune.upgrade_recombobulator.desc",
-        Effect = "recombobulator_upgrade", ExcludeOnFirstFormalSelection = true,
+        Effect = "recombobulator_upgrade", MoneyGates = { [1] = 4000 },
         Icon = "JUA_Nanotech_Upgrade2" },
     { Id = "prismatic_broadband_jamming", Rarity = 1,
         NameKey = "hextech.rune.broadband_jamming.name",
@@ -471,14 +471,13 @@ HextechRune.RunePool = {
     --     DescKey = "hextech.rune.mass_production.desc", Effect = "grant_mass_production",
     --     ExcludedFaction = 2,
     --     Icon = "Button_PlayerPower_MassProduction" },
-    -- 潘多拉魔盒：把**当前槽位**的符文全部替换成随机棱彩符文。
-    -- 满足 5000 只是「有机会抽到」，不是「满足就必发」——进池后仍要走随机无放回抽取；
+    -- 潘多拉魔盒：把当前槽位的符文全部替换成随机棱彩符文。
+    -- 第 1 次不发；第 2、3 次要求 4000，当前选择序号 >= 4 要求 20000。
     { Id = "prismatic_pandora_box", Rarity = 1,
         NameKey = "hextech.rune.pandora_box.name",
         DescKey = "hextech.rune.pandora_box.desc", Effect = "pandora_box",
         ExcludeOnFirstFormalSelection = true,
-        ExcludeFromFormalSelectionCount = 3,
-        RequiresPlayerMoney = 5000,
+        MoneyGates = { [2] = 4000, [3] = 4000, Default = 20000 },
         Icon = "CelestialMinerUnpack" },
     -- 太空电梯：苏联「磁力卫星3级」协议（协议分档，技能名按 ProtocolEnum 的 Lvl3 档）。
     { Id = "prismatic_space_elevator", Rarity = 1,
@@ -517,7 +516,7 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.gambling_addict.desc",
         Effect = "gambling_addict", ExclusiveRuneIds = { silver_easy_does_it = true },
         Icon = "Button_PlayerPower_FreeTrade" },
-    -- 掷骰狂人（棱彩）：每次单位死亡按 10‰/份 掉落一个锻造器，每回合上限 10 个；掉落只记账，回合开始才开启。
+    -- 掷骰狂人（棱彩）：每次单位死亡按 8‰/份 掉落一个锻造器，每回合上限 10 个；掉落只记账，回合开始才开启。
     { Id = "prismatic_dice_maniac", Rarity = 1,
         NameKey = "hextech.rune.dice_maniac.name",
         DescKey = "hextech.rune.dice_maniac.desc",
@@ -535,7 +534,7 @@ HextechRune.RunePool = {
     { Id = "prismatic_sea_overlord", Rarity = 1,
         NameKey = "hextech.rune.sea_overlord.name",
         DescKey = "hextech.rune.sea_overlord.desc", Effect = "grant_olympus_carrier",
-        RequiresSea = true, ExcludeOnFirstFormalSelection = true,
+        RequiresSea = true, MoneyGates = { [1] = 4000 },
         Icon = "Button_AlliedGaintAircraftCarrier" },
     { Id = "prismatic_dongfeng_express", Rarity = 1,
         NameKey = "hextech.rune.dongfeng_express.name",
@@ -1524,14 +1523,6 @@ function HextechRune:GetRuneDescriptionBase(rune, playerIndex)
     elseif rune.Effect == "grant_factory_maintenance" then
         -- 金额随经济倍率变档（0.5/1/1.5/2 倍 = 1000/1500/2000/3000），与 K 键提示同一口径。
         return Localization.get(rune.DescKey, self:GetFactoryMaintenanceMoney())
-    elseif rune.Effect == HextechRune.FutureTechRuneEffect then
-        local recorded = self:GetRecordedFutureTechTier(rune)
-        if recorded == nil then
-            -- 选择候选时还没有 UnlockedTechTier：不展示具体 (Tx)；
-            -- 拿到后（海克斯面板展示已持有实例）仍按记录阶数显示。
-            return Localization.get("hextech.rune.future_arrived.desc_candidate")
-        end
-        return Localization.get(rune.DescKey, recorded)
     end
     return Localization.get(rune.DescKey)
 end

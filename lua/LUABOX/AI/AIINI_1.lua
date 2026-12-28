@@ -61,7 +61,7 @@ function AICOMP.OppositeSide(side)
     return 7
 end
 
--- 可作参照：真人席位 + 没退出（资产已被队友继承、池子已清零）+ 没被推平。
+-- 可作参照：真人席位 + 没退出（g_PowerSlotVacated 已置 1 的不算）+ 没被推平。
 -- 不能用 AI[] 判（它只在开局算一次，掉线者永远是 AI=0 的「真人」）。
 function AICOMP.IsReferenceEligible(seat)
     if not AICOMP.IsHumanSeat(seat) then
@@ -929,7 +929,7 @@ function AICOMP.ApplyDrawModeSeat(seat, refState, ownState)
     end
 end
 
--- ===== 电脑科技到 T4：补上真人靠建筑拿到的 T4 解锁 + 1 星（见附录 D.5）=====
+-- ===== 电脑科技到 T4：补上真人靠建筑拿到的 T4 解锁 + 参与星级计数（见附录 D.5）=====
 function AICOMP.ApplyT4Reward(seat, techLevel)
     if techLevel < 4 or AICOMP.T4Rewarded[seat] == 1 then
         return

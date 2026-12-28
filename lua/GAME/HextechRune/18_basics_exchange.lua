@@ -1046,7 +1046,7 @@ function HextechRune:ApplySitTightPulse(round)
         self:GetConversionDualAirFilter())
 end
 
--- ===== 银·鸡汤来咯：回合开始让敌方随机 N 个载具或海军获得毒质腐蚀 =====
+-- ===== 银·鸡汤来咯：回合开始让敌方随机 N 个载具获得毒质腐蚀 =====
 -- 口径与实测结论见 analysis/地图注释说明文档.md 附录 A.47。
 HextechRune.IrradiateRuneId = "silver_chicken_soup"
 HextechRune.IrradiateWeapon = "PlayerPowerIrradiateTargetWeapon"
@@ -1074,18 +1074,35 @@ function HextechRune:CountIrradiatePoisoned(candidates, total)
     return count
 end
 
--- 候选扫描：引擎的 VEHICLE / HUGE_VEHICLE + 舰船 SHIP，并显式排除 AIRCRAFT。
+-- 候选扫描：只要引擎里的载具，不再要舰船；显式排除 AIRCRAFT / SHIP。
 HextechRune.IrradiateScanFilter = nil
 
 function HextechRune:GetIrradiateScanFilter()
     if self.IrradiateScanFilter == nil then
         self.IrradiateScanFilter = CreateObjectFilter({
             Rule = "ANY", Relationship = "SAME_PLAYER",
-            Include = "VEHICLE HUGE_VEHICLE SHIP",
-            Exclude = "AIRCRAFT",
+            Include = "VEHICLE HUGE_VEHICLE",
+            Exclude = "AIRCRAFT SHIP",
         })
     end
     return self.IrradiateScanFilter
+end
+
+-- 按真实符文实例计份数：同一玩家同一槽位的多份、队友持有的份数都算。
+function HextechRune:GetSideOwnedRuneInstanceCount(sideIndex, runeId)
+    local total = 0
+    local sideSeats = self:GetSidePlayerRange(sideIndex)
+    for seatPos = 1, getn(sideSeats), 1 do
+        local seat = sideSeats[seatPos]
+        self:EnsurePlayerRuneState(seat)
+        local owned = self.PlayerOwnedRunes[seat]
+        for i = 1, getn(owned), 1 do
+            if owned[i].Id == runeId then
+                total = total + 1
+            end
+        end
+    end
+    return total
 end
 
 -- 卡面展示：三选一时候选还没到手，按「拿到之后」的份数算（与烧福瑞同一口径）。
@@ -1093,7 +1110,7 @@ function HextechRune:GetIrradiateDisplayCount(playerIndex)
     local copies = 1
     if playerIndex ~= nil then
         self:EnsurePlayerRuneState(playerIndex)
-        copies = self:GetSideOwnedRuneCount(self:GetPlayerSideIndex(playerIndex),
+        copies = self:GetSideOwnedRuneInstanceCount(self:GetPlayerSideIndex(playerIndex),
             self.IrradiateRuneId)
         if not self.PlayerOwnedRuneIds[playerIndex][self.IrradiateRuneId] then
             copies = copies + 1
@@ -1137,7 +1154,7 @@ function HextechRune:FireIrradiateAtUnit(sideIndex, unit)
     return self:FireTempWeaponAtUnit(anchor, self.IrradiateWeapon, unit)
 end
 
--- 候选 = 敌方场上活着的载具/舰船，只排除预设单位（塔守护神 / 守护者）与技能召唤单位。
+-- 候选 = 敌方场上活着、当前未中毒的载具，排除预设单位与技能召唤单位。
 function HextechRune:CollectIrradiateTargets(sideIndex)
     local candidates = {}
     local units, count = g_SideFindObjects(sideIndex, nil,
@@ -1146,6 +1163,7 @@ function HextechRune:CollectIrradiateTargets(sideIndex)
         for i = 1, count, 1 do
             local unit = units[i]
             if unit ~= nil and ObjectIsAlive(unit)
+                and not self:IsIrradiatePoisonedUnit(unit)
                 and not self:IsPresetMapUnit(unit)
                 and not self:IsConversionProtectedUnit(unit) then
                 tinsert(candidates, unit)
@@ -1159,7 +1177,8 @@ end
 function HextechRune:CastIrradiateAt(holderSideIndex, need, list, total, castIndex,
     attempts, maxAttempts, baseline)
     local target = list[castIndex]
-    if target ~= nil and self:FireIrradiateAtUnit(holderSideIndex, target) then
+    if target ~= nil and not self:IsIrradiatePoisonedUnit(target)
+        and self:FireIrradiateAtUnit(holderSideIndex, target) then
         attempts = attempts + 1
     end
     SchedulerModule.delay_call(function(holder, count, cand, cnt, nextIndex, done, cap, base)
@@ -1184,16 +1203,16 @@ end
 -- 回合开始（空军 / 轻载具批次出完之后）结算一次；按施放侧 + 回合号去重，
 -- 补充军队让回合效果重走一遍也不会二次施放。
 function HextechRune:ApplyIrradiatePulse(round)
-    -- 载具与海军都被禁时没有任何可投毒目标，直接跳过。
+    -- 载具与步兵都被禁时，扫描口径下没有任何可投毒目标，直接跳过。
     if BanModeTypesAllBanned ~= nil
-        and BanModeTypesAllBanned({ "vehicle", "navy" }) == 1 then
+        and BanModeTypesAllBanned({ "vehicle", "infantry" }) == 1 then
         return
     end
     if round == nil then
         round = exCounterGetByName("lvc")
     end
     for holderSideIndex = 7, 8, 1 do
-        local copies = self:GetSideOwnedRuneCount(holderSideIndex,
+        local copies = self:GetSideOwnedRuneInstanceCount(holderSideIndex,
             self.IrradiateRuneId)
         if copies > 0 then
             -- 目标永远是「对面那一侧」的载具。
@@ -1810,10 +1829,14 @@ function HextechRune:RestoreIndependentBuildGates(playerIndex)
             FLAGENYAOGUANG[playerIndex] = allowYaoguang
         end
     end
-    -- 超级要塞核心：只有被大船解锁事件开过（g_PureDrawT4ShipUnlocked）的玩家才恢复；
-    -- 地编里这颗按钮默认是禁造状态，别替没解锁的人打开。
-    if g_PureDrawT4ShipUnlocked ~= nil
-        and g_PureDrawT4ShipUnlocked[playerIndex] == true then
+    -- 超级要塞核心：海 3 塔事件是解锁路径之一；标准 / 升本模式还可能在T4科技建成后
+    -- 默认开放。只看事件标志会把这类玩家在维护结束后永久留在禁造状态，因此加科技兜底。
+    local gigaUnlocked = g_PureDrawT4ShipUnlocked ~= nil
+        and g_PureDrawT4ShipUnlocked[playerIndex] == true
+    if not gigaUnlocked and g_PlayerHasT4TechBuilding ~= nil then
+        gigaUnlocked = g_PlayerHasT4TechBuilding(playerName)
+    end
+    if gigaUnlocked then
         ExecuteAction("ALLOW_DISALLOW_ONE_BUILDING", playerName,
             "JapanGigaFortressShipEgg", 1)
     end

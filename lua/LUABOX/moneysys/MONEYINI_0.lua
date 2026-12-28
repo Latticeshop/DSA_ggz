@@ -47,7 +47,7 @@ FilterPower=CreateObjectFilter({
     }
 })
 function addmoney  (money)
-    -- 锻造器「小电额外收入」（附录 A.108）：每座电厂每次收入额外 +1 元，不随经济倍率缩放（卡片上写的就是 +1）。
+    -- 锻造器「小电额外收入」（附录 A.108/A.157）：每座电厂每次收入额外加当前批次值，不随经济倍率缩放。
     local powerBatch = g_ForgePowerBatch
     for playindex = 1 , 8 , 1 do
         local playerName = "Player_"..playindex;

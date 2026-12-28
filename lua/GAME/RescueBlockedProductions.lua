@@ -71,7 +71,7 @@ function RescueBlockedProductions_CheckUnitCanBuild(playerIndex, unitType)
         -- FLAGENPOWER 这玩意在 lua\LUABOX\moneysys\MONEYINI_3.lua 里面
         return FLAGENPOWER[playerIndex] == 1
     elseif unitType == 'CelestialDF41' then
-        -- 东风上限 = 1 + 东风速递额外额度；继承队友的额度继续累加。
+        -- 东风上限 = 1 + 当前玩家的东风速递额外额度；不再按继承席位追加。
         local extraQuota = 0
         if g_HextechDF41ExtraQuota ~= nil then
             extraQuota = g_HextechDF41ExtraQuota[playerIndex]

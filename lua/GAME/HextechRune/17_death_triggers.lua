@@ -411,8 +411,8 @@ function HextechRune:TryPayCashReward(dyingObjId, sideSeats)
     exShowFloatingIntAtObject(dyingObjId, money)
 end
 
--- 掷骰狂人（棱彩·不可重复，附录 A.115.1）：每次单位死亡按 6‰/份 判定，命中就记账一个锻造器。
-HextechRune.DiceManiacChancePerMillePerCopy = 6
+-- 掷骰狂人（棱彩·不可重复，附录 A.115.1）：每次单位死亡按 8‰/份 判定，命中就记账一个锻造器。
+HextechRune.DiceManiacChancePerMillePerCopy = 8
 
 -- 结算：每名持有人在每次敌方死亡时各自判一次（互不影响），判中就给一个锻造器名额。
 -- 不查兵种/阶级：建筑、召唤物、任何形态的死亡都算 1 次，代码也因此只有这一小段。
@@ -1044,6 +1044,64 @@ function HextechRune:SetIllusoryCardOptions(playerIndex, unitTypes, stage)
     return cards
 end
 
+-- 「来个好伙计」：单位卡随机一张换成同一候选池里高一阶的单位。
+function HextechRune:ApplyRuneTierLiftToUnitCards(playerIndex, cards, pool)
+    if cards == nil or pool == nil or getn(cards) < 1 then
+        return false
+    end
+    if not self:HasOwnedRuneEffect(playerIndex, "rune_tier_lift") then
+        return false
+    end
+    local count = getn(cards)
+    local offered = {}
+    for i = 1, count, 1 do
+        if cards[i] ~= nil and cards[i].UnitTypeName ~= nil then
+            offered[cards[i].UnitTypeName] = true
+        end
+    end
+    local order = {}
+    for i = 1, count, 1 do
+        order[i] = i
+    end
+    for i = count, 2, -1 do
+        local j = self:RandomIndex(i)
+        local swap = order[i]
+        order[i] = order[j]
+        order[j] = swap
+    end
+    for k = 1, count, 1 do
+        local cardIndex = order[k]
+        local card = cards[cardIndex]
+        local tier = nil
+        if card ~= nil then
+            tier = self:GetIllusoryUnitTier(card.UnitTypeName)
+        end
+        if tier ~= nil and tier < 4 then
+            local candidates = {}
+            local seen = {}
+            for i = 1, getn(pool), 1 do
+                local unitType = pool[i]
+                if type(unitType) == "string" and not seen[unitType]
+                    and offered[unitType] ~= true
+                    and self:GetIllusoryUnitTier(unitType) == tier + 1 then
+                    seen[unitType] = true
+                    tinsert(candidates, unitType)
+                end
+            end
+            if getn(candidates) > 0 then
+                local nextType = candidates[self:RandomIndex(getn(candidates))]
+                local replacement = self:SetIllusoryCardOptions(playerIndex,
+                    { nextType }, card.Stage)[1]
+                if replacement ~= nil then
+                    cards[cardIndex] = replacement
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
 function HextechRune:ShowIllusoryCards(playerIndex, stage)
     local pending = self.IllusoryPending[playerIndex]
     if pending == nil or pending.Rune == nil then
@@ -1089,6 +1147,7 @@ function HextechRune:ShowIllusoryCards(playerIndex, stage)
         cards = self:SetIllusoryCardOptions(playerIndex,
             self:PickIllusoryTurretCandidates(pool, drawCount), stage)
     end
+    self:ApplyRuneTierLiftToUnitCards(playerIndex, cards, pool)
     self.IllusoryPending[playerIndex].Stage = stage
     self.PlayerOptions[playerIndex] = cards
     self.PlayerOptionCount[playerIndex] = getn(cards)

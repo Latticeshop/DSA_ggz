@@ -7,7 +7,7 @@ FilterPowerCelestial = CreateObjectFilter({
 })
 
 function addmoneyCelestial  (money)
-    -- 锻造器「小电额外收入」（附录 A.108）：神州电厂同样每座 +1/次（本函数不跳 PLAYER_POWER_2）。
+    -- 锻造器「小电额外收入」（附录 A.108/A.157）：神州电厂同样每座加当前批次值/次。
     local powerBatch = g_ForgePowerBatch
     for playindex = 1, 8, 1 do
         local playerName = "Player_"..playindex;
@@ -30,4 +30,3 @@ function addmoneyCelestial  (money)
 
     end
 end
-

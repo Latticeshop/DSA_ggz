@@ -3,21 +3,20 @@
 -- 本节点比 04_buff.lua 先加载，这里先把表建出来，下面的方法与原有方法都直接用。
 HextechRune = HextechRune or {}
 
--- ===== 未来已到：只对符文拥有者生效的科技上限与解锁脚本 =====
-function HextechRune:GetRecordedFutureTechTier(rune)
-    if rune == nil or rune.Effect ~= HextechRune.FutureTechRuneEffect then
-        return nil
+-- ===== 未来已到：按基础科技 + 持有份数领先，上限 T4 =====
+function HextechRune:GetFutureTechCopyCount(playerIndex)
+    if playerIndex == nil then
+        return 0
     end
-    local tier = tonumber(rune.UnlockedTechTier)
-    if tier == nil then
-        return nil
+    self:EnsurePlayerRuneState(playerIndex)
+    local count = 0
+    local owned = self.PlayerOwnedRunes[playerIndex]
+    for i = 1, getn(owned), 1 do
+        if owned[i].Effect == HextechRune.FutureTechRuneEffect then
+            count = count + 1
+        end
     end
-    if tier < 1 then
-        tier = 1
-    elseif tier > 4 then
-        tier = 4
-    end
-    return tier
+    return count
 end
 
 function HextechRune:GetPlayerBaseTechLevel(playerIndex)
@@ -46,38 +45,14 @@ function HextechRune:GetPlayerEffectiveTechLevel(playerIndex)
     if playerIndex == nil then
         return 1
     end
-    self:EnsurePlayerRuneState(playerIndex)
     local level = self:GetPlayerBaseTechLevel(playerIndex)
-    local owned = self.PlayerOwnedRunes[playerIndex]
-    for i = 1, getn(owned), 1 do
-        local tier = self:GetRecordedFutureTechTier(owned[i])
-        if tier ~= nil and tier > level then
-            level = tier
-        end
-    end
+        + self:GetFutureTechCopyCount(playerIndex)
     if level < 1 then
         level = 1
     elseif level > 4 then
         level = 4
     end
     return level
-end
-
-function HextechRune:GetFutureTechNextTier(playerIndex)
-    local level = self:GetPlayerEffectiveTechLevel(playerIndex) + 1
-    if level > 4 then
-        level = 4
-    end
-    return level
-end
-
-function HextechRune:ApplyFutureTechArrival(playerIndex, rune)
-    if rune == nil or rune.Effect ~= HextechRune.FutureTechRuneEffect then
-        return
-    end
-    -- AddOwnedRune 已先把这份（尚无 UnlockedTechTier）放进持有表，所以读到的是未加它之前的有效科技。
-    rune.UnlockedTechTier = self:GetFutureTechNextTier(playerIndex)
-    self:EnableFutureTechUnlockScripts(playerIndex, rune.UnlockedTechTier)
 end
 
 -- 把「未来已到」的科技上限落到该席位真实的建造许可上：
@@ -103,12 +78,37 @@ function HextechRune:EnableFutureTechUnlockScripts(playerIndex, targetTier)
     return true
 end
 
-function HextechRune:GetFutureTechDisplayTier(rune, playerIndex)
-    local recorded = self:GetRecordedFutureTechTier(rune)
-    if recorded ~= nil then
-        return recorded
+HextechRune.FutureTechUnlockedTier = HextechRune.FutureTechUnlockedTier or {}
+HextechRune.FutureTechSyncIntervalFrames = 15
+HextechRune.FutureTechSyncNextFrame = HextechRune.FutureTechSyncNextFrame or 0
+
+function HextechRune:SyncFutureTechUnlockScripts(playerIndex)
+    if playerIndex == nil or self:GetFutureTechCopyCount(playerIndex) <= 0 then
+        return false
     end
-    return self:GetFutureTechNextTier(playerIndex)
+    local targetTier = self:GetPlayerEffectiveTechLevel(playerIndex)
+    local openedTier = self.FutureTechUnlockedTier[playerIndex] or 1
+    if targetTier <= openedTier then
+        return false
+    end
+    if not self:EnableFutureTechUnlockScripts(playerIndex, targetTier) then
+        return false
+    end
+    self.FutureTechUnlockedTier[playerIndex] = targetTier
+    return true
+end
+
+function HextechRune:TickFutureTechSync()
+    local frame = GetFrame()
+    if frame < (self.FutureTechSyncNextFrame or 0) then
+        return
+    end
+    self.FutureTechSyncNextFrame = frame + self.FutureTechSyncIntervalFrames
+    for playerIndex = 1, 8, 1 do
+        if self:GetFutureTechCopyCount(playerIndex) > 0 then
+            self:SyncFutureTechUnlockScripts(playerIndex)
+        end
+    end
 end
 
 -- 默认展开全部允许兵种；个别符文可用 UnitTypes 限制当前已经开放的版本。
@@ -148,6 +148,39 @@ function HextechRune:GetGrantSlotFormalSelectionCount(playerIndex)
     return self.SlotFormalSelectionCount[slotIndex] or 0
 end
 
+-- 统一存款门槛：MoneyGates[当前选择序号] 优先，其次 MoneyGates.Default；
+-- NeedsUnitType 符文可用 MoneyGatesByUnitType[兵种] 覆盖该分支；旧字段兼容兜底。
+function HextechRune:GetRuneMoneyRequirement(rune, playerIndex, unitType)
+    if rune == nil or playerIndex == nil then
+        return 0
+    end
+    local gates = rune.MoneyGates
+    if unitType ~= nil and rune.MoneyGatesByUnitType ~= nil then
+        local branchGates = rune.MoneyGatesByUnitType[unitType]
+        if branchGates ~= nil then
+            gates = branchGates
+        end
+    end
+    if gates ~= nil then
+        local selectionIndex = self:GetGrantSlotFormalSelectionCount(playerIndex) + 1
+        local required = gates[selectionIndex]
+        if required == nil then
+            required = gates.Default
+        end
+        return tonumber(required) or 0
+    end
+    return tonumber(rune.RequiresPlayerMoney) or 0
+end
+
+function HextechRune:HasEnoughMoneyForRune(rune, playerIndex, unitType)
+    local requiredMoney = self:GetRuneMoneyRequirement(rune, playerIndex, unitType)
+    if requiredMoney <= 0 then
+        return true
+    end
+    return self.GetPlayerCurrentMoney ~= nil
+        and self:GetPlayerCurrentMoney(playerIndex) >= requiredMoney
+end
+
 function HextechRune:BuildFilteredPool(playerIndex, rarity)
     self:EnsurePlayerRuneState(playerIndex)
     local filtered = {}
@@ -161,7 +194,7 @@ function HextechRune:BuildFilteredPool(playerIndex, rarity)
             -- 通用兵种约束：只对某个兵种有效的符文（含 grant_* 直接生成单位的），该兵种被禁
             -- 时就不入池 —— 赠送路径不过出兵函数，漏声明会绕过整套禁用判定（见 §4.5.1）。
             and (rune.RequiresType == nil or BanModeIsTypeEnabled(rune.RequiresType) == 1)
-            -- 「多兵种任一可用即可」的符文（例如鸡汤来咯对载具或海军都生效）：
+            -- 「多兵种任一可用即可」的符文（例如鸡汤来咯按引擎载具标签生效）：
             -- 列出的兵种全被禁才不入池。
             and (rune.RequiresAnyType == nil
                 or BanModeTypesAllBanned == nil
@@ -176,36 +209,36 @@ function HextechRune:BuildFilteredPool(playerIndex, rarity)
             -- 玩家的第一次正式选择里，这类「前期过强 / 依赖已有单位池」的符文不发（与回合数无关）。
             and (not rune.ExcludeOnFirstFormalSelection
                 or not self:IsFirstFormalSelection(playerIndex))
-            -- 「只在前面几次正式选择出现」的符文（潘多拉魔盒只给第 2、3 次，避免开局换掉整池）。
+            -- 「只在前面几次正式选择出现」的通用限制（当前实际靠存款门槛控制，字段保留备用）。
             and (rune.ExcludeFromFormalSelectionCount == nil
                 or self:GetGrantSlotFormalSelectionCount(playerIndex)
                     < rune.ExcludeFromFormalSelectionCount)
             -- 与已持有的符文互斥时同样不发（顺手的事 × 赌怪，避免单人整局超过 5 张）。
-            and not self:IsRuneExclusiveBlocked(playerIndex, rune)
-            -- 资金门槛：判的是**抽卡这一刻**的现金（潘多拉魔盒要求 ≥ 5000），不够就整张不进池。
-            and (rune.RequiresPlayerMoney == nil
-                or (self.GetPlayerCurrentMoney ~= nil
-                    and self:GetPlayerCurrentMoney(playerIndex) >= rune.RequiresPlayerMoney)) then
+            and not self:IsRuneExclusiveBlocked(playerIndex, rune) then
             if rune.NeedsUnitTypePair then
                 -- 等价交换这一类：兵种对在候选里定死，一次事件只出 1 个候选，
                 -- 不像普通兵种符文那样把每个兵种各展开一份（否则会霸占整个棱彩池）。
                 local candidate = self:CreateRuneCandidateForPlayer(playerIndex, rune, nil)
                 if candidate ~= nil and candidate.UnitType2 ~= nil
-                    and self:IsRuneCandidateAvailable(playerIndex, candidate) then
+                    and self:IsRuneCandidateAvailable(playerIndex, candidate)
+                    and self:HasEnoughMoneyForRune(rune, playerIndex) then
                     tinsert(filtered, candidate)
                 end
             elseif rune.NeedsUnitType then
                 local availableTypes = self:GetRuneCandidateUnitTypes(playerIndex, rune)
                 for typeIndex = 1, getn(availableTypes), 1 do
+                    local unitType = availableTypes[typeIndex]
                     local candidate = self:CreateRuneCandidateForPlayer(playerIndex, rune,
-                        availableTypes[typeIndex])
-                    if self:IsRuneCandidateAvailable(playerIndex, candidate) then
+                        unitType)
+                    if self:IsRuneCandidateAvailable(playerIndex, candidate)
+                        and self:HasEnoughMoneyForRune(rune, playerIndex, unitType) then
                         tinsert(filtered, candidate)
                     end
                 end
             else
                 local candidate = self:CreateRuneCandidateForPlayer(playerIndex, rune, nil)
-                if candidate ~= nil and self:IsRuneCandidateAvailable(playerIndex, candidate) then
+                if candidate ~= nil and self:IsRuneCandidateAvailable(playerIndex, candidate)
+                    and self:HasEnoughMoneyForRune(rune, playerIndex) then
                     tinsert(filtered, candidate)
                 end
             end
@@ -280,7 +313,7 @@ function HextechRune:PickOneRune(playerIndex, rarity)
     return pool[self:RandomIndex(getn(pool))]
 end
 
--- 「来个好伙计」：本次候选里随机一张升一阶（白银档 → 一张黄金、黄金档 → 一张棱彩）。
+-- 「来个好伙计」：符文候选里随机一张升一阶（白银档 → 一张黄金、黄金档 → 一张棱彩）。
 function HextechRune:ApplyRuneTierLiftToOptions(playerIndex, options, rarity)
     if options == nil or rarity == nil or rarity <= 1 then
         return false
@@ -324,6 +357,103 @@ function HextechRune:ApplyRuneTierLiftToOptions(playerIndex, options, rarity)
         end
     end
     return false
+end
+
+-- 「来个好伙计」：本页随机一项锻造器升一档，保留原类型并把数值换到高一档。
+function g_ForgeApplyRuneTierLift(playerIndex, options, rarity)
+    if options == nil or rarity == nil or rarity <= 1 then
+        return false
+    end
+    if HextechRune == nil or HextechRune.HasOwnedRuneEffect == nil
+        or not HextechRune:HasOwnedRuneEffect(playerIndex, "rune_tier_lift") then
+        return false
+    end
+    local higherStats = g_ForgeStatTable[rarity - 1]
+    if higherStats == nil then
+        return false
+    end
+    local count = getn(options)
+    local order = {}
+    for i = 1, count, 1 do
+        order[i] = i
+    end
+    for i = count, 2, -1 do
+        local j = HextechRune:RandomIndex(i)
+        local swap = order[i]
+        order[i] = order[j]
+        order[j] = swap
+    end
+    for k = 1, count, 1 do
+        local option = options[order[k]]
+        if option ~= nil and option.Kind ~= nil then
+            local canUpgrade = false
+            if option.Kind == "unit" then
+                canUpgrade = true
+            elseif option.Kind ~= "power" and (higherStats[option.Kind] or 0) > 0 then
+                canUpgrade = true
+            end
+            if canUpgrade then
+                option.Rarity = rarity - 1
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- 锻造器后期数值：第23回合起指定数值项基数翻倍，之后每10回合再翻倍。
+g_ForgeLateScaleStartRound = 23
+g_ForgeLateScaleInterval = 10
+
+function g_ForgeGetLateMultiplier(round)
+    round = tonumber(round)
+    if round == nil then
+        round = tonumber(exCounterGetByName("lvc")) or 0
+    end
+    if round < g_ForgeLateScaleStartRound then
+        return 1
+    end
+    return floor(2 ^ (floor((round - g_ForgeLateScaleStartRound)
+        / g_ForgeLateScaleInterval) + 1))
+end
+
+function g_ForgeScaleValue(value, kind, lateScale)
+    if value == nil then
+        return 0
+    end
+    local result = value / g_ForgeModeMultiplier()
+    if kind == "dmg" or kind == "as" or kind == "rng" then
+        if lateScale == nil then
+            lateScale = g_ForgeGetLateMultiplier()
+        end
+        result = result * lateScale
+    end
+    return result
+end
+
+function g_ForgeGetPowerGain(option, rarity)
+    local stats = g_ForgeStatTable[rarity]
+    local base = 1
+    if stats ~= nil and stats.power ~= nil then
+        base = stats.power
+    end
+    local lateScale = nil
+    if option ~= nil then
+        lateScale = option.LateMultiplier
+    end
+    if lateScale == nil then
+        lateScale = g_ForgeGetLateMultiplier()
+    end
+    return base * lateScale
+end
+
+function g_ForgeGetIconId(rarity)
+    if rarity == 1 then
+        return g_HextechForgePrismaticId
+    elseif rarity == 2 then
+        return g_HextechForgeGoldId
+    end
+    return g_HextechForgeSilverId
 end
 
 --「重置！」潘多拉魔盒的同族（换符文），区别是**品质不变**：面板上每张符文按它自己原来的稀有度重掷
@@ -560,9 +690,9 @@ function HextechRune:AddOwnedRune(playerIndex, rune, slotIndex)
     self.PlayerSlotOwnedRuneIds[slotIndex][ownershipId] = true
     -- B7（附录 A.111.12）：新符文可能改变认领配额，把「本回合没人配得上」的跳过表清空。
     self.AssignmentSkipIds = {}
-    -- 未来已到：拿到那一刻把本次解锁到的科技阶数记在这份实例上（继承只带走记录，不重算）。
-    if rune.Effect == HextechRune.FutureTechRuneEffect and self.ApplyFutureTechArrival ~= nil then
-        self:ApplyFutureTechArrival(playerIndex, rune)
+    -- 未来已到：拿一份就多领先一阶；基础科技之后变化由 TickFutureTechSync 追平。
+    if rune.Effect == HextechRune.FutureTechRuneEffect then
+        self:SyncFutureTechUnlockScripts(playerIndex)
     end
     -- 战斗要塞：拿到这张就先把卡池里已有的 4 的倍数合成掉（余数保留），
     -- 之后由入池回调继续累计（实现见 05_ultimate_creature.lua 末尾）。
@@ -600,9 +730,9 @@ function HextechRune:TransferOwnedRuneToPlayer(playerIndex, rune)
     tinsert(self.PlayerOwnedRunes[playerIndex], rune)
     -- B7（附录 A.111.12）：新符文可能改变认领配额，把「本回合没人配得上」的跳过表清空。
     self.AssignmentSkipIds = {}
-    -- 未来已到：继承只带走实例与记录阶数，不重算；但新持有者必须补上自己的解锁脚本。
+    -- 未来已到：继承后按新持有者的基础科技与份数重新计算，并补上解锁脚本。
     if rune.Effect == HextechRune.FutureTechRuneEffect then
-        self:EnableFutureTechUnlockScripts(playerIndex, self:GetRecordedFutureTechTier(rune))
+        self:SyncFutureTechUnlockScripts(playerIndex)
     end
 end
 
@@ -1533,4 +1663,14 @@ function BomberPrioritySiegeMICROCONTROL()
             g_FilterBomberPrioritySiegeVehicle)
         AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, playindex)
     end
+end
+
+-- 开发测试用：按 Id 直接取符文池里的原始模板，绕过筛池。
+function HextechRune:FindRuneById(runeId)
+    for i = 1, getn(self.RunePool), 1 do
+        if self.RunePool[i].Id == runeId then
+            return self.RunePool[i]
+        end
+    end
+    return nil
 end

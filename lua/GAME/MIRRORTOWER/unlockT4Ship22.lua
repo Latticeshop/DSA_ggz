@@ -20,6 +20,9 @@ if unlockSeats == nil then
 end
 for seatPos = 1, getn(unlockSeats), 1 do
     local i = unlockSeats[seatPos]
+    if g_PureDrawT4ShipUnlocked == nil then
+        g_PureDrawT4ShipUnlocked = {}
+    end
     if g_PureDrawT4ShipUnlocked ~= nil then
         g_PureDrawT4ShipUnlocked[i] = true
     end

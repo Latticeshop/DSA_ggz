@@ -19,4 +19,8 @@ function mainloop()
     if g_T4StarScanTick ~= nil then
         g_T4StarScanTick()
     end
+    -- 未来已到：基础科技变化后把「基础 + 持有份数」追到真实建造许可
+    if HextechRune ~= nil and HextechRune.TickFutureTechSync ~= nil then
+        HextechRune:TickFutureTechSync()
+    end
 end

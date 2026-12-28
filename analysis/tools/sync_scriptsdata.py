@@ -115,7 +115,7 @@ TARGETS = [  # fmt: skip
     # needle 不能用文件头注释：本节点超过安全余量线后 payload 会去注释，
     # 去注释后的 JSON 里已没有那句中文注释，第二次同步会找不到目标。
     ('lua/GAME/HextechRune/19_extra.lua',
-     ['function HextechRune:GetRecordedFutureTechTier', 'function HextechRune:BuildFilteredPool']),
+     ['function HextechRune:GetPlayerBaseTechLevel', 'function HextechRune:BuildFilteredPool']),
     ('lua/GAME/HextechRune/02_event.lua', ['function HextechRune:ShowFormalEvent', 'function HextechRune:OnRoundBegin']),
     ('lua/GAME/HextechRune/04_buff.lua', ['HextechRune.BattleUnitEffectDelay', 'ApplyFiveTigerGenerals']),
     # 注意：回归基本功 / 等价交换的实现段曾经并入 01_rune_pool.lua 尾部（走 HextechRunePool 节点），

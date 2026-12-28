@@ -1,5 +1,10 @@
 # 海克斯符文：开局测试事件（开发用，已按发版要求删除）
 
+> **2026-12-28 再次回贴（当前测试态）**：按用户要求把 §1 四处代码重新贴回源码并同步 `ScriptsData.json`。
+> 当前三张测试卡改为 **来个好伙计**（`gold_rune_tier_lift`）/ **未来已到**
+> （`prismatic_future_arrived`）/ **鸡汤来咯**（`silver_chicken_soup`），
+> `OpeningTestRounds = 1`（只第 1 回合发一次）。发版前仍按 §3 清理。
+
 > **2026-12-22 已按用户要求回贴（当前为测试态）**：`02_event.lua` / `19_extra.lua` 四处代码已恢复，
 > 并已 `sync_scriptsdata.py` 回填 4v4 的 `ScriptsData.json`。当前四选一测试卡 =
 > 准备背包 / 顺手的事 / **超级要塞**（`silver_giga_fortress`）/ **未来已到**（`prismatic_future_arrived`）

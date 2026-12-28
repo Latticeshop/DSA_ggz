@@ -87,6 +87,10 @@ g_PureDrawProductionAliases = {
 }
 
 g_PureDrawQuota = { 0, 0, 0, 0, 0, 0, 0, 0 }
+-- 每名玩家的生产余额上限：初始 5；继承一名队友时，把对方的当前余额和上限一起并入。
+g_PureDrawQuotaCap = { 5, 5, 5, 5, 5, 5, 5, 5 }
+-- 上一次画出的围墙槽位数，用于继承/退出时清理超过新上限的旧槽位。
+g_PureDrawQuotaDisplaySlots = { 0, 0, 0, 0, 0, 0, 0, 0 }
 g_PureDrawAirdropCrateIds = {}
 -- 本局实际成功生成过的空投落点。AI 箱子结果的入队识别只检查这里，避免把
 -- 尚未抽中的阵型点也算作有效空投区域。
@@ -98,7 +102,8 @@ g_PureDrawKnownPlayerUnitSerial = 0
 -- 已确认由玩家生产且成功消耗余额的单位。周期回收时据此排除 producer 异常为空的生产单位。
 g_PureDrawProducedUnitIds = {}
 g_PureDrawLastRound = -1
-g_PureDrawT4ShipUnlocked = { false, false, false, false, false, false, false, false }
+g_PureDrawT4ShipUnlocked = g_PureDrawT4ShipUnlocked
+    or { false, false, false, false, false, false, false, false }
 g_PureDrawRegisteredProductionHashes = {}
 g_PureDrawAirdropSerial = 0
 g_PureDrawCustomSpawnSerial = 0

@@ -1055,9 +1055,9 @@ g_ForgeRarityRolls = {
 g_ForgeRarityBase = { 50, 40, 10 }
 -- 1 倍经济口径；Rarity 3=白银 2=黄金 1=棱彩（与 HextechRune.RarityNames 同号）。棱彩没有移速档。
 g_ForgeStatTable = {
-    [3] = { dmg = 5, as = 5, hp = 5, spd = 10, rng = 2, armor = 2, unitTier = 2 },
-    [2] = { dmg = 10, as = 10, hp = 10, spd = 20, rng = 4, armor = 5, unitTier = 3 },
-    [1] = { dmg = 20, as = 20, hp = 20, spd = 0, rng = 10, armor = 10, unitTier = 4 },
+    [3] = { dmg = 5, as = 5, hp = 5, spd = 10, rng = 2, armor = 2, power = 1, unitTier = 2 },
+    [2] = { dmg = 10, as = 10, hp = 10, spd = 20, rng = 4, armor = 5, power = 1, unitTier = 3 },
+    [1] = { dmg = 20, as = 20, hp = 20, spd = 0, rng = 10, armor = 10, power = 1, unitTier = 4 },
 }
 g_ForgeRarityNameKey = {
     [3] = "market.forge.name.silver",
@@ -1110,7 +1110,7 @@ g_ForgeCardShown = {}      -- [玩家] = true：屏幕上当前摆着这一玩�
 g_ForgeShownCount = {}     -- [玩家] = 这一页摆了几张（删卡时按实际张数删，别去碰没建过的 4 号位）
 g_ForgeStats = {}          -- [玩家][兵种] = { dmg=, as=, hp=, spd=, rng= }（已折算好的生效值）
 g_ForgeArmor = {}          -- [玩家][兵种] = 护甲点数（同样已折算）
-g_ForgePowerBatch = {}     -- [玩家] = 小电批次（nil = 0）
+g_ForgePowerBatch = {}     -- [玩家] = 小电每厂每次额外收入（nil = 0）
 g_ForgeModifierCache = {}  -- [玩家][缓存键] = { Sig=.., Modifier=.. }（数值变了才重建）
 
 function g_ForgeModeMultiplier()
@@ -1122,14 +1122,6 @@ function g_ForgeModeMultiplier()
         return 1
     end
     return multiplier
-end
-
--- 1 倍表值 → 生效值（2 倍经济直接减半，表里只维护一套数字）
-function g_ForgeScaleValue(value)
-    if value == nil then
-        return 0
-    end
-    return value / g_ForgeModeMultiplier()
 end
 
 -- 百分比显示：2.5 → "2.5"、5 → "5"（去掉浮点尾巴）
@@ -1150,9 +1142,6 @@ end
 -- 数值段：护甲是点数不带 %，其余都是百分比；护甲按经济倍率折算后可以是小数
 --（如 2 倍经济黄金档 = 2.5），统一用去尾零的两位小数格式化，不能用 %d 截断。
 function g_ForgeValueText(kind, value)
-    if kind == "armor" then
-        return g_ForgeFormatPercent(value)
-    end
     return g_ForgeFormatPercent(value)
 end
 
@@ -1192,19 +1181,12 @@ function g_ForgeDrawOptions(playerIndex, rarity)
             break
         end
         local pick = HextechRune:RandomIndex(getn(pool))
+        pool[pick].Rarity = rarity
+        pool[pick].LateMultiplier = g_ForgeGetLateMultiplier()
         tinsert(options, pool[pick])
         tremove(pool, pick)
     end
     return options
-end
-
-function g_ForgeGetIconId(rarity)
-    if rarity == 1 then
-        return g_HextechForgePrismaticId
-    elseif rarity == 2 then
-        return g_HextechForgeGoldId
-    end
-    return g_HextechForgeSilverId
 end
 
 -- 卡面标题：属性档是两行（数值行 + 兵种行，与带兵种的符文标题同排版），单位卡单行。
@@ -1213,9 +1195,10 @@ function g_ForgeOptionTitle(option, rarity)
     if option.Kind == "unit" then
         return Localization.get("market.forge.unit", format("%d", stats.unitTier))
     elseif option.Kind == "power" then
-        return Localization.get("market.forge.power")
+        return Localization.get("market.forge.power",
+            format("%d", g_ForgeGetPowerGain(option, rarity)))
     end
-    local value = g_ForgeScaleValue(stats[option.Kind])
+    local value = g_ForgeScaleValue(stats[option.Kind], option.Kind, option.LateMultiplier)
     return Localization.get(g_ForgeStatTextKey[option.Kind],
         g_ForgeValueText(option.Kind, value)) .. "\n"
         .. Localization.get("hextech.unit_type." .. option.UnitType)
@@ -1227,10 +1210,10 @@ function g_ForgeOptionLabel(option, rarity)
     if option.Kind == "unit" then
         return Localization.get("market.forge.unit", format("%d", stats.unitTier))
     elseif option.Kind == "power" then
-        -- 卡片上固定显示 +1（这是"本次这一份"的量，不是累计批次数）
-        return Localization.get("recycle.forge.power", 1)
+        return Localization.get("recycle.forge.power",
+            g_ForgeGetPowerGain(option, rarity))
     end
-    local value = g_ForgeScaleValue(stats[option.Kind])
+    local value = g_ForgeScaleValue(stats[option.Kind], option.Kind, option.LateMultiplier)
     return Localization.get(g_ForgeStatTextKey[option.Kind],
         g_ForgeValueText(option.Kind, value))
         .. Localization.get("hextech.unit_type.suffix",
@@ -1242,9 +1225,10 @@ function g_ForgeOptionDesc(option, rarity)
     if option.Kind == "unit" then
         return Localization.get("market.forge.desc.unit", format("%d", stats.unitTier))
     elseif option.Kind == "power" then
-        return Localization.get("market.forge.desc.power")
+        return Localization.get("market.forge.desc.power",
+            format("%d", g_ForgeGetPowerGain(option, rarity)))
     end
-    local value = g_ForgeScaleValue(stats[option.Kind])
+    local value = g_ForgeScaleValue(stats[option.Kind], option.Kind, option.LateMultiplier)
     return Localization.get(g_ForgeStatDescKey[option.Kind],
         Localization.get("hextech.unit_type." .. option.UnitType),
         g_ForgeValueText(option.Kind, value))
@@ -1293,15 +1277,16 @@ function g_ForgeCreateCard(playerIndex, optionIndex, rarity, option, count)
     local btnIndex = g_ForgeGetCardBtnIndex(playerIndex, optionIndex)
     local iconBtnIndex = g_ForgeGetIconBtnIndex(playerIndex, optionIndex)
     local textIndex = g_ForgeGetTextIndex(playerIndex, optionIndex)
-    local title = g_ForgeOptionTitle(option, rarity)
-    local hoverDesc = g_ForgeOptionLabel(option, rarity) .. "\n"
-        .. g_ForgeOptionDesc(option, rarity)
+    local optionRarity = option.Rarity or rarity
+    local title = g_ForgeOptionTitle(option, optionRarity)
+    local hoverDesc = g_ForgeOptionLabel(option, optionRarity) .. "\n"
+        .. g_ForgeOptionDesc(option, optionRarity)
     local totalWidth = g_ForgeCardWidth * count
         + g_ForgeCardSpacing * (count - 1)
     local startX = g_ForgeCenterX - totalWidth / 2
     local x = startX + (optionIndex - 1) * (g_ForgeCardWidth + g_ForgeCardSpacing)
     local y = g_ForgeCenterY - g_ForgeCardHeight / 2 - 30
-    local frameImageId = HextechRune.RarityFrameImageIds[rarity]
+    local frameImageId = HextechRune.RarityFrameImageIds[optionRarity]
     exCreateCustomButtonForPlayer(playerName, {
         Index = btnIndex,
         TextureName = frameImageId,
@@ -1316,7 +1301,7 @@ function g_ForgeCreateCard(playerIndex, optionIndex, rarity, option, count)
     })
     exCreateCustomButtonForPlayer(playerName, {
         Index = iconBtnIndex,
-        TextureName = g_ForgeGetIconId(rarity),
+        TextureName = g_ForgeGetIconId(optionRarity),
         Desc = hoverDesc,
         X = x + (g_ForgeCardWidth - g_ForgeIconSize) / 2,
         Y = y + 20,
@@ -1394,8 +1379,9 @@ function g_ForgeAutoPickForComputer(playerIndex, rarity, price)
         return false
     end
     local option = options[HextechRune:RandomIndex(getn(options))]
+    local optionRarity = option.Rarity or rarity
     -- 电脑行为**不播报**：与电脑抽海克斯符文（GrantRandomRuneToComputer 全程静默）同一口径。
-    g_ForgeApplyOption(playerIndex, option, rarity)
+    g_ForgeApplyOption(playerIndex, option, optionRarity)
     -- 回收按钮上的累计值跟着刷新（电脑自己也看不到，但面板上是真实数据）。
     if RefreshRecycleBtnsForPlayer ~= nil then
         RefreshRecycleBtnsForPlayer(playerIndex)
@@ -1413,7 +1399,8 @@ function g_ForgeAutoPickNoChoice(playerIndex, rarity, price)
         return false
     end
     local option = options[HextechRune:RandomIndex(getn(options))]
-    local label = g_ForgeApplyOption(playerIndex, option, rarity)
+    local optionRarity = option.Rarity or rarity
+    local label = g_ForgeApplyOption(playerIndex, option, optionRarity)
     if g_BroadcastToSideSeats ~= nil then
         g_BroadcastToSideSeats(playerIndex, Localization.get(
             "market.forge.bought_with_stat", playerIndex,
@@ -1454,6 +1441,9 @@ function g_ForgeShowPage(playerIndex, rarity, price)
         -- 池子被禁兵种掏空（禁 3 类仍至少剩一个兵种，理论上到不了这里）：按实付价退回并跳过。
         ExecuteAction('PLAYER_GIVE_MONEY', "Player_" .. playerIndex, price or g_ForgeCost)
         return false
+    end
+    if g_ForgeApplyRuneTierLift ~= nil then
+        g_ForgeApplyRuneTierLift(playerIndex, options, rarity)
     end
     g_ForgeToken[playerIndex] = (g_ForgeToken[playerIndex] or 0) + 1
     local token = g_ForgeToken[playerIndex]
@@ -1655,10 +1645,11 @@ function g_ForgeApplyOption(playerIndex, option, rarity)
         g_ForgeGrantUnit(playerIndex, stats.unitTier)
         return Localization.get("market.forge.unit", format("%d", stats.unitTier))
     elseif option.Kind == "power" then
-        g_ForgePowerBatch[playerIndex] = (g_ForgePowerBatch[playerIndex] or 0) + 1
+        g_ForgePowerBatch[playerIndex] = (g_ForgePowerBatch[playerIndex] or 0)
+            + g_ForgeGetPowerGain(option, rarity)
         return Localization.get("recycle.forge.power", g_ForgePowerBatch[playerIndex])
     end
-    local value = g_ForgeScaleValue(stats[option.Kind])
+    local value = g_ForgeScaleValue(stats[option.Kind], option.Kind, option.LateMultiplier)
     local unitType = option.UnitType
     if option.Kind == "armor" then
         if g_ForgeArmor[playerIndex] == nil then
@@ -1693,9 +1684,10 @@ function g_ForgeChoose(playerIndex, optionIndex, isTimeout)
         return false
     end
     local rarity = current.Rarity
+    local optionRarity = option.Rarity or rarity
     g_ForgeCurrent[playerIndex] = nil
     g_ForgeClearCards(playerIndex)
-    local label = g_ForgeApplyOption(playerIndex, option, rarity)
+    local label = g_ForgeApplyOption(playerIndex, option, optionRarity)
     -- 属性类的效果直接看四个回收按钮的悬浮框）。
     if isTimeout then
         exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
