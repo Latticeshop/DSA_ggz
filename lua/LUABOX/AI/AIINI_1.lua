@@ -72,6 +72,9 @@ function AICOMP.IsReferenceEligible(seat)
     if g_PowerSlotVacated ~= nil and g_PowerSlotVacated[seat] == 1 then
         return false
     end
+    if g_PlayerSpectator ~= nil and g_PlayerSpectator[seat] == true then
+        return false
+    end
     if g_AutoSurrender ~= nil and g_AutoSurrender.PlayerNowDied ~= nil
         and g_AutoSurrender.PlayerNowDied[seat] == 1 then
         return false
@@ -287,7 +290,9 @@ function AICOMP.GetBuildableSet()
                 for i = 1, getn(list), 1 do
                     local info = list[i]
                     if info.Type ~= nil
-                        and (info.LockPlayerProduction ~= true or g_GameMode ~= 2) then
+                        and (info.LockPlayerProduction ~= true
+                            or g_GameMode ~= 2
+                            or (g_DrawMode ~= 2 and g_DrawMode ~= 3)) then
                         set[info.Type] = true
                     end
                 end

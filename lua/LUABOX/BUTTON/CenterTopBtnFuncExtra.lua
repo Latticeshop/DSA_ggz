@@ -904,6 +904,9 @@ end
 
 -- 协议首次可用时把原生 Countdown 清零并开放。
 function g_SatelliteSweepMakeReady(playerIndex)
+    if IsPlayerSpectating(playerIndex) then
+        return
+    end
     local playerName = "Player_" .. playerIndex
     local previous = SetWorldBuilderThisPlayer(1)
     ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
@@ -931,6 +934,9 @@ end
 
 -- 每次释放：兵表 +1，并把规则说明发给本人（只有真的用了才播）。
 function g_SatelliteSweepOnCast(playerIndex)
+    if IsPlayerSpectating(playerIndex) then
+        return
+    end
     g_GrantSatelliteSweepReward(playerIndex)
     if exAddTextToPublicBoardForPlayer ~= nil then
         exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
@@ -941,6 +947,9 @@ end
 -- 取得协议（Upgrade.lua 的 onPlayerGetTechEvent 调）：播一次取得播报；
 function g_OnSatelliteSweepProtocolAcquired(playerIndex)
     if playerIndex == nil then
+        return
+    end
+    if IsPlayerSpectating(playerIndex) then
         return
     end
     local round = g_SatelliteSweepCurrentRound()

@@ -89,8 +89,9 @@ function PureDrawGetQuotaCap(playerIndex)
 end
 
 function PureDrawCanEnableUnit(playerIndex, info)
-    -- 摇光 / 超级要塞核心的「抽卡模式禁造」只在死亡模式保留（那边没有推塔解锁流程）。
-    if info.LockPlayerProduction and g_GameMode == 2 then
+    -- 摇光 / 超级要塞核心只在「死亡模式 + 抽卡模式(2/3)」禁造；死亡非抽卡和抽卡功能(1)不封。
+    if info.LockPlayerProduction and g_GameMode == 2
+        and (g_DrawMode == 2 or g_DrawMode == 3) then
         return false
     end
     -- 禁用模式：被禁兵种不参与抽卡（双形态需全部兵种被禁，见 UNITCOUNTERINI_0.lua）。

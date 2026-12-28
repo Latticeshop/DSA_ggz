@@ -23,4 +23,7 @@ function onUserLongTextDialogEvent(playerName, btnIndex, dialogId)
       end
     end
   end
+  if g_HandleSurrenderSpectateDialogEvent ~= nil then
+    g_HandleSurrenderSpectateDialogEvent(playerName, btnIndex, dialogId)
+  end
 end

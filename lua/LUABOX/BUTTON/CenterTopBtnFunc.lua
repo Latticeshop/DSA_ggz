@@ -231,6 +231,8 @@ g_AutoSurrender = {
     PlayerNowDied = { 0, 0, 0, 0, 0, 0, 0, 0 },
     DidPlayerAutoSurrender = { 0, 0, 0, 0, 0, 0, 0, 0 },
 }
+g_SurrenderUsed = g_SurrenderUsed
+    or { false, false, false, false, false, false, false, false }
 function CenterTopBtnFunc_InitializeAutoSurrender()
     for i = 1, 8, 1 do
         local playerName = "Player_" .. i
@@ -248,7 +250,8 @@ function CenterTopBtnFunc_InitializeAutoSurrender()
             local previous = SetWorldBuilderThisPlayer(1)
             local structures, count = CopyPlayerRegisteredObjectSet(playerName, "STRUCTURES")
             SetWorldBuilderThisPlayer(previous)
-            if count == 0 and g_AutoSurrender.PlayerInitiallyPresent[i] == 1 then
+            if count == 0 and g_AutoSurrender.PlayerInitiallyPresent[i] == 1
+                and (g_PlayerSpectator == nil or g_PlayerSpectator[i] ~= true) then
                 g_AutoSurrender.PlayerNowDied[i] = 1
                 -- 自动发起一次投降
                 if g_AutoSurrender.DidPlayerAutoSurrender[i] ~= 1 then
@@ -296,10 +299,12 @@ function RequestSurrender(playerIndex, isAutoSurrender)
     local voteSeats = g_SideSeatsOf(g_SeatToSide(playerIndex))
     for i = 1, 4, 1 do
         local p = voteSeats[i]
-        local targetPlayerName = format("Player_%d", p)
-        exHideCustomBtnChoiceDialogForPlayer(targetPlayerName)
-        exHideLongTextDialogForPlayer(targetPlayerName)
-        exShowLongTextDialogForPlayer(targetPlayerName, 200 + p, voteText, Localization.get("surrender.choice.surrender"), Localization.get("surrender.choice.pass"), Localization.get("surrender.choice.fight"))
+        if g_PlayerSpectator == nil or g_PlayerSpectator[p] ~= true then
+            local targetPlayerName = format("Player_%d", p)
+            exHideCustomBtnChoiceDialogForPlayer(targetPlayerName)
+            exHideLongTextDialogForPlayer(targetPlayerName)
+            exShowLongTextDialogForPlayer(targetPlayerName, 200 + p, voteText, Localization.get("surrender.choice.surrender"), Localization.get("surrender.choice.pass"), Localization.get("surrender.choice.fight"))
+        end
     end
     if isAutoSurrender then
         exAddTextToPublicBoard(Localization.get("surrender.public.auto", sideName, playerIndex), 30)
@@ -362,12 +367,11 @@ function CenterTopBtnFunc_CreateInitialButtons(playerIndex)
         IconId = g_HuoHuo_ImageId,
         Title = Localization.get("button.surrender.title"),
         Description = Localization.get("button.surrender.description"),
-        MaxUseCount = 1,
         SharedCooldownId = 'surrender',
         SharedCooldownSeconds = 3,
         IsEnabled = true,
         OnClick = function(self)
-            RequestSurrender(self.PlayerIndex, false)
+            g_OpenSurrenderSpectateMenu(self.PlayerIndex)
             return true
         end
     })
@@ -387,7 +391,8 @@ end
 function CenterTopBtnFunc_CreateHextechPanelButton(playerIndex)
     local playerName = "Player_" .. playerIndex
     local enabled = 0
-    if g_EnableHextechRune == 1 then
+    if g_EnableHextechRune == 1
+        or (tonumber(exCounterGetByName("lvc")) or 0) >= 3 then
         enabled = 1
     end
     local button = CreateButton({
@@ -500,6 +505,9 @@ function CenterTopBtnFunc_CreateFactionSkillButton(playerIndex)
 end
 
 function CenterTopBtnFunc_UpdatePlayer3rdButton(playerIndex)
+    if g_PlayerSpectator ~= nil and g_PlayerSpectator[playerIndex] == true then
+        return
+    end
     local playerName = "Player_" .. playerIndex
     local button = CenterTopBtnFunc_CreateFactionSkillButton(playerIndex)
     if button then

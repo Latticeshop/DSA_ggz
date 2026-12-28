@@ -755,7 +755,11 @@ function g_TfIdx(playerIndex)
     end
     local list = {}
     for k = 1, getn(occupied) do
-        if occupied[k] ~= playerIndex then tinsert(list, occupied[k]) end
+        if occupied[k] ~= playerIndex
+            and (g_PlayerSpectator == nil
+                or g_PlayerSpectator[occupied[k]] ~= true) then
+            tinsert(list, occupied[k])
+        end
     end
     return list
 end

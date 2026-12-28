@@ -17,6 +17,109 @@ g_PowerSlotInitialized = g_PowerSlotInitialized or 0
 g_PowerSlotDeathPending = g_PowerSlotDeathPending or {}
 g_PowerSlotDeathScheduled = g_PowerSlotDeathScheduled or {}
 g_PowerDeathRecheckFrames = 45
+-- 选择观战但没有真正退出的玩家：保留 Px 基地车与身份；实际建筑/单位转走，兵池计数留下。
+g_PlayerSpectator = g_PlayerSpectator or { false, false, false, false, false, false, false, false }
+
+-- 协议点游戏仍会给，但观战者不能再使用任何协议/超级武器/单位特殊技能。
+g_SpectatorDisabledSpecialPowers = {
+    "SpecialPowerAirPower",
+    "SpecialPowerAlliedBattleShipSuppressBarrage",
+    "SpecialPowerAlliedFreeTrade",
+    "SpecialPowerAlliedMissileCrisis",
+    "SpecialPowerCelestialArmybreakerAssault",
+    "SpecialPowerCelestialArmybreakerCharge",
+    "SpecialPowerCelestialArmybreakerStab",
+    "SpecialPowerCelestialEMTurretDrop",
+    "SpecialPowerCelestialSatelliteLaserSweep_Lv1",
+    "SpecialPowerCelestialSatelliteLaserSweep_Lv2",
+    "SpecialPowerCelestialSatelliteLaserSweep_Lv3",
+    "SpecialPowerChronoRiftSelectLvl1",
+    "SpecialPowerChronoRiftSelectLvl2",
+    "SpecialPowerChronoRiftSelectLvl3",
+    "SpecialPowerChronoSwapSelect",
+    "SpecialPowerChronoSwapTeleport",
+    "SpecialPowerCrushPuppies",
+    "SpecialPowerCryoSatelliteLvl1",
+    "SpecialPowerCryoSatelliteLvl2",
+    "SpecialPowerCryoSatelliteLvl3",
+    "SpecialPowerEvacuateShipPassengers",
+    "SpecialPowerFinalSquadron_L1",
+    "SpecialPowerFinalSquadron_L2",
+    "SpecialPowerFinalSquadron_L3",
+    "SpecialPowerHighTechnology",
+    "SpecialPowerIronCurtain",
+    "SpecialPowerJapanAdvancedMissilePacks",
+    "SpecialPowerJapanAmbush",
+    "SpecialPowerJapanBalloonAttack_L1",
+    "SpecialPowerJapanBalloonAttack_L2",
+    "SpecialPowerJapanBalloonAttack_L3",
+    "SpecialPowerJapanEmperorsResolve_L1",
+    "SpecialPowerJapanEmperorsResolve_L2",
+    "SpecialPowerJapanEmperorsResolve_L3",
+    "SpecialPowerJapanEnhancedKamikaze",
+    "SpecialPowerJapanKamikazeBonzai",
+    "SpecialPowerJapanNavalPower",
+    "SpecialPowerJapanRoboticAssembly",
+    "SpecialPowerMagneticSatelliteLvl1",
+    "SpecialPowerMagneticSatelliteLvl2",
+    "SpecialPowerMagneticSatelliteLvl3",
+    "SpecialPowerMagneticSingularity",
+    "SpecialPowerNanoSwarmHive",
+    "SpecialPowerOrbitalRefuse_Rank1",
+    "SpecialPowerOrbitalRefuse_Rank2",
+    "SpecialPowerOrbitalRefuse_Rank3",
+    "SpecialPowerPrecisionStrike",
+    "SpecialPowerRheinEntenteParalyzedShooting",
+    "SpecialPowerRheinEntenteSmokeCamouflage",
+    "SpecialPowerSatelliteSweep",
+    "SpecialPowerSovietMassProduction",
+    "SpecialPowerSovietTeslaImpact",
+    "SpecialPowerTerrorDroneEggs",
+    "SpecialPowerTimeBombLvl1",
+    "SpecialPowerTimeBombLvl2",
+    "SpecialPowerTimeBombLvl3",
+    "SpecialPowerWinterArmyAssaultAttack",
+    "SpecialPowerWinterArmyFlamestrike",
+    "SpecialPower_ABAToggleHeavyRocket",
+    "SpecialPower_ActivateFire",
+    "SpecialPower_AlliedChronoAccelerate",
+    "SpecialPower_AlliedFutureTankLaserWeapon",
+    "SpecialPower_CUBomberSwitchWeapon",
+    "SpecialPower_CelestialAVVT4ResistDebuff",
+    "SpecialPower_CelestialCenturionUpgrade",
+    "SpecialPower_CelestialEngineerRepairDrone_A",
+    "SpecialPower_CelestialOrbitalStrike",
+    "SpecialPower_CelestialOrbitalStrike0cd",
+    "SpecialPower_CelestialPantaOrbitalStrike",
+    "SpecialPower_CelestialPowerSealOff",
+    "SpecialPower_CelestialQuantumBreak",
+    "SpecialPower_CelestialQuantumBreak/Link",
+    "SpecialPower_CelestialQuantumLink",
+    "SpecialPower_CelestialSpaceReinforce",
+    "SpecialPower_Celestial_EMSuppressField_Lv1",
+    "SpecialPower_Celestial_EMSuppressField_Lv2",
+    "SpecialPower_Celestial_EMSuppressField_Lv3",
+    "SpecialPower_Celestial_ElectromagneticGun",
+    "SpecialPower_CelestiallightningTroopUpgrade_Lv1",
+    "SpecialPower_CelestiallightningTroopUpgrade_Lv2",
+    "SpecialPower_CelestiallightningTroopUpgrade_Lv3",
+    "SpecialPower_DesolatorBomb_Level1",
+    "SpecialPower_DesolatorBomb_Level2",
+    "SpecialPower_DesolatorBomb_Level3",
+    "SpecialPower_IrradiateTarget",
+    "SpecialPower_JANSTier3CombatMode",
+    "SpecialPower_JapanNanoMaintainHive",
+    "SpecialPower_LuckyUnitCrate",
+    "SpecialPower_LuckyUnitCrateX10",
+    "SpecialPower_PointDefenseDrones",
+    "SpecialPower_ProductionKickbacks",
+    "SpecialPower_SUAttackerSwitchWeapon",
+    "SpecialPower_SovietTeslaAirAssault",
+    "SpecialPower_ToggleAimLaser",
+    "SpecialPower_ToggleSiegeArtillery",
+    "SpecialPower_ToggleTargetPainter",
+    "SpecialPower_TriggerMechaXMissileStrike",
+}
 
 YAOGUANG_LIMIT = 3
 FLAGENYAOGUANG = { 1, 1, 1, 1, 1, 1, 1, 1 }
@@ -656,6 +759,7 @@ function IsPowerSlotAvailableBeneficiary(candidateIndex, vacatedIndex, sideIndex
         and candidateIndex ~= vacatedIndex
         and g_PowerSlotPresent[candidateIndex] == 1
         and g_PowerSlotVacated[candidateIndex] ~= 1
+        and (g_PlayerSpectator == nil or g_PlayerSpectator[candidateIndex] ~= true)
         and GetPowerSlotSideIndex(candidateIndex) == sideIndex
 end
 
@@ -923,6 +1027,158 @@ function ZeroPlayerUnitPools(fromIndex)
             g_PureDrawQuotaCap[fromIndex] = 0
         end
     end
+end
+
+function IsPlayerSpectating(playerIndex)
+    if g_PlayerSpectator == nil or playerIndex == nil then
+        return false
+    end
+    return g_PlayerSpectator[playerIndex] == true
+end
+
+function g_DisableSpectatorSpecialPowers(playerIndex)
+    if g_SpectatorDisabledSpecialPowers == nil then
+        return
+    end
+    local playerName = "Player_" .. playerIndex
+    for i = 1, getn(g_SpectatorDisabledSpecialPowers), 1 do
+        ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
+            g_SpectatorDisabledSpecialPowers[i], "Disabled")
+    end
+end
+
+g_SpectatorSpecialPowerNextFrame = g_SpectatorSpecialPowerNextFrame or 0
+function g_TickSpectatorSpecialPowers()
+    local frame = GetFrame()
+    if frame < g_SpectatorSpecialPowerNextFrame then
+        return
+    end
+    g_SpectatorSpecialPowerNextFrame = frame + 15
+    if g_PlayerSpectator == nil then
+        return
+    end
+    for playerIndex = 1, 8, 1 do
+        if g_PlayerSpectator[playerIndex] == true then
+            g_DisableSpectatorSpecialPowers(playerIndex)
+        end
+    end
+end
+
+function TransferPowerSlotControllerOnly(fromIndex, toIndex)
+    if g_PowerSlotController ~= nil then
+        for slotIndex = 1, 8, 1 do
+            if g_PowerSlotController[slotIndex] == fromIndex then
+                g_PowerSlotController[slotIndex] = toIndex
+            end
+        end
+    end
+    if g_PowerPlayerStructureIds ~= nil then
+        g_PowerPlayerStructureIds[fromIndex] = {}
+    end
+    if g_PowerSlotDeathPending ~= nil then
+        g_PowerSlotDeathPending[fromIndex] = nil
+    end
+    if g_PowerSlotDeathScheduled ~= nil then
+        g_PowerSlotDeathScheduled[fromIndex] = nil
+    end
+end
+
+function TransferPlayerObjectsForSpectate(fromIndex, toIndex)
+    if P == nil or CopyPlayerRegisteredObjectSet == nil then
+        return false
+    end
+    local fromName = "Player_" .. fromIndex
+    local toName = "Player_" .. toIndex
+    local toTeam = format("Player_%d/teamPlayer_%d", toIndex, toIndex)
+    local anchor = P[fromIndex]
+    local skipIds = {}
+    if anchor ~= nil then
+        skipIds[ObjectGetId(anchor)] = true
+    end
+    -- Px / PlayerSpellBook / BOMB / wan / angel / devil 是玩家身份或技能锚点，
+    -- 不是可继承的建筑/单位资产：转走会把玩家判死或把技能按钮带过去。
+    if g_PlayerSpellBookId ~= nil and g_PlayerSpellBookId[fromIndex] ~= nil then
+        skipIds[g_PlayerSpellBookId[fromIndex]] = true
+    end
+    if BOMBID ~= nil and BOMBID[fromIndex] ~= nil then
+        skipIds[BOMBID[fromIndex]] = true
+    end
+    local markerNames = { "wan", "angel", "devil" }
+    for markerIndex = 1, 3, 1 do
+        local marker = GetObjectByScriptName(markerNames[markerIndex] .. fromIndex)
+        if marker ~= nil then
+            skipIds[ObjectGetId(marker)] = true
+        end
+    end
+    local previous = SetWorldBuilderThisPlayer(1)
+    local structures = CopyPlayerRegisteredObjectSet(fromName, "STRUCTURES")
+    local units = CopyPlayerRegisteredObjectSet(fromName, "UNITS")
+    SetWorldBuilderThisPlayer(previous)
+    if structures ~= nil then
+        for i = 1, getn(structures), 1 do
+            local unit = structures[i]
+            if unit ~= nil and ObjectIsAlive(unit)
+                and skipIds[ObjectGetId(unit)] ~= true then
+                ExecuteAction("NAMED_TRANSFER_OWNERSHIP_PLAYER", unit, toName)
+                ExecuteAction("UNIT_SET_TEAM", unit, toTeam)
+            end
+        end
+    end
+    if units ~= nil then
+        for i = 1, getn(units), 1 do
+            local unit = units[i]
+            if unit ~= nil and ObjectIsAlive(unit)
+                and skipIds[ObjectGetId(unit)] ~= true then
+                ExecuteAction("NAMED_TRANSFER_OWNERSHIP_PLAYER", unit, toName)
+                ExecuteAction("UNIT_SET_TEAM", unit, toTeam)
+            end
+        end
+    end
+    return true
+end
+
+function TransferPlayerStateForSpectate(fromIndex, toIndex)
+    if fromIndex == nil or toIndex == nil or fromIndex == toIndex then
+        return false
+    end
+    if g_PlayerSpectator ~= nil and g_PlayerSpectator[fromIndex] == true then
+        return false
+    end
+    if g_PowerSlotVacated ~= nil and g_PowerSlotVacated[fromIndex] == 1 then
+        return false
+    end
+    if P == nil or P[fromIndex] == nil or not ObjectIsAlive(P[fromIndex])
+        or P[toIndex] == nil or not ObjectIsAlive(P[toIndex]) then
+        return false
+    end
+    if g_AutoTransferOff ~= nil then
+        g_AutoTransferOff(fromIndex, "manual")
+    end
+    local fromName = "Player_" .. fromIndex
+    local toName = "Player_" .. toIndex
+    local money = tonumber(exPlayerGetCurrentMoney(fromName)) or 0
+    g_PlayerSpectator[fromIndex] = true
+    TransferPlayerObjectsForSpectate(fromIndex, toIndex)
+    TransferPowerSlotControllerOnly(fromIndex, toIndex)
+    TransferPlayerRuneState(fromIndex, toIndex)
+    if PureDrawTransferQuota ~= nil then
+        PureDrawTransferQuota(fromIndex, toIndex)
+    end
+    if money ~= 0 then
+        local previous = SetWorldBuilderThisPlayer(1)
+        ExecuteAction("PLAYER_GIVE_MONEY", fromName, -money)
+        ExecuteAction("PLAYER_GIVE_MONEY", toName, money)
+        SetWorldBuilderThisPlayer(previous)
+    end
+    ExecuteAction("PLAYER_DISABLE_BASE_CONSTRUCTION", fromName)
+    ExecuteAction("PLAYER_DISABLE_UNIT_CONSTRUCTION", fromName)
+    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", fromName,
+        "SpecialPower_LuckyUnitCrate", "Disabled")
+    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", fromName,
+        "SpecialPower_LuckyUnitCrateX10", "Disabled")
+    ObjectSetObjectStatus(P[fromIndex], "UNSELECTABLE")
+    g_DisableSpectatorSpecialPowers(fromIndex)
+    return true
 end
 
 function TransferPlayerRuneState(fromIndex, toIndex)

@@ -1112,8 +1112,9 @@ function HextechRune:BuildLockedTargetUnitTypes()
             if tierPool ~= nil then
                 for i = 1, getn(tierPool), 1 do
                     local info = tierPool[i]
-                    -- LockPlayerProduction 只在死亡模式算「永远造不出来」；
-                    if info.LockPlayerProduction and g_GameMode == 2 then
+                    -- LockPlayerProduction 只在「死亡模式 + 抽卡模式(2/3)」算「永远造不出来」；
+                    if info.LockPlayerProduction and g_GameMode == 2
+                        and (g_DrawMode == 2 or g_DrawMode == 3) then
                         locked[info.Type] = true
                         local aliases = nil
                         if g_PureDrawProductionAliases ~= nil then

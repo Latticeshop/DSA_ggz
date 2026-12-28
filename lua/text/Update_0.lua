@@ -187,7 +187,7 @@ function onUserLongTextDialogEvent(playerName, btnIndex, dialogId)
 end
 
 local LanguageButtonX = 1366 / 2
-local LanguageButtonY = 550
+local LanguageButtonY = 584
 exCreateCustomImage({
     Index = 999,
     TextureName = "AptWhiteBox",

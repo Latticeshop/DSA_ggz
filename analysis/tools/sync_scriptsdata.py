@@ -64,6 +64,8 @@ TARGETS = [  # fmt: skip
     ('lua/LUABOX/BUTTON/time_stop.lua', ['T84, "units2", true, 60'], 1, 'devil_tick'),
     ('lua/LUABOX/BUTTON/time_stop.lua', ['T84, "units2", false'], 1, 'devil_release'),
     ('lua/LUABOX/BUTTON/CenterTopBtnFunc.lua', ['g_RecycleEconomicRate', 'function GetBaseRecycleRate', 'RequestDragonShip']),
+    # 投降/观战的长文本弹窗回调（200+p 为旧投降投票，新增 22x/23x 两段）。
+    ('lua/LUABOX/BUTTON/BUTTON_2.lua', ['function onUserLongTextDialogEvent', 'surrender.devil.choose']),
     # ('lua/GAME/UtilsLuckyCrate.lua', ['-- 启用箱子模式', 'function NoCreatesInCenter']),  # 已拆分，改由 sync_utils_lucky_crate.py 拼接同步
     ('lua/LUABOX/BUTTON/BtnChoiceDialogEventFunc.lua', ['devil_max = 200', 'function BtnChoiceDialogEventFunc_ShowGameModeDialog']),
     ('lua/LUABOX/UNITCOUNTERINI_0.lua', ['FilterLIST = {}', 'function unitgetcountanddelet']),

@@ -75,6 +75,12 @@ function ButtonManager.OnClick(self, playerName, buttonIndex)
     if not buttonData then
         return
     end
+    if buttonData.PlayerIndex ~= nil
+        and g_PlayerSpectator ~= nil
+        and g_PlayerSpectator[buttonData.PlayerIndex] == true
+        and buttonIndex ~= 5 then
+        return
+    end
     if type(buttonData.OnClick) == "function" then
         buttonData:OnClick()
     else
@@ -295,4 +301,233 @@ end
 
 function _ALERT(msg)
     exAddTextToPublicBoard(msg, 10)
+end
+
+-- ===== 投降 / 观战（按钮 6 的两级弹窗）=====
+g_SurrenderMenuDialogIdBase = 220
+g_SurrenderSpectateDialogIdBase = 230
+g_HextechPanelRound3Ready = g_HextechPanelRound3Ready or false
+
+function g_RestoreSurrenderButton(playerIndex)
+    local button = ButtonManager:GetButton("Player_" .. playerIndex, 6)
+    if button ~= nil then
+        button._usedCount = 0
+        button._cooldownCount = 0
+        button.IsEnabled = true
+        button:FormatText()
+        ButtonManager:SetButton(button)
+    end
+end
+
+function g_SetSurrenderButtonToSpectateMode(playerIndex)
+    local button = ButtonManager:GetButton("Player_" .. playerIndex, 6)
+    if button ~= nil then
+        button.Title = Localization.get("button.spectate.title")
+        button.Description = Localization.get("button.spectate.description")
+        if button.SharedCooldownId ~= nil then
+            ButtonManager:_removeSharedCooldown(button)
+            button.SharedCooldownId = nil
+            button.SharedCooldownSeconds = nil
+        end
+        button._usedCount = 0
+        button._cooldownCount = 0
+        button.IsEnabled = true
+        button:FormatText()
+        ButtonManager:SetButton(button)
+    end
+end
+
+function g_GetSurrenderSpectateBeneficiary(playerIndex)
+    if g_SeatToSide == nil or g_SideSeatsOf == nil then
+        return nil
+    end
+    local side = g_SeatToSide(playerIndex)
+    if side == nil then
+        return nil
+    end
+    local seats = g_SideSeatsOf(side)
+    if seats == nil then
+        return nil
+    end
+    local candidates = {}
+    for i = 1, 4, 1 do
+        local seat = seats[i]
+        if seat ~= nil and seat ~= playerIndex
+            and P ~= nil and P[seat] ~= nil and ObjectIsAlive(P[seat])
+            and (g_PowerSlotVacated == nil or g_PowerSlotVacated[seat] ~= 1)
+            and (g_PlayerSpectator == nil or g_PlayerSpectator[seat] ~= true)
+            and (g_AutoSurrender == nil or g_AutoSurrender.PlayerNowDied == nil
+                or g_AutoSurrender.PlayerNowDied[seat] ~= 1) then
+            tinsert(candidates, seat)
+        end
+    end
+    if getn(candidates) == 0 then
+        return nil
+    end
+    local pick = floor(GetRandomNumber() * getn(candidates)) + 1
+    if pick > getn(candidates) then
+        pick = getn(candidates)
+    end
+    return candidates[pick]
+end
+
+function g_OpenSurrenderSpectateMenu(playerIndex)
+    if g_PlayerSpectator ~= nil and g_PlayerSpectator[playerIndex] == true then
+        return false
+    end
+    if g_SurrenderUsed ~= nil and g_SurrenderUsed[playerIndex] == true then
+        -- 投降次数已用完：按钮仍可点，但只能进入观战确认。
+        g_SetSurrenderButtonToSpectateMode(playerIndex)
+        return g_ShowSurrenderSpectateConfirm(playerIndex)
+    end
+    local playerName = "Player_" .. playerIndex
+    exHideCustomBtnChoiceDialogForPlayer(playerName)
+    exHideLongTextDialogForPlayer(playerName)
+    exShowLongTextDialogForPlayer(playerName,
+        g_SurrenderMenuDialogIdBase + playerIndex,
+        Localization.get("surrender.menu_text"),
+        Localization.get("surrender.choice.surrender"),
+        Localization.get("surrender.choice.spectate"), "")
+    return true
+end
+
+function g_ShowSurrenderSpectateConfirm(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    if g_GetSurrenderSpectateBeneficiary(playerIndex) == nil then
+        exHideLongTextDialogForPlayer(playerName)
+        exHideCustomBtnChoiceDialogForPlayer(playerName)
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("surrender.spectate.no_teammate"), 8)
+        g_RestoreSurrenderButton(playerIndex)
+        return false
+    end
+    exHideLongTextDialogForPlayer(playerName)
+    exShowLongTextDialogForPlayer(playerName,
+        g_SurrenderSpectateDialogIdBase + playerIndex,
+        Localization.get("surrender.spectate_text"),
+        Localization.get("surrender.choice.spectate"),
+        Localization.get("surrender.choice.cancel"), "")
+    return true
+end
+
+function g_CancelSurrenderSpectateDialog(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    exHideLongTextDialogForPlayer(playerName)
+    exHideCustomBtnChoiceDialogForPlayer(playerName)
+    g_RestoreSurrenderButton(playerIndex)
+end
+
+function g_EnsureHextechPanelButtonForPlayer(playerIndex)
+    if (tonumber(exCounterGetByName("lvc")) or 0) < 3 then
+        return
+    end
+    local playerName = "Player_" .. playerIndex
+    local button = ButtonManager:GetButton(playerName, 5)
+    if button == nil and CenterTopBtnFunc_CreateHextechPanelButton ~= nil then
+        button = CenterTopBtnFunc_CreateHextechPanelButton(playerIndex)
+    end
+    if button ~= nil then
+        button.IsEnabled = true
+        button:FormatText()
+        ButtonManager:SetButton(button)
+    end
+end
+
+function g_EnsureHextechPanelButtonFromRound3()
+    local round = tonumber(exCounterGetByName("lvc")) or 0
+    if round < 3 or g_HextechPanelRound3Ready == true then
+        return
+    end
+    g_HextechPanelRound3Ready = true
+    for playerIndex = 1, 8, 1 do
+        g_EnsureHextechPanelButtonForPlayer(playerIndex)
+    end
+end
+
+function g_DisableButtonsForSpectatingPlayer(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    for buttonIndex = 1, 8, 1 do
+        if buttonIndex ~= 5 then
+            local button = ButtonManager:GetButton(playerName, buttonIndex)
+            if button ~= nil then
+                button.IsEnabled = false
+                button:FormatText()
+                ButtonManager:SetButton(button)
+            end
+        end
+    end
+    if BOMBID ~= nil and BOMBID[playerIndex] ~= nil
+        and exObjectDeleteBtnAtTop ~= nil then
+        exObjectDeleteBtnAtTop(BOMBID[playerIndex])
+    end
+    g_EnsureHextechPanelButtonForPlayer(playerIndex)
+end
+
+function g_SurrenderSpectateConfirm(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    exHideLongTextDialogForPlayer(playerName)
+    exHideCustomBtnChoiceDialogForPlayer(playerName)
+    local beneficiaryIndex = g_GetSurrenderSpectateBeneficiary(playerIndex)
+    if beneficiaryIndex == nil then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("surrender.spectate.no_teammate"), 8)
+        g_RestoreSurrenderButton(playerIndex)
+        return false
+    end
+    if HextechRune ~= nil and HextechRune.SetSelectionPageVisible ~= nil then
+        HextechRune:SetSelectionPageVisible(playerIndex, false)
+    end
+    if g_ForgeClearCards ~= nil then
+        g_ForgeClearCards(playerIndex)
+    end
+    if g_ForgeQueue ~= nil then
+        g_ForgeQueue[playerIndex] = nil
+    end
+    local ok = false
+    if TransferPlayerStateForSpectate ~= nil then
+        ok = TransferPlayerStateForSpectate(playerIndex, beneficiaryIndex)
+    end
+    if not ok then
+        g_RestoreSurrenderButton(playerIndex)
+        return false
+    end
+    if HextechRune ~= nil and HextechRune.HideSelectionHint ~= nil then
+        HextechRune:HideSelectionHint(playerIndex)
+    end
+    g_DisableButtonsForSpectatingPlayer(playerIndex)
+    return true
+end
+
+function g_HandleSurrenderSpectateDialogEvent(playerName, btnIndex, dialogId)
+    if g_PlayerNameToIndex == nil then
+        return false
+    end
+    local playerIndex = g_PlayerNameToIndex[playerName]
+    if playerIndex == nil then
+        return false
+    end
+    if dialogId == g_SurrenderMenuDialogIdBase + playerIndex then
+        if btnIndex == 1 then
+            exHideLongTextDialogForPlayer(playerName)
+            exHideCustomBtnChoiceDialogForPlayer(playerName)
+            if g_SurrenderUsed == nil then
+                g_SurrenderUsed = {}
+            end
+            g_SurrenderUsed[playerIndex] = true
+            g_SetSurrenderButtonToSpectateMode(playerIndex)
+            RequestSurrender(playerIndex, false)
+        elseif btnIndex == 2 then
+            g_ShowSurrenderSpectateConfirm(playerIndex)
+        end
+        return true
+    end
+    if dialogId == g_SurrenderSpectateDialogIdBase + playerIndex then
+        if btnIndex == 1 then
+            g_SurrenderSpectateConfirm(playerIndex)
+        elseif btnIndex == 2 then
+            g_CancelSurrenderSpectateDialog(playerIndex)
+        end
+        return true
+    end
+    return false
 end

@@ -1858,7 +1858,7 @@ function HextechRune:SetPlayerProductionEnabled(playerIndex, enabled)
     elseif PureDrawSetPlayerBuildability ~= nil then
         PureDrawSetPlayerBuildability(playerIndex, true)
     end
-    -- 非抽卡模式下池子统一 enable 也会按 LockPlayerProduction / IsYaoguang 复算；
+    -- 池子统一 enable 会按 LockPlayerProduction（仅死亡+抽卡）/ IsYaoguang 复算；
     -- 这两类仍按各自额度逻辑单独复算，确保窗口结束后恢复（含同步 FLAGENYAOGUANG）。
     self:RestoreIndependentBuildGates(playerIndex)
     -- 摩托与磁爆快艇：地编一次性禁造、只在该解锁的那回合打开（见 UNITCOUNTERINI_0.lua）。

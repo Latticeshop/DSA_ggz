@@ -328,6 +328,9 @@ end
 -- 首次真正释放前持续校验：解锁那一帧的引擎状态可能又被原生冷却刷新。
 -- 倒计时还没归零就重施 MakeReady；已经归零只补 Available，不再碰 CD。
 function g_SatelliteSweepRepairFirstCast(playerIndex)
+    if IsPlayerSpectating ~= nil and IsPlayerSpectating(playerIndex) then
+        return
+    end
     local spellbookId = g_PlayerSpellBookId
         and g_PlayerSpellBookId[playerIndex] or 0
     local countdown = nil
@@ -404,9 +407,18 @@ PlayerToComputer = {
 }
 
 function onPlayerGetTechEvent(playerName, techInstanceId)
+    local i = PlayerIndex[playerName]
+    if IsPlayerSpectating ~= nil and IsPlayerSpectating(i) then
+        if g_DisableSpectatorSpecialPowers ~= nil then
+            g_DisableSpectatorSpecialPowers(i)
+            if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
+                SchedulerModule.delay_call(g_DisableSpectatorSpecialPowers, 2, { i })
+            end
+        end
+        return
+    end
     local sideName = PlayerSideName[playerName];
     local previous = SetWorldBuilderThisPlayer(1)
-    local i = PlayerIndex[playerName];
     local computerPlayer = PlayerToComputer[playerName]
     if techInstanceId == Airpower then
         ExecuteAction("GIVE_PLAYER_UPGRADE", computerPlayer, "Upgrade_AlliedAirPower")
@@ -581,6 +593,9 @@ function onPlayerUpgradeCompleteEvent(playerName, upgradeInstanceId, objectId)
         return
     end
     local playerIndex = PlayerIndex[playerName];
+    if IsPlayerSpectating ~= nil and IsPlayerSpectating(playerIndex) then
+        return
+    end
 
     local factionName = PlayerSideName[playerName]
     local targetPlayer = PlayerToComputer[playerName]

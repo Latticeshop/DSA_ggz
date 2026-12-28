@@ -1072,7 +1072,8 @@ function HextechRune:ShowRuneEvent(round)
         local previous = SetWorldBuilderThisPlayer(1)
         local structures, structureCount = CopyPlayerRegisteredObjectSet(playerName, "STRUCTURES")
         SetWorldBuilderThisPlayer(previous)
-        if structureCount > 0 then
+        if structureCount > 0
+            and (g_PlayerSpectator == nil or g_PlayerSpectator[ownerIndex] ~= true) then
             if self:IsHumanPlayer(ownerIndex) then
                 self:EnqueueRuneEvent(ownerIndex, rarity, round, slotIndex)
                 hasHumanEvent = true

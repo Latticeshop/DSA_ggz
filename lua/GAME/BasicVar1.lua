@@ -88,7 +88,8 @@ function g_RefreshT4Stars()
     end
     local counts = { [7] = 0, [8] = 0 }
     for seat = 1, 8, 1 do
-        if g_PowerSlotVacated == nil or g_PowerSlotVacated[seat] ~= 1 then
+        if (g_PlayerSpectator == nil or g_PlayerSpectator[seat] ~= true)
+            and (g_PowerSlotVacated == nil or g_PowerSlotVacated[seat] ~= 1) then
             local side = g_SeatToSide(seat)
             if side ~= nil then
                 local countsThisSeat = false
