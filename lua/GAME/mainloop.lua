@@ -23,9 +23,9 @@ function mainloop()
     if g_EnsureHextechPanelButtonFromRound3 ~= nil then
         g_EnsureHextechPanelButtonFromRound3()
     end
-    -- 协议点无法从引擎移除，但观战者必须周期性失去全部协议/特殊技能。
-    if g_TickSpectatorSpecialPowers ~= nil then
-        g_TickSpectatorSpecialPowers()
+    -- 只周期性锁住观战者的协议树按钮，不碰特殊能力/超武。
+    if g_TickSpectatorProtocolLocks ~= nil then
+        g_TickSpectatorProtocolLocks()
     end
     -- 未来已到：基础科技变化后把「基础 + 持有份数」追到真实建造许可
     if HextechRune ~= nil and HextechRune.TickFutureTechSync ~= nil then

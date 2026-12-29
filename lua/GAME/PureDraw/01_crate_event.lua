@@ -86,14 +86,5 @@ function TryEnableLuckyCrateIfAllowed()
         end
     end
     EnableLuckyCrateImplementation(g_LuckyCrateMode)
-    for i = 1, 8, 1 do
-        if g_PlayerSpectator ~= nil and g_PlayerSpectator[i] == true then
-            local playerName = "Player_" .. i
-            ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
-                "SpecialPower_LuckyUnitCrate", "Disabled")
-            ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
-                "SpecialPower_LuckyUnitCrateX10", "Disabled")
-        end
-    end
     SetWorldBuilderThisPlayer(previous)
 end

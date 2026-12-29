@@ -63,6 +63,12 @@ function ButtonManager.SetButton(self, buttonData)
         if not buttonData.IsEnabled or buttonData.IsEnabled == 0 then
             isButtonEnabled = 0
         end
+        -- 观战者除按钮 5（海克斯面板）外，任何刷新都不能重新点亮按钮。
+        if buttonData.PlayerIndex ~= nil and buttonData.ButtonIndex ~= 5
+            and g_PlayerSpectator ~= nil
+            and g_PlayerSpectator[buttonData.PlayerIndex] == true then
+            isButtonEnabled = 0
+        end
         exCenterTopBtnSetEnableForPlayer(buttonData.PlayerName, buttonData.ButtonIndex, isButtonEnabled)
         if buttonData.IsHighlighted and buttonData.IsHighlighted ~= 0 then
             exCenterTopBtnToggleHighLightForPlayer(buttonData.PlayerName, buttonData.ButtonIndex, 1)
@@ -290,6 +296,14 @@ function CreateButton(buttonData)
             ButtonManager:SetButton(self)
             return
         end
+        if self.ButtonIndex ~= 5 and self.PlayerIndex ~= nil
+            and g_PlayerSpectator ~= nil
+            and g_PlayerSpectator[self.PlayerIndex] == true then
+            self.IsEnabled = false
+            self:FormatText()
+            ButtonManager:SetButton(self)
+            return
+        end
         self.IsEnabled = true
         self:FormatText()
         ButtonManager:SetButton(self)
@@ -495,6 +509,14 @@ function g_SurrenderSpectateConfirm(playerIndex)
         HextechRune:HideSelectionHint(playerIndex)
     end
     g_DisableButtonsForSpectatingPlayer(playerIndex)
+    local sideName = Localization.get("side.devil")
+    if g_IsAngelSeat ~= nil and g_IsAngelSeat(playerIndex) then
+        sideName = Localization.get("side.angel")
+    end
+    local spectateMessage = Localization.get(
+        "surrender.public.spectate", sideName, playerIndex)
+    exAddTextToPublicBoard(spectateMessage, 10)
+    exMessageAppendToMessageArea(spectateMessage)
     return true
 end
 

@@ -78,14 +78,14 @@ for i = 1, 8 do
 end
 
 SchedulerModule.delay_call(function()
-    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", "<All Players>", "SpecialPower_AlliedChronoAccelerate", "Available")
+    -- 超时空物流本身是全局禁用协议；死亡模式也不得重新开放。
+    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", "<All Players>",
+        "SpecialPower_AlliedChronoAccelerate", "Disabled")
     for i = 1, 8, 1 do
         local playerName = "Player_" .. i
         if not EvaluateCondition("PLAYER_HAS_PLAYER_TECH", playerName,"PlayerTech_Allied") then
             exPlayerTechUnlockBaseTechForPlayer(playerName)
             ExecuteAction("UNIT_SPAWN_NAMED_OBJECT_ON_TEAM_AT_NAMED_OBJECT_LOCATION", "alliedAdditionalTech" .. tostring(i), "AlliesAdditionalPlayerTechStructure", playerName.."/team"..playerName, "wan" .. i);
-
         end
     end
 end, 1800)
-

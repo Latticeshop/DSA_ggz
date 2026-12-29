@@ -20,107 +20,6 @@ g_PowerDeathRecheckFrames = 45
 -- 选择观战但没有真正退出的玩家：保留 Px 基地车与身份；实际建筑/单位转走，兵池计数留下。
 g_PlayerSpectator = g_PlayerSpectator or { false, false, false, false, false, false, false, false }
 
--- 协议点游戏仍会给，但观战者不能再使用任何协议/超级武器/单位特殊技能。
-g_SpectatorDisabledSpecialPowers = {
-    "SpecialPowerAirPower",
-    "SpecialPowerAlliedBattleShipSuppressBarrage",
-    "SpecialPowerAlliedFreeTrade",
-    "SpecialPowerAlliedMissileCrisis",
-    "SpecialPowerCelestialArmybreakerAssault",
-    "SpecialPowerCelestialArmybreakerCharge",
-    "SpecialPowerCelestialArmybreakerStab",
-    "SpecialPowerCelestialEMTurretDrop",
-    "SpecialPowerCelestialSatelliteLaserSweep_Lv1",
-    "SpecialPowerCelestialSatelliteLaserSweep_Lv2",
-    "SpecialPowerCelestialSatelliteLaserSweep_Lv3",
-    "SpecialPowerChronoRiftSelectLvl1",
-    "SpecialPowerChronoRiftSelectLvl2",
-    "SpecialPowerChronoRiftSelectLvl3",
-    "SpecialPowerChronoSwapSelect",
-    "SpecialPowerChronoSwapTeleport",
-    "SpecialPowerCrushPuppies",
-    "SpecialPowerCryoSatelliteLvl1",
-    "SpecialPowerCryoSatelliteLvl2",
-    "SpecialPowerCryoSatelliteLvl3",
-    "SpecialPowerEvacuateShipPassengers",
-    "SpecialPowerFinalSquadron_L1",
-    "SpecialPowerFinalSquadron_L2",
-    "SpecialPowerFinalSquadron_L3",
-    "SpecialPowerHighTechnology",
-    "SpecialPowerIronCurtain",
-    "SpecialPowerJapanAdvancedMissilePacks",
-    "SpecialPowerJapanAmbush",
-    "SpecialPowerJapanBalloonAttack_L1",
-    "SpecialPowerJapanBalloonAttack_L2",
-    "SpecialPowerJapanBalloonAttack_L3",
-    "SpecialPowerJapanEmperorsResolve_L1",
-    "SpecialPowerJapanEmperorsResolve_L2",
-    "SpecialPowerJapanEmperorsResolve_L3",
-    "SpecialPowerJapanEnhancedKamikaze",
-    "SpecialPowerJapanKamikazeBonzai",
-    "SpecialPowerJapanNavalPower",
-    "SpecialPowerJapanRoboticAssembly",
-    "SpecialPowerMagneticSatelliteLvl1",
-    "SpecialPowerMagneticSatelliteLvl2",
-    "SpecialPowerMagneticSatelliteLvl3",
-    "SpecialPowerMagneticSingularity",
-    "SpecialPowerNanoSwarmHive",
-    "SpecialPowerOrbitalRefuse_Rank1",
-    "SpecialPowerOrbitalRefuse_Rank2",
-    "SpecialPowerOrbitalRefuse_Rank3",
-    "SpecialPowerPrecisionStrike",
-    "SpecialPowerRheinEntenteParalyzedShooting",
-    "SpecialPowerRheinEntenteSmokeCamouflage",
-    "SpecialPowerSatelliteSweep",
-    "SpecialPowerSovietMassProduction",
-    "SpecialPowerSovietTeslaImpact",
-    "SpecialPowerTerrorDroneEggs",
-    "SpecialPowerTimeBombLvl1",
-    "SpecialPowerTimeBombLvl2",
-    "SpecialPowerTimeBombLvl3",
-    "SpecialPowerWinterArmyAssaultAttack",
-    "SpecialPowerWinterArmyFlamestrike",
-    "SpecialPower_ABAToggleHeavyRocket",
-    "SpecialPower_ActivateFire",
-    "SpecialPower_AlliedChronoAccelerate",
-    "SpecialPower_AlliedFutureTankLaserWeapon",
-    "SpecialPower_CUBomberSwitchWeapon",
-    "SpecialPower_CelestialAVVT4ResistDebuff",
-    "SpecialPower_CelestialCenturionUpgrade",
-    "SpecialPower_CelestialEngineerRepairDrone_A",
-    "SpecialPower_CelestialOrbitalStrike",
-    "SpecialPower_CelestialOrbitalStrike0cd",
-    "SpecialPower_CelestialPantaOrbitalStrike",
-    "SpecialPower_CelestialPowerSealOff",
-    "SpecialPower_CelestialQuantumBreak",
-    "SpecialPower_CelestialQuantumBreak/Link",
-    "SpecialPower_CelestialQuantumLink",
-    "SpecialPower_CelestialSpaceReinforce",
-    "SpecialPower_Celestial_EMSuppressField_Lv1",
-    "SpecialPower_Celestial_EMSuppressField_Lv2",
-    "SpecialPower_Celestial_EMSuppressField_Lv3",
-    "SpecialPower_Celestial_ElectromagneticGun",
-    "SpecialPower_CelestiallightningTroopUpgrade_Lv1",
-    "SpecialPower_CelestiallightningTroopUpgrade_Lv2",
-    "SpecialPower_CelestiallightningTroopUpgrade_Lv3",
-    "SpecialPower_DesolatorBomb_Level1",
-    "SpecialPower_DesolatorBomb_Level2",
-    "SpecialPower_DesolatorBomb_Level3",
-    "SpecialPower_IrradiateTarget",
-    "SpecialPower_JANSTier3CombatMode",
-    "SpecialPower_JapanNanoMaintainHive",
-    "SpecialPower_LuckyUnitCrate",
-    "SpecialPower_LuckyUnitCrateX10",
-    "SpecialPower_PointDefenseDrones",
-    "SpecialPower_ProductionKickbacks",
-    "SpecialPower_SUAttackerSwitchWeapon",
-    "SpecialPower_SovietTeslaAirAssault",
-    "SpecialPower_ToggleAimLaser",
-    "SpecialPower_ToggleSiegeArtillery",
-    "SpecialPower_ToggleTargetPainter",
-    "SpecialPower_TriggerMechaXMissileStrike",
-}
-
 YAOGUANG_LIMIT = 3
 FLAGENYAOGUANG = { 1, 1, 1, 1, 1, 1, 1, 1 }
 g_PlayerProducedYaoguangCount = g_PlayerProducedYaoguangCount or { 0, 0, 0, 0, 0, 0, 0, 0 }
@@ -1036,30 +935,19 @@ function IsPlayerSpectating(playerIndex)
     return g_PlayerSpectator[playerIndex] == true
 end
 
-function g_DisableSpectatorSpecialPowers(playerIndex)
-    if g_SpectatorDisabledSpecialPowers == nil then
-        return
-    end
-    local playerName = "Player_" .. playerIndex
-    for i = 1, getn(g_SpectatorDisabledSpecialPowers), 1 do
-        ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", playerName,
-            g_SpectatorDisabledSpecialPowers[i], "Disabled")
-    end
-end
-
-g_SpectatorSpecialPowerNextFrame = g_SpectatorSpecialPowerNextFrame or 0
-function g_TickSpectatorSpecialPowers()
+g_SpectatorProtocolLockNextFrame = g_SpectatorProtocolLockNextFrame or 0
+function g_TickSpectatorProtocolLocks()
     local frame = GetFrame()
-    if frame < g_SpectatorSpecialPowerNextFrame then
+    if frame < g_SpectatorProtocolLockNextFrame then
         return
     end
-    g_SpectatorSpecialPowerNextFrame = frame + 15
+    g_SpectatorProtocolLockNextFrame = frame + 15
     if g_PlayerSpectator == nil then
         return
     end
     for playerIndex = 1, 8, 1 do
         if g_PlayerSpectator[playerIndex] == true then
-            g_DisableSpectatorSpecialPowers(playerIndex)
+            g_LockSpectatorProtocolButtons(playerIndex)
         end
     end
 end
@@ -1172,12 +1060,8 @@ function TransferPlayerStateForSpectate(fromIndex, toIndex)
     end
     ExecuteAction("PLAYER_DISABLE_BASE_CONSTRUCTION", fromName)
     ExecuteAction("PLAYER_DISABLE_UNIT_CONSTRUCTION", fromName)
-    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", fromName,
-        "SpecialPower_LuckyUnitCrate", "Disabled")
-    ExecuteAction("PLAYER_SPECIAL_POWER_AVAILABILITY", fromName,
-        "SpecialPower_LuckyUnitCrateX10", "Disabled")
     ObjectSetObjectStatus(P[fromIndex], "UNSELECTABLE")
-    g_DisableSpectatorSpecialPowers(fromIndex)
+    g_LockSpectatorProtocolButtons(fromIndex)
     return true
 end
 

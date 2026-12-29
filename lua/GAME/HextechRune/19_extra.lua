@@ -142,6 +142,46 @@ function HextechRune:RandomIndex(count)
     return index
 end
 
+-- 退出继承时已经展开的候选页：按原候选直接恢复，不重新筛池，
+-- 也不再触发准备背包/来个好伙计等展开瞬间的效果。
+function HextechRune:ShowStoredRuneOptionsForPlayer(playerIndex, event)
+    local options = event.Options
+    if options == nil or getn(options) < 1 then
+        return false
+    end
+    local slotIndex = event.Slot or playerIndex
+    self.CurrentGrantSlot[playerIndex] = slotIndex
+    self.PlayerOptionSlot[playerIndex] = slotIndex
+    self.PlayerOptionRarity[playerIndex] = event.Rarity
+    self.PlayerOptions[playerIndex] = options
+    self.PlayerOptionCount[playerIndex] = getn(options)
+    -- 重随状态随这一页一起继承，不重置成新的一页。
+    self.PlayerRerollUsed[playerIndex] = event.RerollUsed
+    self.PlayerRerollUsedOptions[playerIndex] = event.RerollUsedOptions
+    self.PlayerRerollHistory[playerIndex] = event.RerollHistory
+    -- 顺手的事仍按“下一次选择”计数；此时和普通展开页一样只挂上机会，点击才扣。
+    if (self.PendingExtraRunePick[playerIndex] or 0) > 0 and getn(options) >= 2 then
+        self.PlayerExtraPickRemaining[playerIndex] = 1
+        exAddTextToPublicBoard(Localization.get("hextech.easy_does_it.broadcast",
+            playerIndex), 10)
+    else
+        self.PlayerExtraPickRemaining[playerIndex] = nil
+    end
+    for i = 1, getn(options), 1 do
+        local rune = options[i]
+        local cardRarity = rune.Rarity or event.Rarity
+        self:CreateOptionBox(playerIndex, i, cardRarity,
+            self.RarityFrameImageIds[cardRarity], rune)
+        self:CreateRerollButton(playerIndex, i)
+    end
+    self.PlayerSelectionVisible[playerIndex] = true
+    self:HideSelectionHint(playerIndex)
+    if CenterTopBtnFunc_BlinkHextechPanelButton ~= nil then
+        CenterTopBtnFunc_BlinkHextechPanelButton(playerIndex)
+    end
+    return true
+end
+
 -- 本槽位已经收到过几次正式符文选择（0 起算）。潘多拉魔盒这类「只在前几次出现」的符文用它筛池。
 function HextechRune:GetGrantSlotFormalSelectionCount(playerIndex)
     local slotIndex = self.CurrentGrantSlot[playerIndex] or playerIndex
@@ -1663,14 +1703,4 @@ function BomberPrioritySiegeMICROCONTROL()
             g_FilterBomberPrioritySiegeVehicle)
         AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, playindex)
     end
-end
-
--- 开发测试用：按 Id 直接取符文池里的原始模板，绕过筛池。
-function HextechRune:FindRuneById(runeId)
-    for i = 1, getn(self.RunePool), 1 do
-        if self.RunePool[i].Id == runeId then
-            return self.RunePool[i]
-        end
-    end
-    return nil
 end

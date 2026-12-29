@@ -406,6 +406,7 @@ Localization._text_sources = {
     ["surrender.spectate.no_teammate"] = { zh = "没有可继承的队友，无法观战", en = "No teammate is available to inherit; cannot spectate." },
     ["surrender.public.start"] = { zh = "%s$p%dName发起了投降", en = "%s $p%dName initiated surrender" },
     ["surrender.public.auto"] = { zh = "%s$p%dName选择投降", en = "%s $p%dName chose surrender" },
+    ["surrender.public.spectate"] = { zh = "%s$p%dName选择进入观战，已退出游戏", en = "%s $p%dName chose to spectate and left the game" },
 
     -- === 颜色 ===
     ["color.black"] = { zh = "黑色", en = "Black" },

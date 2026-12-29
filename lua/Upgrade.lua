@@ -346,6 +346,129 @@ function g_SatelliteSweepRepairFirstCast(playerIndex)
     end
 end
 
+-- 只锁观战者自己的协议树按钮；不碰 PLAYER_SPECIAL_POWER_AVAILABILITY，
+-- 避免误伤正常玩家的协议技能和超武。
+g_SpectatorLockedProtocols = {
+    "PlayerTech_Allied_AirPower",
+    "PlayerTech_Allied_ChronoRift_Rank1",
+    "PlayerTech_Allied_ChronoRift_Rank2",
+    "PlayerTech_Allied_ChronoRift_Rank3",
+    "PlayerTech_Allied_ChronoSwap",
+    "PlayerTech_Allied_CryoSatellite_Rank1",
+    "PlayerTech_Allied_CryoSatellite_Rank2",
+    "PlayerTech_Allied_CryoSatellite_Rank3",
+    "PlayerTech_Allied_HighTechnology",
+    "PlayerTech_Allied_PrecisionStrike",
+    "PlayerTech_Allied_SatelliteSweep",
+    "PlayerTech_Allied_TimeBomb_Rank1",
+    "PlayerTech_Allied_TimeBomb_Rank2",
+    "PlayerTech_Allied_TimeBomb_Rank3",
+    "PlayerTech_Celestial_ElectromagneticGun",
+    "PlayerTech_Celestial_PowerSealOff",
+    "PlayerTech_Celestial_QuantumLink",
+    "PlayerTech_Generic_LuckyUnitCrate",
+    "PlayerTech_Generic_LuckyUnitCrateX10",
+    "PlayerTech_Generic_Rank_1",
+    "PlayerTech_Generic_Rank_10",
+    "PlayerTech_Generic_Rank_2",
+    "PlayerTech_Generic_Rank_3",
+    "PlayerTech_Generic_Rank_4",
+    "PlayerTech_Generic_Rank_5",
+    "PlayerTech_Generic_Rank_6",
+    "PlayerTech_Generic_Rank_7",
+    "PlayerTech_Generic_Rank_8",
+    "PlayerTech_Generic_Rank_9",
+    "PlayerTech_Japan_AdvancedMissilePacks",
+    "PlayerTech_Japan_Ambush",
+    "PlayerTech_Japan_BalloonAttack_Rank1",
+    "PlayerTech_Japan_BalloonAttack_Rank2",
+    "PlayerTech_Japan_BalloonAttack_Rank3",
+    "PlayerTech_Japan_EmperorsRage_Rank1",
+    "PlayerTech_Japan_EmperorsRage_Rank2",
+    "PlayerTech_Japan_EmperorsRage_Rank3",
+    "PlayerTech_Japan_EnhancedKamikaze",
+    "PlayerTech_Japan_FinalSquadron_Rank1",
+    "PlayerTech_Japan_FinalSquadron_Rank2",
+    "PlayerTech_Japan_FinalSquadron_Rank3",
+    "PlayerTech_Japan_NavalPower",
+    "PlayerTech_Japan_PointDefenseDrones",
+    "PlayerTech_ProductionBonus_Allies",
+    "PlayerTech_ProductionBonus_Japan",
+    "PlayerTech_ProductionBonus_Soviet",
+    "PlayerTech_Soviet_CrushPuppies",
+    "PlayerTech_Soviet_DesolatorBomb_Rank1",
+    "PlayerTech_Soviet_DesolatorBomb_Rank2",
+    "PlayerTech_Soviet_DesolatorBomb_Rank3",
+    "PlayerTech_Soviet_IrradiateTarget",
+    "PlayerTech_Soviet_MagneticSatellite_Rank_1",
+    "PlayerTech_Soviet_MagneticSatellite_Rank_2",
+    "PlayerTech_Soviet_MagneticSatellite_Rank_3",
+    "PlayerTech_Soviet_MagneticSingularity",
+    "PlayerTech_Soviet_OrbitalRefuse_Rank1",
+    "PlayerTech_Soviet_OrbitalRefuse_Rank2",
+    "PlayerTech_Soviet_OrbitalRefuse_Rank3",
+    "PlayerTech_Soviet_ProductionKickbacks",
+    "PlayerTech_Soviet_TerrorDroneEggs",
+    "Purchase_PlayerTech_Allied_AirPower",
+    "Purchase_PlayerTech_Allied_ChronoRift_Rank1",
+    "Purchase_PlayerTech_Allied_ChronoRift_Rank2",
+    "Purchase_PlayerTech_Allied_ChronoRift_Rank3",
+    "Purchase_PlayerTech_Allied_ChronoSwap",
+    "Purchase_PlayerTech_Allied_CryoSatellite_Rank1",
+    "Purchase_PlayerTech_Allied_CryoSatellite_Rank2",
+    "Purchase_PlayerTech_Allied_CryoSatellite_Rank3",
+    "Purchase_PlayerTech_Allied_HighTechnology",
+    "Purchase_PlayerTech_Allied_PrecisionStrike",
+    "Purchase_PlayerTech_Allied_SatelliteSweep",
+    "Purchase_PlayerTech_Allied_TimeBomb_Rank1",
+    "Purchase_PlayerTech_Allied_TimeBomb_Rank2",
+    "Purchase_PlayerTech_Allied_TimeBomb_Rank3",
+    "Purchase_PlayerTech_Celestial_PowerSealOff",
+    "Purchase_PlayerTech_Celestial_QuantumLink",
+    "Purchase_PlayerTech_Japan_AdvancedMissilePacks",
+    "Purchase_PlayerTech_Japan_Ambush",
+    "Purchase_PlayerTech_Japan_BalloonAttack_Rank1",
+    "Purchase_PlayerTech_Japan_BalloonAttack_Rank2",
+    "Purchase_PlayerTech_Japan_BalloonAttack_Rank3",
+    "Purchase_PlayerTech_Japan_EmperorsRage_Rank1",
+    "Purchase_PlayerTech_Japan_EmperorsRage_Rank2",
+    "Purchase_PlayerTech_Japan_EmperorsRage_Rank3",
+    "Purchase_PlayerTech_Japan_EnhancedKamikaze",
+    "Purchase_PlayerTech_Japan_FinalSquadron_Rank1",
+    "Purchase_PlayerTech_Japan_FinalSquadron_Rank2",
+    "Purchase_PlayerTech_Japan_FinalSquadron_Rank3",
+    "Purchase_PlayerTech_Japan_NavalPower",
+    "Purchase_PlayerTech_Japan_PointDefenseDrones",
+    "Purchase_PlayerTech_ProductionBonus_Allies",
+    "Purchase_PlayerTech_ProductionBonus_Japan",
+    "Purchase_PlayerTech_ProductionBonus_Soviet",
+    "Purchase_PlayerTech_Soviet_CrushPuppies",
+    "Purchase_PlayerTech_Soviet_DesolatorBomb_Rank1",
+    "Purchase_PlayerTech_Soviet_DesolatorBomb_Rank2",
+    "Purchase_PlayerTech_Soviet_DesolatorBomb_Rank3",
+    "Purchase_PlayerTech_Soviet_IrradiateTarget",
+    "Purchase_PlayerTech_Soviet_MagneticSatellite_Rank_1",
+    "Purchase_PlayerTech_Soviet_MagneticSatellite_Rank_2",
+    "Purchase_PlayerTech_Soviet_MagneticSatellite_Rank_3",
+    "Purchase_PlayerTech_Soviet_MagneticSingularity",
+    "Purchase_PlayerTech_Soviet_OrbitalRefuse_Rank1",
+    "Purchase_PlayerTech_Soviet_OrbitalRefuse_Rank2",
+    "Purchase_PlayerTech_Soviet_OrbitalRefuse_Rank3",
+    "Purchase_PlayerTech_Soviet_ProductionKickbacks",
+    "Purchase_PlayerTech_Soviet_TerrorDroneEggs",
+}
+
+function g_LockSpectatorProtocolButtons(playerIndex)
+    if g_SpectatorLockedProtocols == nil or playerIndex == nil then
+        return
+    end
+    local playerName = "Player_" .. playerIndex
+    for i = 1, getn(g_SpectatorLockedProtocols), 1 do
+        ExecuteAction("PLAYER_LOCK_PLAYER_TECH", playerName,
+            g_SpectatorLockedProtocols[i], 1)
+    end
+end
+
 -- 帝国全体坦克护盾技能（第三个按钮）的解锁标志，由天皇协议3级置位。
 g_JapanShieldGet = g_JapanShieldGet or {}
 -- 机械化组装：每回合开始给自己发一笔资金，判定用既有的 g_ProductionBonus_JapanGet（同一条协议的持有标志）。
@@ -409,10 +532,10 @@ PlayerToComputer = {
 function onPlayerGetTechEvent(playerName, techInstanceId)
     local i = PlayerIndex[playerName]
     if IsPlayerSpectating ~= nil and IsPlayerSpectating(i) then
-        if g_DisableSpectatorSpecialPowers ~= nil then
-            g_DisableSpectatorSpecialPowers(i)
+        if g_LockSpectatorProtocolButtons ~= nil then
+            g_LockSpectatorProtocolButtons(i)
             if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
-                SchedulerModule.delay_call(g_DisableSpectatorSpecialPowers, 2, { i })
+                SchedulerModule.delay_call(g_LockSpectatorProtocolButtons, 2, { i })
             end
         end
         return
