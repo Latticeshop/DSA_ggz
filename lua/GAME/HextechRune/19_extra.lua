@@ -234,11 +234,14 @@ function HextechRune:BuildFilteredPool(playerIndex, rarity)
             -- 通用兵种约束：只对某个兵种有效的符文（含 grant_* 直接生成单位的），该兵种被禁
             -- 时就不入池 —— 赠送路径不过出兵函数，漏声明会绕过整套禁用判定（见 §4.5.1）。
             and (rune.RequiresType == nil or BanModeIsTypeEnabled(rune.RequiresType) == 1)
-            -- 「多兵种任一可用即可」的符文（例如鸡汤来咯按引擎载具标签生效）：
-            -- 列出的兵种全被禁才不入池。
+            -- 「多兵种任一可用即可」的符文（例如鸡汤来咯按引擎载具标签生效）：列出的兵种全被禁才不入池。
             and (rune.RequiresAnyType == nil
                 or BanModeTypesAllBanned == nil
                 or BanModeTypesAllBanned(rune.RequiresAnyType) ~= 1)
+            -- 与技能组按钮联动的符文（如「终极刷新」）：本场禁用技能组时不入池，免得发到空牌。
+            and (not rune.RequiresSkillGroup
+                or g_PreselectedSkillIndices == nil
+                or g_PreselectedSkillIndices.IsDisabled ~= true)
             -- 元神互锁要从可用兵种里随机抽两个配成同步组，凑不出两个时整张不发
             -- （禁用页最多同时禁 3 项，禁到 3 项就只剩一个兵种，这张牌等于空牌）。
             and (not rune.RequireTwoUnitTypes
@@ -944,6 +947,11 @@ end
 -- 虎啸六合：每回合按符文持有者 UNITLIST 里的白虎数量，给该阵营总计 F 次数。
 HextechRune.WhiteTigerRuneId = "gold_white_tiger_roar"
 HextechRune.WhiteTigerRemainingUses = HextechRune.WhiteTigerRemainingUses or {}
+HextechRune.WhiteTigerAutoUnits = HextechRune.WhiteTigerAutoUnits or {}
+HextechRune.WhiteTigerAutoPending = HextechRune.WhiteTigerAutoPending or {}
+HextechRune.WhiteTigerAutoBlockedUntil = HextechRune.WhiteTigerAutoBlockedUntil or {}
+HextechRune.WhiteTigerAutoTickerStarted = HextechRune.WhiteTigerAutoTickerStarted or {}
+g_WhiteTigerAutoCastTimeoutFrames = 30
 
 function HextechRune:RefreshWhiteTigerRuneUses(sideIndex)
     if self.WhiteTigerRemainingUses == nil then
@@ -968,6 +976,8 @@ function HextechRune:RefreshWhiteTigerRuneUses(sideIndex)
         end
     end
     self.WhiteTigerRemainingUses[sideIndex] = uses
+    -- 新一轮清掉上一轮未确认的释放尝试，避免跨回合误扣或误等。
+    self.WhiteTigerAutoPending[sideIndex] = nil
     return uses
 end
 
@@ -981,29 +991,115 @@ function TrackWhiteTigerAutoQuantumBreak(id, unitReferenceName, commandName,
     if ObjectPlayerScriptName(unit) == "PlyrCreeps" then
         sideIndex = 8
     end
+    local list = HextechRune.WhiteTigerAutoUnits[sideIndex]
+    if list == nil then
+        list = {}
+        HextechRune.WhiteTigerAutoUnits[sideIndex] = list
+    end
+    local found = false
+    for i = 1, getn(list), 1 do
+        if list[i].Id == id then
+            found = true
+            break
+        end
+    end
+    if not found then
+        tinsert(list, {
+            Id = id,
+            Ref = unitReferenceName,
+            Command = commandName,
+            Power = powerName,
+            Waypoint = waypointName,
+        })
+    end
+    if HextechRune.WhiteTigerAutoTickerStarted[sideIndex] ~= true then
+        HextechRune.WhiteTigerAutoTickerStarted[sideIndex] = true
+        SchedulerModule.delay_call(TickWhiteTigerAutoQuantumBreak,
+            g_AutoAbilityTargetCheckInterval, { sideIndex })
+    end
+end
+
+-- 只监控是否真正释放：释放成功（技能进入冷却）才扣 1 次；超时未释放不扣次数，
+-- 拉黑该白虎一小段时间并转去找其它可用白虎。不清除引擎单位冷却。
+function TickWhiteTigerAutoQuantumBreak(sideIndex)
+    local list = HextechRune.WhiteTigerAutoUnits[sideIndex]
+    if list == nil then
+        list = {}
+        HextechRune.WhiteTigerAutoUnits[sideIndex] = list
+    end
+    local alive = {}
+    for i = 1, getn(list), 1 do
+        if ObjectIsAlive(list[i].Id) then
+            tinsert(alive, list[i])
+        end
+    end
+    HextechRune.WhiteTigerAutoUnits[sideIndex] = alive
+    if getn(alive) < 1 then
+        HextechRune.WhiteTigerAutoTickerStarted[sideIndex] = false
+        return
+    end
     local remaining = 0
     if HextechRune ~= nil and HextechRune.WhiteTigerRemainingUses ~= nil then
         remaining = HextechRune.WhiteTigerRemainingUses[sideIndex] or 0
     end
     if remaining > 0 then
-        local target = ObjectGetTarget(unit)
-        if target ~= nil and ObjectIsAlive(target) then
-            local countdown = 0
-            if exObjectGetSpecialCountDownFrame ~= nil then
-                countdown = exObjectGetSpecialCountDownFrame(id, powerName) or 0
+        local pending = HextechRune.WhiteTigerAutoPending[sideIndex]
+        if pending ~= nil then
+            if not ObjectIsAlive(pending.UnitId) then
+                HextechRune.WhiteTigerAutoPending[sideIndex] = nil
+            else
+                local countdown = 0
+                if exObjectGetSpecialCountDownFrame ~= nil then
+                    countdown = exObjectGetSpecialCountDownFrame(pending.UnitId,
+                        pending.Power) or 0
+                end
+                if countdown > 0 then
+                    -- 确认已释放：只扣 1 次。
+                    HextechRune.WhiteTigerRemainingUses[sideIndex] = remaining - 1
+                    HextechRune.WhiteTigerAutoPending[sideIndex] = nil
+                elseif GetFrame() - pending.StartFrame >= g_WhiteTigerAutoCastTimeoutFrames then
+                    -- 超时仍未释放：不扣次数，改找其它可用白虎。
+                    HextechRune.WhiteTigerAutoBlockedUntil[pending.UnitId] =
+                        GetFrame() + g_WhiteTigerAutoCastTimeoutFrames
+                    HextechRune.WhiteTigerAutoPending[sideIndex] = nil
+                end
             end
-            if countdown <= 0 then
-                local x, y, z = ObjectGetPosition(target)
-                exWaypointSetPos(waypointName, floor(x), floor(y), floor(z))
-                ExecuteAction("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT",
-                    unitReferenceName, commandName, waypointName)
-                HextechRune.WhiteTigerRemainingUses[sideIndex] = remaining - 1
+        else
+            local frame = GetFrame()
+            for i = 1, getn(alive), 1 do
+                local entry = alive[i]
+                local blockedUntil = HextechRune.WhiteTigerAutoBlockedUntil[entry.Id] or 0
+                if blockedUntil <= frame then
+                    local unit = GetObjectById(entry.Id)
+                    if unit ~= nil and ObjectIsAlive(entry.Id) then
+                        local target = ObjectGetTarget(unit)
+                        if target ~= nil and ObjectIsAlive(target) then
+                            local countdown = 0
+                            if exObjectGetSpecialCountDownFrame ~= nil then
+                                countdown = exObjectGetSpecialCountDownFrame(entry.Id,
+                                    entry.Power) or 0
+                            end
+                            if countdown <= 0 then
+                                local x, y, z = ObjectGetPosition(target)
+                                exWaypointSetPos(entry.Waypoint, floor(x), floor(y), floor(z))
+                                ExecuteAction("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT",
+                                    entry.Ref, entry.Command, entry.Waypoint)
+                                HextechRune.WhiteTigerAutoPending[sideIndex] = {
+                                    UnitId = entry.Id,
+                                    Power = entry.Power,
+                                    StartFrame = frame,
+                                }
+                                break
+                            end
+                        end
+                    end
+                end
             end
         end
     end
-    SchedulerModule.delay_call(TrackWhiteTigerAutoQuantumBreak,
+    SchedulerModule.delay_call(TickWhiteTigerAutoQuantumBreak,
         g_AutoAbilityTargetCheckInterval,
-        {id, unitReferenceName, commandName, powerName, waypointName})
+        { sideIndex })
 end
 
 -- 带兵种标题拆成两行；事件卡与缩小后的总览卡都可避免标题越界。
@@ -1214,7 +1310,7 @@ g_BomberPrioritySiegeScanIntervalFrames = 3
 g_BomberPrioritySiegeNextScanFrame = g_BomberPrioritySiegeNextScanFrame or 0
 g_BomberPrioritySiegeTargetByUnitId = g_BomberPrioritySiegeTargetByUnitId or {}
 g_BomberAmmoSlotByUnitId = g_BomberAmmoSlotByUnitId or {}
--- 本侧轰炸机当前的随机分单表 / 是否要重排（机场补弹、目标或机群变化时重排）
+-- 本侧轰炸机当前的按就近分单表 / 是否要重排（机场补弹、目标或机群变化时重排）
 g_BomberAssignmentPlanBySide = g_BomberAssignmentPlanBySide or {}
 g_BomberAssignmentRebuildBySide = g_BomberAssignmentRebuildBySide or {}
 -- 弹药打空的轰炸机：等它补满弹药回来，给同一侧开新一轮分单
@@ -1430,7 +1526,7 @@ function FindNearestBomberFallbackTarget(self, sideIndex)
     return FindNearestTargetFromList(self, list, count)
 end
 
--- target 是这一轮「均分」下来的那个炮车目标；为 nil 表示这一轮没分到（场上没有炮车了）。
+-- target 是这一轮「就近分单」分到的那个优先目标；为 nil 表示这一轮没分到（场上没有优先目标了）。
 function UpdateBomberPrioritySiegeTarget(self, target, sideIndex)
     local selfId = ObjectGetId(self)
     if sideIndex == nil then
@@ -1443,7 +1539,7 @@ function UpdateBomberPrioritySiegeTarget(self, target, sideIndex)
         return
     end
     if g_BomberEmptyByUnitId[selfId] then
-        -- 补弹完成：同一侧这轮重新随机分单（同一批补弹的轰炸机一起参与）。
+        -- 补弹完成：同一侧这轮重新分单（同一批补弹的轰炸机一起参与）。
         g_BomberEmptyByUnitId[selfId] = nil
         g_BomberAssignmentRebuildBySide[sideIndex] = true
     end
@@ -1518,47 +1614,94 @@ function EnsureBomberPriorityTargetChooser(unit)
     ConfigureBomberPriorityTargetChooser(unit)
 end
 
--- 把「本轮参与统分的所有轰炸机」随机、尽量均衡地分给目标：
--- 所有机型混在同一个池子里洗牌（不按兵种拆批）。机数 >= 目标数时每个目标至少一架，
--- 多出来的按轮转叠加，最多差 1（4 架 / 3 目标 → 2 / 1 / 1；20 / 3 → 7 / 7 / 6）；
--- 机数 < 目标数时随机挑若干目标，每个目标一架。Lua 4 没有 %，用 +1 回绕。
-function BomberShuffleIds(ids, count)
-    for i = count, 2, -1 do
-        local j = floor(GetRandomNumber() * i) + 1
-        if j < 1 then
-            j = 1
-        elseif j > i then
-            j = i
-        end
-        local temp = ids[i]
-        ids[i] = ids[j]
-        ids[j] = temp
-    end
-end
-
+-- 把「本轮参与统分的所有轰炸机」按就近原则分给目标：
+-- 所有机型混在同一个池子里。
 function BuildBomberAssignmentPlan(active, activeCount, sieges, siegeCount, sideIndex)
-    local order = {}
+    local bomberIds = {}
+    local distance = {}
     for i = 1, activeCount, 1 do
-        order[i] = ObjectGetId(active[i])
+        bomberIds[i] = ObjectGetId(active[i])
+        distance[i] = {}
     end
-    BomberShuffleIds(order, activeCount)
+    local nearestDistance = {}
+    for j = 1, siegeCount, 1 do
+        local nearest = nil
+        for i = 1, activeCount, 1 do
+            local d = ObjectsDistance2D(active[i], sieges[j])
+            distance[i][j] = d
+            if nearest == nil or d < nearest then
+                nearest = d
+            end
+        end
+        nearestDistance[j] = nearest
+    end
+    -- 目标按「到最近轰炸机的距离」升序；并列保持原顺序，不引入随机。
+    local targetOrder = {}
+    for j = 1, siegeCount, 1 do
+        targetOrder[j] = j
+    end
+    for a = 2, siegeCount, 1 do
+        local j = targetOrder[a]
+        local key = nearestDistance[j]
+        local b = a - 1
+        while b >= 1 and nearestDistance[targetOrder[b]] > key do
+            targetOrder[b + 1] = targetOrder[b]
+            b = b - 1
+        end
+        targetOrder[b + 1] = j
+    end
+    -- 每个目标的名额：不足时只取最前排；充足时均分（最多差 1）。
+    local capacity = {}
+    if activeCount <= siegeCount then
+        for k = 1, activeCount, 1 do
+            capacity[targetOrder[k]] = 1
+        end
+    else
+        local base = floor(activeCount / siegeCount)
+        local extra = activeCount - base * siegeCount
+        for k = 1, siegeCount, 1 do
+            local j = targetOrder[k]
+            if k <= extra then
+                capacity[j] = base + 1
+            else
+                capacity[j] = base
+            end
+        end
+    end
+    -- 每次取全局最短的「未分配机 → 还有名额的目标」配对。
+    local slotByBomberId = {}
+    local assignedCount = {}
+    local bomberUsed = {}
+    for assignIndex = 1, activeCount, 1 do
+        local bestI = nil
+        local bestJ = nil
+        local bestD = nil
+        for i = 1, activeCount, 1 do
+            if not bomberUsed[i] then
+                local row = distance[i]
+                for j = 1, siegeCount, 1 do
+                    local cap = capacity[j]
+                    if cap ~= nil and (assignedCount[j] or 0) < cap then
+                        local d = row[j]
+                        if bestD == nil or d < bestD then
+                            bestI = i
+                            bestJ = j
+                            bestD = d
+                        end
+                    end
+                end
+            end
+        end
+        if bestI == nil then
+            break
+        end
+        bomberUsed[bestI] = true
+        assignedCount[bestJ] = (assignedCount[bestJ] or 0) + 1
+        slotByBomberId[bomberIds[bestI]] = bestJ
+    end
     local targetIds = {}
     for i = 1, siegeCount, 1 do
         targetIds[i] = ObjectGetId(sieges[i])
-    end
-    local slotByBomberId = {}
-    local slot = floor(GetRandomNumber() * siegeCount) + 1
-    if slot < 1 then
-        slot = 1
-    elseif slot > siegeCount then
-        slot = siegeCount
-    end
-    for i = 1, activeCount, 1 do
-        slotByBomberId[order[i]] = slot
-        slot = slot + 1
-        if slot > siegeCount then
-            slot = 1
-        end
     end
     local plan = {
         ActiveCount = activeCount,
@@ -1637,7 +1780,7 @@ function AssignBomberTargets(bombers, bomberCount, sieges, siegeCount, sideIndex
         return
     end
     -- 目标/机群变化或机场补弹（由 UpdateBomberPrioritySiegeTarget 置位）才重排；
-    -- 其余时间沿用上一轮，避免每 3 帧重新洗牌把攻击令抖掉。
+    -- 其余时间沿用上一轮，避免每 3 帧重新分单把攻击令抖掉。
     local plan = g_BomberAssignmentPlanBySide[sideIndex]
     local rebuild = (g_BomberAssignmentRebuildBySide[sideIndex] == true)
         or not BomberAssignmentPlanIsValid(plan, active, activeCount, sieges, siegeCount)
@@ -1676,7 +1819,7 @@ function BomberPrioritySiegeWatchdog()
         else
             local target = GetObjectById(targetId)
             if target == nil or not ObjectIsAlive(target) then
-                -- 目标没了：把下一次全图扫描提前到本拍，重新均分 + 下令都走原来那条路。
+                -- 目标没了：把下一次全图扫描提前到本拍，重新就近分单 + 下令都走原来那条路。
                 g_BomberPrioritySiegeNextScanFrame = 0
                 return
             end

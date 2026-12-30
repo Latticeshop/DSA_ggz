@@ -253,18 +253,18 @@ Localization._text_sources = {
     ["game.start.skill_free_choice"] = { zh = "技能组：由玩家自由选择", en = "Skill set：chosen freely by players" },
     ["game.start.skill_random_symmetric"] = { zh = "技能组：随机（可重复，对称）", en = "Skill set：random (repeatable, symmetric)" },
     ["game.start.skill_random_asymmetric"] = { zh = "技能组：随机（可重复，不对称）", en = "Skill set：random (repeatable, asymmetric)" },
+    ["game.start.skill_disabled"] = { zh = "技能组：本场游戏禁用", en = "Skill set：disabled this game" },
 
     -- === 按钮文案 ===
     ["button.choose_skill.title"] = { zh = "请选择你的技能组", en = "Choose your skill set" },
     ["button.choose_skill.description"] = { zh = "选择后可获得两个强力技能，请尽快选择", en = "You will gain two powerful skills after choosing. Please choose soon." },
     ["button.market.title"] = { zh = "交易市场", en = "Trading Market" },
     ["button.market.description"] = { zh = "购买理财项目或者定向转移资金", en = "Buy investment (earn money if round win), buy towers or transfer funds to a teammate" },
-    ["button.surrender.title"] = { zh = "投降/观战", en = "Surrender / Spectate" },
-    ["button.surrender.description"] = { zh = "召开一次严肃的会议试图结束游戏/退出并观战游戏", en = "Hold a serious meeting in an attempt to end the game / leave and spectate the game" },
-    ["button.spectate.title"] = { zh = "观战", en = "Spectate" },
-    ["button.spectate.description"] = { zh = "失去全部操作权但继续观战游戏", en = "Lose all controls but continue watching the game" },
+    ["button.surrender.title"] = { zh = "投降/清场/观战", en = "Surrender / Clear Field / Spectate" },
+    ["button.surrender.description"] = { zh = "召开一次严肃的会议试图结束游戏\n召开一次严肃的会议来决定立即清场\n退出并观战游戏", en = "Hold a serious meeting in an attempt to end the game\nHold a serious meeting to decide on clearing the field immediately\nQuit and spectate the game" },
+    ["button.spectate.title"] = { zh = "清场/观战", en = "Clear Field / Spectate" },
+    ["button.spectate.description"] = { zh = "召开一次严肃的会议来决定立即清场\n退出并观战游戏", en = "Hold a serious meeting to decide on clearing the field immediately\nQuit and spectate the game" },
     ["button.destruction.title"] = { zh = "局部毁灭武器", en = "Localized Destruction Weapon" },
-    ["button.destruction.description"] = { zh = "摧毁战场中央区域（己方与敌方的防御塔之间）的所有敌方单位，无视铁幕效果", en = "Destroy all enemy units in the central battlefield area (between your and the enemy's defensive towers), ignoring Iron Curtain effects" },
     ["button.damocles.title"] = { zh = "达摩克利斯之剑", en = "Damocles Sword" },
     ["button.damocles.description"] = { zh = "请求太空的卫星对敌方随机单位启用12秒的精准卫星打击", en = "Request a satellite strike from space against random enemy units for 12 seconds" },
     ["button.iron_curtain.title"] = { zh = "铁幕演说", en = "Iron Curtain Speech" },
@@ -273,25 +273,19 @@ Localization._text_sources = {
     ["button.time_stop.description"] = { zh = "借助未来科技的力量时停对方单位13秒", en = "Use FutureTech power to time-stop enemy units for 13 seconds" },
     ["button.dragonship.title"] = { zh = "龙行天下", en = "Dragon Ship Ascends" },
     ["button.dragonship.description"] = { zh = "召唤龙船", en = "Summon a Dragon Ship" },
-    ["button.dragonship.unlocked_description"] = { zh = "召唤龙船于主巨炮位置\n第一次召唤1艘，第二次召唤2艘\n龙船出现得越迟，血量越高，第18回合后血量抵达上限\n冷却时间1回合", en = "Summon Dragon Ships at the main cannon position\nFirst summon：1 ship, second summon：2 ships\nThe later the ship appears, the higher its health. Health caps after round 18\nCooldown：1 round" },
     ["button.air_marshal.title"] = { zh = "空军元帅", en = "Air Marshal" },
-    ["button.air_marshal.description"] = { zh = "请求超级苏霍伊群抵达战场对敌方的空军造成毁灭性的伤害\n【仅对空、不可攻击敌方空军元帅】", en = "Request a super Sukhoi squad to reach the battlefield and deal devastating damage to enemy air units\n[Air only; cannot attack the enemy Air Marshal]" },
     ["button.hydra.title"] = { zh = "九头蛇万岁", en = "Hail Hydra" },
     -- 第 3 回合首次发放时 60%，每回合 -2%，第 33 回合归零后仍可施放（心控 0 个、流程照走）。
     ["button.hydra.description"] = { zh = "派出间谍渗透敌后，战场上 %d％ 的敌方单位心控为己方单位", en = "Send spies behind enemy lines; %d％ of the enemy field units are mind-controlled into your side" },
     ["button.snowstorm.title"] = { zh = "冰天雪地", en = "Frozen Wasteland" },
-    ["button.snowstorm.description"] = { zh = "召唤极地寒流覆盖战场，敌方场上全部单位立刻冻结！\n【不含防御塔与建筑】", en = "An arctic front covers the battlefield：every enemy field unit is frozen at once!\n[Towers and buildings excluded]" },
     ["button.skill_selected"] = { zh = "$p%dName选择了%s", en = "$p%dName selected %s" },
 
     -- CenterTop specific
     ["center_top.copy_our_skill.title"] = { zh = "复制己方技能", en = "Copy Friendly Skill" },
-    ["center_top.copy_our_skill.description"] = { zh = "复制己方最近一次使用的技能（如果最近一次是复制技能，则一直回溯到最近一次非复制的技能），如果没有找到合适的技能，则不释放(冷却30s)", en = "Copy your last used friendly skill (cooldown 30s)" },
     ["center_top.copy_enemy_skill.title"] = { zh = "复制敌方技能", en = "Copy Enemy Skill" },
-    ["center_top.copy_enemy_skill.description"] = { zh = "复制敌方最近一次使用的技能（如果最近一次是复制技能，则一直回溯到最近一次非复制的技能），如果没有找到合适的技能，则不释放(冷却30s)", en = "Copy the last enemy-used skill (cooldown 30s)" },
     -- 没有任何可复制技能时这个后缀整段不出现（见 CenterTopBtnFuncExtra 的 g_GetCopySkillDescription）。
     ["center_top.copy_skill.last_skill"] = { zh = "(上个技能是：%s)", en = "(Last skill：%s)" },
     ["center_top.nano_repair.title"] = { zh = "纳米维修", en = "Nano Repair" },
-    ["center_top.nano_repair.description"] = { zh = "在陆地前线生成1个纳米维修立场和大型维修天灯，治愈己方部队和前线海陆防御塔", en = "Deploy repair fields and repair drones to support land fronts, heal both land and sea towers" },
     ["center_top.reinforce_army.title"] = { zh = "补充军队", en = "Reinforce Army" },
 ["center_top.reinforce_army.description"] = { zh = "立即清除剩余军队，再触发一次陆地、空中、海上生成 (冷却70秒)", en = "Clear remaining units, then trigger one land, air and naval spawn (70s cooldown)." },
     ["center_top.temporal_raid.title"] = { zh = "超时空突袭", en = "ChronoSphere Raid" },
@@ -310,12 +304,9 @@ Localization._text_sources = {
     ["center_top.used.nano_repair"] = { zh = "%s方$p%dName启动了纳米维修！", en = "%s $p%dName started Nano Repair!" },
     ["center_top.used.temporal_raid"] = { zh = "%s方$p%dName使用了超时空突袭！", en = "%s $p%dName used ChronoSphere Raid!" },
     ["center_top.kill_reward.title"] = { zh = "杀敌奖励", en = "Kill Reward" },
-    ["center_top.kill_reward.description"] = { zh = "为所有敌方陆地单位（不包括空军）套上钱套子(持续30秒)，击杀后使用技能者获得金钱(冷却40秒)", en = "Apply cash bounty to all enemy land units (30s); killing grants money (40s cooldown)." },
-    ["center_top.temporal_raid.unlocked_description"] = { zh = "打开时空裂缝让主战坦克突袭敌方后排并获得短暂的铁幕\n剩余冷却时间：%d回合", en = "Open a temporal rift to raid the enemy backline with tanks and grant them a brief Iron Curtain\nRounds until ready：%d." },
     -- 苏联阵营技能（协议「磁力奇点」解锁的第三个按钮）
     ["center_top.il_beacon.title"] = { zh = "信标伊尔", en = "Il Beacon" },
     ["center_top.il_beacon.description"] = { zh = "请购买苏联协议「磁力奇点」以解锁此按钮", en = "Buy the Soviet Magnetic Singularity protocol to unlock this button." },
-    ["center_top.il_beacon.unlocked_description"] = { zh = "派出一架携带轰炸信标的伊尔攻击机，对敌方后排进行视距打击\n剩余冷却时间：%d回合", en = "Deploy an Il attack aircraft with a bombing beacon for a standoff strike\nRounds until ready：%d." },
     ["center_top.japan_shield.title"] = { zh = "全体护盾", en = "All Point Defense Drones" },
     ["center_top.japan_shield.description"] = { zh = "请激活帝国协议「天皇协议3级」以解锁此按钮", en = "Requires Emperors Resolve Rank 3 protocol to unlock." },
     ["center_top.japan_shield.unlocked_description"] = { zh = "为所有己方载具与舰船套上纳米护盾\n冷却时间200秒", en = "Apply Point Defense Drones to all friendly vehicles and ships; 200s cooldown." },
@@ -395,9 +386,9 @@ Localization._text_sources = {
     -- === 投降系统 ===
     ["side.devil"] = { zh = "恶魔", en = "Devil" },
     ["side.angel"] = { zh = "天使", en = "Angel" },
-    ["surrender.menu_text"] = { zh = "                                                          投降 / 观战\n投降：召开一次严肃的会议试图结束游戏\n观战：失去全部操作权并继续观战游戏", en = "                                                          Surrender / Spectate\nSurrender: hold a serious meeting in an attempt to end the game\nSpectate: give up all controls and continue watching the game" },
-    ["surrender.spectate_text"] = { zh = "                                                          选择观战\n规则：失去全部操作权但继续观战游戏", en = "                                                          Select Spectate\nRule: lose all controls but continue watching the game" },
-    ["surrender.vote_text"] = { zh = "                                                          正在投票\n规则：投降大于战斗则为成功投降,票数相等会继续游戏\n全局每个人只能发动一次投降", en = "                                                          Voting in progress\nRule：surrender beats fight for a successful surrender; tied votes continue the game\nEach player can initiate surrender only once globally" },
+    ["surrender.menu_text"] = { zh = "                                                      投降 / 观战\n投降：召开一次严肃的会议试图结束游戏\n观战：失去全部操作权并继续观战游戏", en = "                                                      Surrender / Spectate\nSurrender: hold a serious meeting in an attempt to end the game\nSpectate: give up all controls and continue watching the game" },
+    ["surrender.spectate_text"] = { zh = "                                                        选择观战\n规则：失去全部操作权但继续观战游戏", en = "                                                        Select Spectate\nRule: lose all controls but continue watching the game" },
+    ["surrender.vote_text"] = { zh = "                                                        正在投票\n规则：投降大于战斗则为成功投降,票数相等会继续游戏\n全局每个人只能发动一次投降", en = "                                                        Voting in progress\nRule：surrender beats fight for a successful surrender; tied votes continue the game\nEach player can initiate surrender only once globally" },
     ["surrender.choice.spectate"] = { zh = "观战", en = "Spectate" },
     ["surrender.choice.cancel"] = { zh = "取消", en = "Pass" },
     ["surrender.choice.surrender"] = { zh = "投降", en = "Surrender" },
@@ -555,8 +546,10 @@ end
 Localization.get = function(...)
     local key = arg[1]
     -- 备用文案表：本文件受 payload 预算限制，其他系统的新文案登记在那里
-    -- （海克斯符文文案按模块集中放在 lua/GAME/HextechRune/03_text.lua）。
-    local source = Localization._text_sources[key] or (g_LocalizationExtraText and g_LocalizationExtraText[key])
+    -- （海克斯符文文案放在 lua/GAME/HextechRune/03_text.lua；通用文案放在 lua/text/Localization02.lua）。
+    local source = Localization._text_sources[key]
+        or (g_LocalizationExtraText and g_LocalizationExtraText[key])
+        or (g_LocalizationExtraText02 and g_LocalizationExtraText02[key])
     if not source then
         _ALERT("Localization：missing key " .. key)
         return key

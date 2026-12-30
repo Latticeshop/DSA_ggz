@@ -108,6 +108,7 @@ TARGETS = [  # fmt: skip
       'ObjectLoadAttributeModifier(T72F, "AttributeModifier_MAP_RANGE_Up", 999999);']),
     ('lua/obj/TOWER_0.lua', ['T74= GetObjectByScriptName("T74")', 'T84= GetObjectByScriptName("T84")']),
     ('lua/text/Localization.lua', ['Localization = Localization or {}', 'Localization._text_sources']),
+    ('lua/text/Localization02.lua', ['g_LocalizationExtraText02 = {', 'skill_mode.disabled']),
     ('lua/GAME/HextechRune/00_assets.lua', ['local HextechFrameGold = {', 'g_HextechFrameGoldId']),
     ('lua/GAME/HextechRune/03_text.lua', ['g_LocalizationExtraText = {', 'hextech.rune.shrink_ray.desc']),
     ('lua/GAME/HextechRune/01_rune_pool.lua', ['HextechRune.RunePool = {', 'PickBuyTwoGetOneTarget']),

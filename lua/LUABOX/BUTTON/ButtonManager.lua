@@ -317,7 +317,7 @@ function _ALERT(msg)
     exAddTextToPublicBoard(msg, 10)
 end
 
--- ===== 投降 / 观战（按钮 6 的两级弹窗）=====
+-- ===== 投降 / 清场 / 观战（按钮 6 的两级弹窗）=====
 g_SurrenderMenuDialogIdBase = 220
 g_SurrenderSpectateDialogIdBase = 230
 g_HextechPanelRound3Ready = g_HextechPanelRound3Ready or false
@@ -389,19 +389,27 @@ function g_OpenSurrenderSpectateMenu(playerIndex)
     if g_PlayerSpectator ~= nil and g_PlayerSpectator[playerIndex] == true then
         return false
     end
-    if g_SurrenderUsed ~= nil and g_SurrenderUsed[playerIndex] == true then
-        -- 投降次数已用完：按钮仍可点，但只能进入观战确认。
-        g_SetSurrenderButtonToSpectateMode(playerIndex)
-        return g_ShowSurrenderSpectateConfirm(playerIndex)
-    end
     local playerName = "Player_" .. playerIndex
+    if g_SurrenderUsed ~= nil and g_SurrenderUsed[playerIndex] == true then
+        -- 投降次数已用完：按钮仍可点，进入“清场 / 观战”菜单。
+        g_SetSurrenderButtonToSpectateMode(playerIndex)
+        exHideCustomBtnChoiceDialogForPlayer(playerName)
+        exHideLongTextDialogForPlayer(playerName)
+        exShowLongTextDialogForPlayer(playerName,
+            g_SurrenderMenuDialogIdBase + playerIndex,
+            Localization.get("clear_vote.menu_text_after_surrender"),
+            Localization.get("clear_vote.menu_choice"),
+            Localization.get("surrender.choice.spectate"), "")
+        return true
+    end
     exHideCustomBtnChoiceDialogForPlayer(playerName)
     exHideLongTextDialogForPlayer(playerName)
     exShowLongTextDialogForPlayer(playerName,
         g_SurrenderMenuDialogIdBase + playerIndex,
-        Localization.get("surrender.menu_text"),
+        Localization.get("clear_vote.menu_text"),
         Localization.get("surrender.choice.surrender"),
-        Localization.get("surrender.choice.spectate"), "")
+        Localization.get("clear_vote.menu_choice"),
+        Localization.get("surrender.choice.spectate"))
     return true
 end
 
@@ -529,16 +537,32 @@ function g_HandleSurrenderSpectateDialogEvent(playerName, btnIndex, dialogId)
         return false
     end
     if dialogId == g_SurrenderMenuDialogIdBase + playerIndex then
+        if g_SurrenderUsed ~= nil and g_SurrenderUsed[playerIndex] == true then
+            -- 投降已用：菜单只有“清场 / 观战”两项。
+            if btnIndex == 1 then
+                exHideLongTextDialogForPlayer(playerName)
+                exHideCustomBtnChoiceDialogForPlayer(playerName)
+                g_OpenClearFieldVote(playerIndex)
+            elseif btnIndex == 2 then
+                g_ShowSurrenderSpectateConfirm(playerIndex)
+            end
+            return true
+        end
         if btnIndex == 1 then
             exHideLongTextDialogForPlayer(playerName)
             exHideCustomBtnChoiceDialogForPlayer(playerName)
             if g_SurrenderUsed == nil then
                 g_SurrenderUsed = {}
             end
-            g_SurrenderUsed[playerIndex] = true
-            g_SetSurrenderButtonToSpectateMode(playerIndex)
-            RequestSurrender(playerIndex, false)
+            if RequestSurrender(playerIndex, false) then
+                g_SurrenderUsed[playerIndex] = true
+                g_SetSurrenderButtonToSpectateMode(playerIndex)
+            end
         elseif btnIndex == 2 then
+            exHideLongTextDialogForPlayer(playerName)
+            exHideCustomBtnChoiceDialogForPlayer(playerName)
+            g_OpenClearFieldVote(playerIndex)
+        elseif btnIndex == 3 then
             g_ShowSurrenderSpectateConfirm(playerIndex)
         end
         return true
@@ -552,4 +576,343 @@ function g_HandleSurrenderSpectateDialogEvent(playerName, btnIndex, dialogId)
         return true
     end
     return false
+end
+
+-- ===== 投票清场：双方真人共同投票，双方都“同意 > 不同意”才立即清场 =====
+-- 计分与投降一致：同意 +1、弃权 0、不同意 -1；每回合每侧只能发起一次（最多 2 次/回合）。
+g_ClearVoteDialogIdBase = 240
+g_ClearFieldVote = g_ClearFieldVote or {
+    Active = false,
+    Session = 0,
+    Votes = {},
+    Scores = { [7] = 0, [8] = 0 },
+}
+g_ClearVoteLastInitRound = g_ClearVoteLastInitRound or {}
+g_SurrenderVoteActiveUntil = g_SurrenderVoteActiveUntil or {}
+g_SurrenderVoteStartFrame = g_SurrenderVoteStartFrame or {}
+g_SurrenderVoteVoted = g_SurrenderVoteVoted or { [7] = {}, [8] = {} }
+
+function g_IsSurrenderVoteActiveOnSide(sideIndex)
+    if sideIndex == nil then
+        return false
+    end
+    local activeUntil = g_SurrenderVoteActiveUntil[sideIndex]
+    return activeUntil ~= nil and GetFrame() < activeUntil
+end
+
+-- RequestSurrender 开头调用：本侧已有投降投票时阻止并个人播报（另一侧投降投票、清场投票互不影响）。
+function g_BeginSurrenderVoteGuard(playerIndex, isAutoSurrender)
+    local sideIndex = g_SeatToSide(playerIndex)
+    if sideIndex == nil or g_IsSurrenderVoteActiveOnSide(sideIndex) then
+        if not isAutoSurrender then
+            exAddTextToPublicBoardForPlayer("Player_" .. playerIndex,
+                Localization.get("surrender.error.active"), 8)
+        end
+        return false
+    end
+    g_SurrenderVoteActiveUntil[sideIndex] = GetFrame() + 315
+    local startFrame = GetFrame()
+    g_SurrenderVoteStartFrame[sideIndex] = startFrame
+    g_SurrenderVoteVoted[sideIndex] = {}
+    if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
+        -- 投降投票结算会关掉本侧长文本弹窗；若此时清场投票还在进行，稍后恢复清场弹窗。
+        SchedulerModule.delay_call(g_ReShowClearVoteDialogsAfterSurrenderDelayed,
+            322, { sideIndex, startFrame })
+    end
+    return true
+end
+
+-- 投票资格：当前在场的真人，排除电脑、观战、掉线/退出、已淘汰席位。
+function g_IsClearVoteEligibleSeat(seat)
+    if seat == nil or P == nil or P[seat] == nil or AI == nil then
+        return false
+    end
+    if AI[seat] == 1 then
+        return false
+    end
+    if g_PlayerSpectator ~= nil and g_PlayerSpectator[seat] == true then
+        return false
+    end
+    if g_PowerSlotVacated ~= nil and g_PowerSlotVacated[seat] == 1 then
+        return false
+    end
+    if g_AutoSurrender ~= nil and g_AutoSurrender.PlayerNowDied ~= nil
+        and g_AutoSurrender.PlayerNowDied[seat] == 1 then
+        return false
+    end
+    if ObjectIsAlive ~= nil and not ObjectIsAlive(P[seat]) then
+        return false
+    end
+    return true
+end
+
+function g_GetClearVoteSideName(side)
+    if side == 8 then
+        return Localization.get("side.angel")
+    end
+    return Localization.get("side.devil")
+end
+
+function g_ShowClearVoteDialogToSeat(seat)
+    local targetPlayerName = "Player_" .. seat
+    exHideCustomBtnChoiceDialogForPlayer(targetPlayerName)
+    exHideLongTextDialogForPlayer(targetPlayerName)
+    exShowLongTextDialogForPlayer(targetPlayerName,
+        g_ClearVoteDialogIdBase + seat,
+        Localization.get("clear_vote.vote_text"),
+        Localization.get("clear_vote.choice.agree"),
+        Localization.get("clear_vote.choice.abstain"),
+        Localization.get("clear_vote.choice.oppose"))
+end
+
+function g_OpenClearFieldVote(playerIndex)
+    local playerName = "Player_" .. playerIndex
+    if g_ClearFieldVote.Active then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("clear_vote.error.active"), 8)
+        return false
+    end
+    if not g_IsClearVoteEligibleSeat(playerIndex) then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("clear_vote.error.ineligible"), 8)
+        return false
+    end
+    local side = g_SeatToSide(playerIndex)
+    local round = tonumber(exCounterGetByName("lvc")) or 0
+    if side == nil then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("clear_vote.error.ineligible"), 8)
+        return false
+    end
+    if g_ClearVoteLastInitRound[side] == round then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("clear_vote.error.side_used"), 8)
+        return false
+    end
+    if g_KillAllUnitsOnField == nil then
+        exAddTextToPublicBoardForPlayer(playerName,
+            Localization.get("clear_vote.error.unavailable"), 8)
+        return false
+    end
+    g_ClearVoteLastInitRound[side] = round
+    g_ClearFieldVote.Active = true
+    g_ClearFieldVote.Session = (g_ClearFieldVote.Session or 0) + 1
+    g_ClearFieldVote.StartFrame = GetFrame()
+    g_ClearFieldVote.Votes = {}
+    g_ClearFieldVote.Scores = { [7] = 0, [8] = 0 }
+    local session = g_ClearFieldVote.Session
+    exAddTextToPublicBoard(Localization.get("clear_vote.public.start",
+        g_GetClearVoteSideName(side), playerIndex), 10)
+    for seat = 1, 8, 1 do
+        if g_IsClearVoteEligibleSeat(seat) then
+            g_ShowClearVoteDialogToSeat(seat)
+        end
+    end
+    if SchedulerModule ~= nil and SchedulerModule.delay_call ~= nil then
+        -- 15 帧 = 1 秒；20 秒投票窗口（与投降一致）。
+        SchedulerModule.delay_call(g_FinishClearFieldVoteDelayed, 300, { session })
+    else
+        g_FinishClearFieldVote()
+    end
+    return true
+end
+
+function g_HandleClearFieldVoteDialogEvent(playerName, btnIndex, dialogId)
+    if not g_ClearFieldVote.Active or dialogId == nil then
+        return false
+    end
+    local seat = dialogId - g_ClearVoteDialogIdBase
+    if seat < 1 or seat > 8 then
+        return false
+    end
+    if playerName ~= "Player_" .. seat then
+        return false
+    end
+    if not g_IsClearVoteEligibleSeat(seat) then
+        return true
+    end
+    local delta = 0
+    local messageKey = nil
+    if btnIndex == 1 then
+        delta = 1
+        messageKey = "clear_vote.public.agree"
+    elseif btnIndex == 2 then
+        delta = 0
+        messageKey = "clear_vote.public.abstain"
+    elseif btnIndex == 3 then
+        delta = -1
+        messageKey = "clear_vote.public.oppose"
+    else
+        return true
+    end
+    local side = g_SeatToSide(seat)
+    if side == nil then
+        return true
+    end
+    local old = g_ClearFieldVote.Votes[seat] or 0
+    g_ClearFieldVote.Votes[seat] = delta
+    g_ClearFieldVote.Scores[side] = g_ClearFieldVote.Scores[side] - old + delta
+    exAddTextToPublicBoard(Localization.get(messageKey,
+        g_GetClearVoteSideName(side), seat), 30)
+    g_TryFinishClearFieldVoteIfAllVoted()
+    return true
+end
+
+-- 所有有效真人（两侧，排除电脑/观战/掉线/淘汰/空位）都投完后立即结算清场投票。
+function g_TryFinishClearFieldVoteIfAllVoted()
+    if not g_ClearFieldVote.Active then
+        return false
+    end
+    local eligibleCount = 0
+    for seat = 1, 8, 1 do
+        if g_IsClearVoteEligibleSeat(seat) then
+            eligibleCount = eligibleCount + 1
+            if g_ClearFieldVote.Votes[seat] == nil then
+                return false
+            end
+        end
+    end
+    if eligibleCount < 1 then
+        return false
+    end
+    g_FinishClearFieldVote()
+    return true
+end
+
+function g_FinishClearFieldVoteDelayed(session)
+    if not g_ClearFieldVote.Active or g_ClearFieldVote.Session ~= session then
+        return
+    end
+    g_FinishClearFieldVote()
+end
+
+function g_ReShowClearVoteDialogsAfterSurrenderDelayed(sideIndex, startFrame)
+    if not g_ClearFieldVote.Active then
+        return
+    end
+    -- 本侧若已接上一场新的投降投票，就不要去覆盖它的弹窗。
+    if g_SurrenderVoteStartFrame ~= nil
+        and g_SurrenderVoteStartFrame[sideIndex] ~= startFrame
+        and g_IsSurrenderVoteActiveOnSide(sideIndex) then
+        return
+    end
+    for seat = 1, 8, 1 do
+        if g_SeatToSide(seat) == sideIndex and g_IsClearVoteEligibleSeat(seat) then
+            g_ShowClearVoteDialogToSeat(seat)
+        end
+    end
+end
+
+function g_FinishClearFieldVote()
+    if not g_ClearFieldVote.Active then
+        return
+    end
+    g_ClearFieldVote.Active = false
+    -- 清场弹窗关闭时，若本侧已有更晚发起的投降投票且仍在进行，保留它的弹窗。
+    for seat = 1, 8, 1 do
+        local side = g_SeatToSide(seat)
+        local keepSurrenderDialog = side ~= nil
+            and g_IsSurrenderVoteActiveOnSide(side)
+            and g_SurrenderVoteStartFrame ~= nil
+            and g_SurrenderVoteStartFrame[side] ~= nil
+            and g_SurrenderVoteStartFrame[side] > (g_ClearFieldVote.StartFrame or 0)
+        if not keepSurrenderDialog then
+            exHideLongTextDialogForPlayer("Player_" .. seat)
+        end
+    end
+    -- 按结算时仍在场且有资格的真人重算；中途观战/退出/淘汰者的票作废。
+    local scores = { [7] = 0, [8] = 0 }
+    local eligible = { [7] = 0, [8] = 0 }
+    for seat = 1, 8, 1 do
+        if g_IsClearVoteEligibleSeat(seat) then
+            local side = g_SeatToSide(seat)
+            if side ~= nil then
+                eligible[side] = eligible[side] + 1
+                scores[side] = scores[side] + (g_ClearFieldVote.Votes[seat] or 0)
+            end
+        end
+    end
+    local passed = false
+    if eligible[7] > 0 or eligible[8] > 0 then
+        passed = true
+        for side = 7, 8, 1 do
+            -- 没有真人投票的一侧视为空位参与；有真人的一侧要求同意 > 不同意。
+            if eligible[side] > 0 and scores[side] <= 0 then
+                passed = false
+            end
+        end
+    end
+    if passed then
+        exAddTextToPublicBoard(Localization.get("clear_vote.public.pass"), 15)
+        if g_KillAllUnitsOnField ~= nil then
+            g_KillAllUnitsOnField()
+        end
+    else
+        exAddTextToPublicBoard(Localization.get("clear_vote.public.fail"), 15)
+    end
+    g_ClearFieldVote.Votes = {}
+    g_ClearFieldVote.Scores = { [7] = 0, [8] = 0 }
+end
+
+-- 投降投票：记录本侧某个有效真人已投票；本侧有效真人全部投完后立即结算。
+function g_SurrenderRecordVote(seat, btnIndex)
+    local side = g_SeatToSide(seat)
+    if side == nil or not g_IsSurrenderVoteActiveOnSide(side) then
+        return
+    end
+    if not g_IsClearVoteEligibleSeat(seat) then
+        return
+    end
+    if g_SurrenderVoteVoted[side] == nil then
+        g_SurrenderVoteVoted[side] = {}
+    end
+    g_SurrenderVoteVoted[side][seat] = true
+    local eligibleCount = 0
+    for s = 1, 8, 1 do
+        if g_SeatToSide(s) == side and g_IsClearVoteEligibleSeat(s) then
+            eligibleCount = eligibleCount + 1
+            if not g_SurrenderVoteVoted[side][s] then
+                return
+            end
+        end
+    end
+    if eligibleCount > 0 then
+        g_FinishSurrenderVoteEarly(side)
+    end
+end
+
+function g_FinishSurrenderVoteEarly(sideIndex)
+    if not g_IsSurrenderVoteActiveOnSide(sideIndex) then
+        return
+    end
+    g_SurrenderVoteActiveUntil[sideIndex] = 0
+    local side = "devil"
+    local disableScript = "PlyrCivilian/Dsurrendering"
+    local resultScript = "/DOWNSURRENDER"
+    local score = devil_surrender or 0
+    if sideIndex == 8 then
+        side = "angel"
+        disableScript = "PlyrCreeps/Asurrendering"
+        resultScript = "/UPSURRENDER"
+        score = angel_surrender or 0
+    end
+    -- 停止等待 20 秒定时器的投降结算脚本，避免稍后重复结算/重复播报。
+    if exDisableWBScript ~= nil then
+        exDisableWBScript(disableScript)
+    end
+    local sideSeats = g_SideSeatsOf(sideIndex)
+    if sideSeats ~= nil then
+        for i = 1, 4, 1 do
+            exHideLongTextDialogForPlayer("Player_" .. sideSeats[i])
+        end
+    end
+    if score > 0 then
+        exAddTextToPublicBoard(Localization.get("surrender.public." .. side .. "_pass"), 10)
+        if exEnableWBScript ~= nil then
+            exEnableWBScript(resultScript)
+        end
+    else
+        exAddTextToPublicBoard(Localization.get("surrender.public." .. side .. "_fail"), 10)
+    end
+    g_SurrenderVoteVoted[sideIndex] = {}
 end

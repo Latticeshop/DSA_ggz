@@ -1059,6 +1059,7 @@ function BtnChoiceDialogEventFunc_ShowHostChoosePlayerSkillModeDialog(playerName
             -- 看下面 RandomSymmetricSkill 与 RandomAsymmetricSkill 里面的注释
             tinsert(self.Choices, Localization.get("skill_mode.random_symmetric"))
             tinsert(self.Choices, Localization.get("skill_mode.random_asymmetric"))
+            tinsert(self.Choices, Localization.get("skill_mode.disabled"))
         end
     end
     dialogData.OnChoice = function(self, buttonIndex)
@@ -1066,12 +1067,14 @@ function BtnChoiceDialogEventFunc_ShowHostChoosePlayerSkillModeDialog(playerName
             if getn(g_PreselectedSkillIndices) == 0 then
                 -- 让玩家自行选择技能组
                 -- 可以开始游戏了
+                g_PreselectedSkillIndices = {}
                 BtnChoiceDialogEventFunc_InvokeStartGame()
                 return
             end
             return
         end
         if buttonIndex == 2 then
+            g_PreselectedSkillIndices = {}
             BtnChoiceDialogEventFunc_ShowHostChooseSkillForAllDialog(self.PlayerName)
             return
         elseif buttonIndex == 3 then
@@ -1080,6 +1083,12 @@ function BtnChoiceDialogEventFunc_ShowHostChoosePlayerSkillModeDialog(playerName
             return
         elseif buttonIndex == 4 then
             self:RandomSkill(false)
+            BtnChoiceDialogEventFunc_InvokeStartGame()
+            return
+        elseif buttonIndex == 5 then
+            -- 本场游戏禁用技能组：不预选任何技能组，标记后由按钮/播报读取
+            g_PreselectedSkillIndices = {}
+            g_PreselectedSkillIndices.IsDisabled = true
             BtnChoiceDialogEventFunc_InvokeStartGame()
             return
         end
@@ -1300,7 +1309,9 @@ function BtnChoiceDialogEventFunc_InvokeStartGame()
     end
     local preselectedSkillCount = getn(g_PreselectedSkillIndices)
     -- 池子最终会补满两侧（每侧 4 项），正常开局是 8 项；6 人时代的 6 项不再匹配。
-    if preselectedSkillCount == 8 then
+    if g_PreselectedSkillIndices.IsDisabled then
+        skillText = Localization.get("game.start.skill_disabled")
+    elseif preselectedSkillCount == 8 then
         if g_PreselectedSkillIndices.IsRandom then
             if g_PreselectedSkillIndices.IsSymmetric then
                 skillText = Localization.get("game.start.skill_random_symmetric")

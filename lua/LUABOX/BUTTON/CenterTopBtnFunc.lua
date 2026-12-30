@@ -286,6 +286,9 @@ function g_SurrenderAddVote(side, delta)
 end
 
 function RequestSurrender(playerIndex, isAutoSurrender)
+    if not g_BeginSurrenderVoteGuard(playerIndex, isAutoSurrender) then
+        return false
+    end
     local side, sideName, sideAiPlayer = "devil", Localization.get("side.devil"), "PlyrCivilian"
     if g_IsAngelSeat(playerIndex) then
         side, sideName, sideAiPlayer = "angel", Localization.get("side.angel"), "PlyrCreeps"
@@ -324,23 +327,27 @@ function CenterTopBtnFunc_CreateInitialButtons(playerIndex)
     if preselectedSkillIndex ~= nil then
         preselectedPlayerSkillKind = g_PreselectedSkillIndices[preselectedSkillIndex]
     end
-    if preselectedPlayerSkillKind ~= nil then
-        CenterTopBtnFunc_CreatePlayerSkillButtons(playerIndex, preselectedPlayerSkillKind)
-    else
-        buttons[1] = CreateButton({
-            PlayerName = playerName,
-            PlayerIndex = playerIndex,
-            ButtonIndex = 1,
-            IconId = 'Button_Toggle_Power',
-            Title = Localization.get("button.choose_skill.title"),
-            Description = Localization.get("button.choose_skill.description"),
-            IsEnabled = true,
-            IsHighlighted = true,
-            OnClick = function(self)
-                BtnChoiceDialogEventFunc_ShowPlayerChooseSkillDialog(self.PlayerName)
-                return true
-            end
-        })
+    local skillDisabled = (g_PreselectedSkillIndices ~= nil
+        and g_PreselectedSkillIndices.IsDisabled == true)
+    if not skillDisabled then
+        if preselectedPlayerSkillKind ~= nil then
+            CenterTopBtnFunc_CreatePlayerSkillButtons(playerIndex, preselectedPlayerSkillKind)
+        else
+            buttons[1] = CreateButton({
+                PlayerName = playerName,
+                PlayerIndex = playerIndex,
+                ButtonIndex = 1,
+                IconId = 'Button_Toggle_Power',
+                Title = Localization.get("button.choose_skill.title"),
+                Description = Localization.get("button.choose_skill.description"),
+                IsEnabled = true,
+                IsHighlighted = true,
+                OnClick = function(self)
+                    BtnChoiceDialogEventFunc_ShowPlayerChooseSkillDialog(self.PlayerName)
+                    return true
+                end
+            })
+        end
     end
     -- 第三个阵营技能按钮不再强制自身阵营：按已拥有的技能决定（见
     -- CenterTopBtnFunc_CreateFactionSkillButton）。开局未解锁时留空，解锁后出现。

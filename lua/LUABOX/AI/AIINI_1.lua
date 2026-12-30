@@ -1131,7 +1131,8 @@ function AICOMP.OnSkillGroupAssigned(playerIndex, kind)
         return
     end
     AICOMP.SkillGroupOf[playerIndex] = kind
-    if g_PreselectedSkillIndices == nil or getn(g_PreselectedSkillIndices) > 0 then
+    if g_PreselectedSkillIndices == nil or getn(g_PreselectedSkillIndices) > 0
+        or g_PreselectedSkillIndices.IsDisabled then
         return
     end
     if g_SeatToSide == nil or CenterTopBtnFunc_CreatePlayerSkillButtons == nil then

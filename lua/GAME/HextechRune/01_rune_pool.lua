@@ -242,8 +242,8 @@ HextechRune.RunePool = {
         Effect = "grant_mecha_king", RequiresType = "vehicle",
         MoneyGates = { [1] = 2000 },
         Icon = "Button_JapanMechaKing" },
-    -- 虎啸六合（金，唯一）：按符文拥有者 UNITLIST 的白虎数量，每回合共享 F 次数。
-    { Id = "gold_white_tiger_roar", Rarity = 2,
+    -- 虎啸六合（银，唯一）：按符文拥有者 UNITLIST 的白虎数量，每回合共享 F 次数。
+    { Id = "gold_white_tiger_roar", Rarity = 3,
         NameKey = "hextech.rune.white_tiger_roar.name",
         DescKey = "hextech.rune.white_tiger_roar.desc",
         Effect = "white_tiger_roar", RequiredFaction = 4, RequiresType = "vehicle",
@@ -510,7 +510,8 @@ HextechRune.RunePool = {
     { Id = "prismatic_ultimate_refresh", Rarity = 1,
         NameKey = "hextech.rune.ultimate_refresh.name",
         DescKey = "hextech.rune.ultimate_refresh.desc",
-        Effect = "ultimate_refresh", Icon = "Button_PlayerPower_PointDefenseDrones" },
+        Effect = "ultimate_refresh", Icon = "Button_PlayerPower_PointDefenseDrones",
+        RequiresSkillGroup = true },
     { Id = "prismatic_gambling_addict", Rarity = 1,
         NameKey = "hextech.rune.gambling_addict.name",
         DescKey = "hextech.rune.gambling_addict.desc",

@@ -89,7 +89,7 @@ g_LocalizationExtraText = {
     ["hextech.rune.general_executioner.name"] = { zh = "将军刽子手", en = "Shogun Executioner" },
     ["hextech.rune.general_executioner.desc"] = { zh = "获得一个将军刽子手", en = "Gain one Shogun Executioner." },
     ["hextech.rune.white_tiger_roar.name"] = { zh = "虎啸六合", en = "White Tiger Roar" },
-    ["hextech.rune.white_tiger_roar.desc"] = { zh = "你的白虎量子重炮现在每回合会使用技能", en = "Your White Tiger Quantum Cannons now use their ability each round." },
+    ["hextech.rune.white_tiger_roar.desc"] = { zh = "你的白虎量子重炮现在每回合会使用一次技能", en = "Your White Tiger Quantum Cannons now use their ability once per round." },
     ["hextech.rune.five_tiger_generals.name"] = { zh = "百虎上将", en = "Hundred Tiger Generals" },
     ["hextech.rune.five_tiger_generals.desc"] = { zh = "回合开始时，你的步兵获得一层百夫长", en = "At the start of each round, your infantry gain a layer of Centurion." },
     ["hextech.rune.quality_transformation.name"] = { zh = "质变", en = "Quality Transformation" },
