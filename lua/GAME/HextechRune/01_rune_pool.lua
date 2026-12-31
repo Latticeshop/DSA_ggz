@@ -225,11 +225,12 @@ HextechRune.RunePool = {
         DescKey = "hextech.rune.angler.desc",
         Effect = "angler", RequiresType = "navy",
         Icon = "Button_JapanAntiShipAircraft_air" },
+    -- 樱落：同款回合转化，目标换成敌方空军（禁空军时整张下架）。
     { Id = "prismatic_sit_tight", Rarity = 1,
         NameKey = "hextech.rune.sit_tight.name",
         DescKey = "hextech.rune.sit_tight.desc",
         Effect = "sit_tight", RequiresType = "aircraft",
-        Icon = "Button_JapanAntiVehicleInfantryTech3" },
+        Icon = "Button_JapanInterceptorAircraft_sea" },
     { Id = "gold_cloudbreaker", Rarity = 2, NameKey = "hextech.rune.cloudbreaker.name",
         DescKey = "hextech.rune.cloudbreaker.desc", Effect = "grant_yaoguang",
         -- 摇光是 UNITLIST 槽 103（飞机段），按纯空军算：禁空军时这张符文不入池。
@@ -679,7 +680,7 @@ HextechRune.NonRepeatableRuneIds = {
     gold_white_tiger_roar = true,
     -- 烧福瑞：队友各持一份按 25/50/75% 叠加，同一名玩家第二份不再加档。
     gold_burn_furry = true,
-    -- 生异形 / 钓鱼佬 / 火箭飞行兵（原樱落）：与烧福瑞同口径，队友各持一份按 25/50/75% 叠加，第二份不再加档。
+    -- 生异形 / 钓鱼佬 / 樱落：与烧福瑞同口径，队友各持一份按 25/50/75% 叠加，第二份不再加档。
     gold_spawn_alien = true,
     gold_angler = true,
     prismatic_sit_tight = true,

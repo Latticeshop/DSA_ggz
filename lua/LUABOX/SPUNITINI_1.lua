@@ -6,7 +6,7 @@ g_AirLateBatchUnitNames = {
     CelestialBomberAircraft = true,           -- 金乌
     AlliedGunshipAircraft = true,             -- 先锋武装炮艇机（槽 86）
     AlliedAC130GunshipAircraft = true,        -- 先锋武装炮艇机·130 形态（槽 83）
-    JapanInterceptorAircraft = true,          -- 樱花回天雷（出兵形态刷 _Ground，见附录 A.61）
+    JapanInterceptorAircraft = true,          -- 樱花回天雷
     JapanSakuraAttackRocket = true,           -- 鬼樱特攻机
     SovietAntiGroundAttacker = true,          -- 伊尔攻击机
     CelestialAdvanceAircraftTech4 = true,     -- 摇光巡航机
@@ -24,10 +24,7 @@ function g_AirBatchAcceptsUnit(unitIndex, mode)
     return not isLate
 end
 
--- 樱花回天雷的出兵形态：出生点是陆地出口，直接刷空中形态会卡在原地，改刷 JapanInterceptorAircraft_Ground（本质仍是空中形态）。见附录 A.61。
-g_AirSpawnFormOverrides = {
-    JapanInterceptorAircraft = "JapanInterceptorAircraft_Ground",
-}
+g_AirSpawnFormOverrides = {}
 
 function g_GetAirSpawnUnitType(unitIndex)
     local override = g_AirSpawnFormOverrides[UNITLIST[unitIndex]]

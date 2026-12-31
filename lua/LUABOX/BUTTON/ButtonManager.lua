@@ -655,11 +655,16 @@ end
 
 function g_ShowClearVoteDialogToSeat(seat)
     local targetPlayerName = "Player_" .. seat
+    local perspectiveKey = "clear_vote.vote_side.enemy"
+    if g_SeatToSide(seat) == g_ClearFieldVote.InitiatorSide then
+        perspectiveKey = "clear_vote.vote_side.self"
+    end
     exHideCustomBtnChoiceDialogForPlayer(targetPlayerName)
     exHideLongTextDialogForPlayer(targetPlayerName)
     exShowLongTextDialogForPlayer(targetPlayerName,
         g_ClearVoteDialogIdBase + seat,
-        Localization.get("clear_vote.vote_text"),
+        Localization.get("clear_vote.vote_text",
+            Localization.get(perspectiveKey)),
         Localization.get("clear_vote.choice.agree"),
         Localization.get("clear_vote.choice.abstain"),
         Localization.get("clear_vote.choice.oppose"))
@@ -696,6 +701,7 @@ function g_OpenClearFieldVote(playerIndex)
     end
     g_ClearVoteLastInitRound[side] = round
     g_ClearFieldVote.Active = true
+    g_ClearFieldVote.InitiatorSide = side
     g_ClearFieldVote.Session = (g_ClearFieldVote.Session or 0) + 1
     g_ClearFieldVote.StartFrame = GetFrame()
     g_ClearFieldVote.Votes = {}

@@ -522,6 +522,37 @@ function JapanAIAirFormVehicleBorn(createdObjId, createdObjInstanceId, ownerPlay
     end, 1, {createdObjId, commandName})
 end
 
+-- 樱花回天雷（含陆基/船坞形态）：出生时把对象 ID 登记到待引导序列，之后周期扫描；
+-- 只遍历登记过的对象，不做全图扫描；
+g_SakuraAircraftBornList = {}
+
+function SakuraAircraftGuideBorn(createdObjId)
+    tinsert(g_SakuraAircraftBornList, createdObjId)
+end
+
+function SakuraAircraftGuideTick()
+    local list = g_SakuraAircraftBornList
+    local i = 1
+    while i <= getn(list) do
+        local objectId = list[i]
+        local unit = GetObjectById(objectId)
+        if unit == nil or not ObjectIsAlive(objectId) then
+            tremove(list, i)
+        elseif EvaluateCondition("UNIT_HAS_OBJECT_STATUS", unit, "AIRBORNE_TARGET") then
+            tremove(list, i)
+        else
+            ExecuteAction("NAMED_USE_COMMANDBUTTON_ABILITY", unit,
+                "Command_JapanInterceptorAircraft_Transform")
+            i = i + 1
+        end
+    end
+end
+
+RegisterUnitCreateCallback("JapanInterceptorAircraft", SakuraAircraftGuideBorn)
+RegisterUnitCreateCallback("JapanInterceptorAircraft_Ground", SakuraAircraftGuideBorn)
+RegisterUnitCreateCallback("JapanInterceptorAircraft_WarfactoryWater", SakuraAircraftGuideBorn)
+SchedulerModule.call_every_x_frame(SakuraAircraftGuideTick, 15, nil)
+
 g_FilterOptimizedGroundEnemy = CreateObjectFilter({
     Rule = "ANY",
     Relationship = "ENEMIES",

@@ -460,6 +460,30 @@ function g_ForgeGetLateMultiplier(round)
         / g_ForgeLateScaleInterval) + 1))
 end
 
+-- 第 23 回合起每 10 回合倍率翻一次，翻倍当回合给全场播报一条。
+g_ForgeLateScaleAnnouncedRound = g_ForgeLateScaleAnnouncedRound or nil
+
+function g_ForgeAnnounceLateScale(round)
+    round = tonumber(round)
+    if round == nil then
+        round = tonumber(exCounterGetByName("lvc")) or 0
+    end
+    if g_EnableHextechRune ~= 1 then
+        return
+    end
+    if round < g_ForgeLateScaleStartRound then
+        return
+    end
+    if mod(round - g_ForgeLateScaleStartRound, g_ForgeLateScaleInterval) ~= 0 then
+        return
+    end
+    if g_ForgeLateScaleAnnouncedRound == round then
+        return
+    end
+    g_ForgeLateScaleAnnouncedRound = round
+    exAddTextToPublicBoard(Localization.get("market.forge.late_scale.broadcast"), 10)
+end
+
 function g_ForgeScaleValue(value, kind, lateScale)
     if value == nil then
         return 0

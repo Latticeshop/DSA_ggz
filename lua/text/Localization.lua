@@ -386,9 +386,9 @@ Localization._text_sources = {
     -- === 投降系统 ===
     ["side.devil"] = { zh = "恶魔", en = "Devil" },
     ["side.angel"] = { zh = "天使", en = "Angel" },
-    ["surrender.menu_text"] = { zh = "                                                      投降 / 观战\n投降：召开一次严肃的会议试图结束游戏\n观战：失去全部操作权并继续观战游戏", en = "                                                      Surrender / Spectate\nSurrender: hold a serious meeting in an attempt to end the game\nSpectate: give up all controls and continue watching the game" },
-    ["surrender.spectate_text"] = { zh = "                                                        选择观战\n规则：失去全部操作权但继续观战游戏", en = "                                                        Select Spectate\nRule: lose all controls but continue watching the game" },
-    ["surrender.vote_text"] = { zh = "                                                        正在投票\n规则：投降大于战斗则为成功投降,票数相等会继续游戏\n全局每个人只能发动一次投降", en = "                                                        Voting in progress\nRule：surrender beats fight for a successful surrender; tied votes continue the game\nEach player can initiate surrender only once globally" },
+    ["surrender.menu_text"] = { zh = "                                                      投降 / 观战\n投降：召开一次严肃的会议试图结束游戏\n观战：失去全部操作权并继续观战游戏", en = "                                                  Surrender / Spectate\nSurrender: hold a serious meeting in an attempt to end the game\nSpectate: give up all controls and continue watching the game" },
+    ["surrender.spectate_text"] = { zh = "                                                        选择观战\n规则：失去全部操作权但继续观战游戏", en = "                                                     Select Spectate\nRule: lose all controls but continue watching the game" },
+    ["surrender.vote_text"] = { zh = "                                                        正在投票\n规则：投降大于战斗则为成功投降,票数相等会继续游戏\n全局每个人只能发动一次投降", en = "                                                   Voting in progress\nRule：surrender beats fight for a successful surrender; tied votes continue the game\nEach player can initiate surrender only once globally" },
     ["surrender.choice.spectate"] = { zh = "观战", en = "Spectate" },
     ["surrender.choice.cancel"] = { zh = "取消", en = "Pass" },
     ["surrender.choice.surrender"] = { zh = "投降", en = "Surrender" },

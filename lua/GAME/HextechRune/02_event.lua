@@ -807,6 +807,32 @@ function HextechRune:HandleSelectionHotKey(playerName)
     return false
 end
 
+-- Tab：展开/隐藏海克斯符文总览面板。与顶栏第 5 个按钮共用 TogglePanel，
+-- 并沿用 J 键的 5 帧防抖（避免同帧重复事件把面板开了又关）。
+HextechRune.PanelHotKeyNextFrame = HextechRune.PanelHotKeyNextFrame or {}
+
+function HextechRune:HandlePanelHotKey(playerName)
+    if g_EnableHextechRune ~= 1
+        and (tonumber(exCounterGetByName("lvc")) or 0) < 3 then
+        return false
+    end
+    for playerIndex = 1, 8, 1 do
+        if playerName == "Player_" .. playerIndex then
+            local frame = 0
+            if GetFrame ~= nil then
+                frame = GetFrame() or 0
+            end
+            if frame < (self.PanelHotKeyNextFrame[playerIndex] or 0) then
+                return false
+            end
+            self.PanelHotKeyNextFrame[playerIndex] = frame + 5
+            self:TogglePanel(playerIndex)
+            return true
+        end
+    end
+    return false
+end
+
 function HextechRune:IsRuneInCurrentOptions(options, candidate, ignoredOptionIndex)
     local candidateId = self:GetRuneOwnershipId(candidate)
     for optionIndex = 1, getn(options), 1 do
@@ -1784,6 +1810,9 @@ function HextechRune:OnRoundBegin(round)
     -- 放在正式事件判断之前：每个回合开头都要结算。
     if g_ForgeRollDiceManiacDrops ~= nil then
         g_ForgeRollDiceManiacDrops()
+    end
+    if g_ForgeAnnounceLateScale ~= nil then
+        g_ForgeAnnounceLateScale(round)
     end
     -- 死亡观察者补挂：首回合可能因为 UNITLIST/unitcountmax 还没建好而被跳过，
     -- 而所有死亡触发类符文（掷骰狂人 / 炽燃利息 / 狩猎律动 / 以战养战）都依赖它。

@@ -80,10 +80,10 @@ g_LocalizationExtraText = {
     ["hextech.rune.angler.desc"] = {
         zh = "回合开始时，将敌方 %d％ 的海军变成海翼",
         en = "At the start of each round, convert %d％ of enemy navy into Sea Wings." },
-    ["hextech.rune.sit_tight.name"] = { zh = "火箭飞行兵", en = "Rocket Trooper" },
+    ["hextech.rune.sit_tight.name"] = { zh = "樱落", en = "Sakura Fall" },
     ["hextech.rune.sit_tight.desc"] = {
-        zh = "回合开始时，将敌方 %d％ 的空军变成火箭天使",
-        en = "At the start of each round, convert %d％ of enemy aircraft into Rocket Angels." },
+        zh = "回合开始时，将敌方 %d％ 的空军变成樱花回天雷。",
+        en = "At the start of each round, convert %d％ of enemy aircraft into Sakura Kamikaze." },
     ["hextech.rune.giga_fortress.name"] = { zh = "超级要塞", en = "Giga Fortress" },
     ["hextech.rune.giga_fortress.desc"] = { zh = "获得 1 个超级要塞核心", en = "Gain 1 Giga Fortress Core." },
     ["hextech.rune.general_executioner.name"] = { zh = "将军刽子手", en = "Shogun Executioner" },
@@ -438,7 +438,7 @@ g_LocalizationExtraText = {
 
     -- === 顶部按钮 ===
     ["button.hextech_panel.title"] = { zh = "海克斯面板", en = "Hextech Panel" },
-    ["button.hextech_panel.description"] = { zh = "查看上三/下三玩家的海克斯符文", en = "View all players' Hextech runes." },
+    ["button.hextech_panel.description"] = { zh = "查看上三/下三玩家的海克斯符文（Tab 键）", en = "View all players' Hextech runes (Tab to toggle)." },
 
     -- === 锻造器（交易市场 2500 购买；海克斯模式下顶掉「投资 100」那一行）===
     -- 讲解见 analysis/地图注释说明文档.md 附录 A.108
@@ -480,6 +480,8 @@ g_LocalizationExtraText = {
     ["market.forge.no_unit"] = { zh = "锻造器：当前禁兵种设置下没有可用的随机单位", en = "Forge：no random unit is available under the current ban settings." },
     -- 掷骰狂人播报，附录 A.115.1。
     ["market.forge.dice_maniac.gained"] = { zh = "上回合“掷骰狂人”获得了 %d 个锻造器！", en = "Last round “Dice Maniac” granted %d Forge(s)!" },
+    -- 后期数值翻倍（第 23 回合起每 10 回合一次）的全体播报。
+    ["market.forge.late_scale.broadcast"] = { zh = "锻造器部分选项数值翻倍！", en = "Some Forge stats have doubled!" },
     -- 回收按钮上的累计展示（每类按钮只显示本兵种的锻造器数值）。
     ["recycle.forge.prefix"] = { zh = "锻造器：%s", en = "Forge：%s" },
     ["recycle.forge.power"] = { zh = "小电+%d", en = "Power +%d" },

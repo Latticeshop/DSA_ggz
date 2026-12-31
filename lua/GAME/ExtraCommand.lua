@@ -36,6 +36,8 @@ end
 
 -- J：展开/隐藏当前玩家尚未完成的海克斯选择页。
 exRegisterHotKey(74, 0, 2)
+-- Tab：展开/隐藏海克斯符文总览面板（顶部第 5 个按钮的键盘入口）。
+exRegisterHotKey(9, 0, 4)
 -- K：消耗一次玩家持有的部署类符文次数 / 触发 K 键技能。湮灭炸弹、视距打击、工厂维护
 -- 共用这个键，三张两两互斥（见 01_rune_pool.lua），同一名玩家最多只持有其中一张。
 exRegisterHotKey(75, 0, 3)
@@ -52,6 +54,10 @@ function onUserHotKeyEvent(playerName, commandCode, mouseWorldPos)
         if HextechRune.HandleChronoRaidHotKey ~= nil then
             HextechRune:HandleChronoRaidHotKey(playerName)
         end
+        return
+    end
+    if commandCode == 4 and HextechRune ~= nil then
+        HextechRune:HandlePanelHotKey(playerName)
         return
     end
     if 1 then return end
