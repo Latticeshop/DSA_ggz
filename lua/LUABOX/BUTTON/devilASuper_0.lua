@@ -10,7 +10,7 @@ local sideIndex = 7
 local enemySideIndex = 8
 local landingAreaName = "BATTLEFIELD"
 
-local units, count = ObjectFindObjects(sourceTower, nil, T2tank)
+local units, count = g_GetChronoRaidTankUnits(sourceTower)
 if count <= 0 then
     -- 本方四塔还在就等于「本方」，但一只主战坦克都扫不到（塔被拆或全被禁兵种）时，
     g_BroadcastToSide(sideIndex,

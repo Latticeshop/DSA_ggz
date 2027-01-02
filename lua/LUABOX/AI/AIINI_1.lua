@@ -2,7 +2,8 @@
 
 AICOMP = AICOMP or {}
 
-AICOMP.NaturalUnlockRounds = { 7, 13, 20 }
+-- 与地编 NATURALUNLOCK__1/2/3 的 COUNTER lvc > 5 / > 11 / > 18 对齐：
+AICOMP.NaturalUnlockRounds = { 6, 12, 19 }
 -- 电脑席位 → 参考真人席位
 AICOMP.Reference = AICOMP.Reference or {}
 AICOMP.LastRound = AICOMP.LastRound or -1
@@ -817,6 +818,10 @@ function AICOMP.ApplySeat(aiSeat)
         return
     end
     local techLevel = AICOMP.GetSideTechLevel(side)
+    -- 电脑席位的最终科技同样吃「未来已到」：基础科技 + 该席位持有份数（上限 T4）。
+    if HextechRune ~= nil and HextechRune.GetPlayerEffectiveTechLevel ~= nil then
+        techLevel = tonumber(HextechRune:GetPlayerEffectiveTechLevel(aiSeat)) or techLevel
+    end
     -- 科技到 T4 的额外奖励（T4 解锁 + 1 星）不依赖模仿对象。
     AICOMP.ApplyT4Reward(aiSeat, techLevel)
     local refSeat = AICOMP.Reference[aiSeat]
